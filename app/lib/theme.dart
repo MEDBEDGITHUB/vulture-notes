@@ -27,6 +27,34 @@ const EdgeInsets settingsCardMargin = .all(8);
 const EdgeInsets settingsCardPadding = .all(16);
 const EdgeInsets settingsCardTitlePadding = .only(left: 12, top: 8, right: 12);
 
+const double kHomeSpacingXs = 8;
+const double kHomeSpacingSm = 12;
+const double kHomeSpacingMd = 16;
+const double kHomeSpacingLg = 24;
+const double kHomeMaxWidth = 1400;
+const EdgeInsets kHomeHorizontalMargin = EdgeInsets.symmetric(
+  horizontal: kHomeSpacingMd,
+);
+const EdgeInsets kHomeHeaderPadding = EdgeInsets.symmetric(
+  horizontal: kHomeSpacingMd,
+  vertical: kHomeSpacingSm,
+);
+const EdgeInsets kHomeEmptyStatePadding = EdgeInsets.symmetric(
+  horizontal: kHomeSpacingLg,
+  vertical: kHomeSpacingLg,
+);
+const BorderRadius kHomeCardRadius = BorderRadius.all(Radius.circular(16));
+
+TextStyle? homeTitleStyle(BuildContext context) =>
+    Theme.of(context).textTheme.headlineSmall;
+
+TextStyle? homeSectionHeadingStyle(BuildContext context) =>
+    Theme.of(context).textTheme.titleLarge;
+
+TextStyle? homeSubtitleStyle(BuildContext context) =>
+    Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+
 ThemeData getThemeData(
   String name,
   bool dark, [

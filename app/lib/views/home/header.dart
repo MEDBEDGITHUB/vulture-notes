@@ -41,10 +41,12 @@ Widget _getBannerVisibilityWidget(
 
 class _HeaderHomeView extends StatefulWidget {
   final bool hasNewerVersion, isDesktop, showBanner;
+  final VoidCallback onNewNote;
   const _HeaderHomeView({
     this.hasNewerVersion = false,
     required this.isDesktop,
     required this.showBanner,
+    required this.onNewNote,
   });
 
   @override
@@ -63,7 +65,7 @@ class _HeaderHomeViewState extends State<_HeaderHomeView>
     _settingsCubit = context.read<SettingsCubit>();
     _expandController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 500),
+      duration: const Duration(milliseconds: 300),
       value: widget.showBanner ? 1 : 0,
     );
     _animation = CurvedAnimation(
@@ -92,20 +94,36 @@ class _HeaderHomeViewState extends State<_HeaderHomeView>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
-    final actions = Row(
-      mainAxisSize: .min,
-      mainAxisAlignment: .center,
+    final l10n = AppLocalizations.of(context);
+    void openNew() {
+      openReleaseNotes();
+      _settingsCubit.updateLastVersion();
+    }
+
+    final newNoteButton = FilledButton.icon(
+      onPressed: widget.onNewNote,
+      icon: const PhosphorIcon(PhosphorIconsLight.filePlus),
+      label: Text(l10n.newNote),
+    );
+
+    final secondaryActions = Wrap(
+      spacing: kHomeSpacingXs,
+      runSpacing: kHomeSpacingXs,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        if (widget.hasNewerVersion)
+          FilledButton.tonal(onPressed: openNew, child: Text(l10n.whatsNew))
+        else
+          TextButton(onPressed: openNew, child: Text(l10n.whatsNew)),
         TextButton.icon(
           onPressed: () => openHelp(['intro']),
           icon: const PhosphorIcon(PhosphorIconsLight.bookOpen),
-          label: Text(AppLocalizations.of(context).documentation),
+          label: Text(l10n.documentation),
         ),
         IconButton(
           onPressed: () => openSettings(context),
           icon: const PhosphorIcon(PhosphorIconsLight.gear),
-          tooltip: AppLocalizations.of(context).settings,
+          tooltip: l10n.settings,
         ),
         _getBannerVisibilityWidget(
           context,
@@ -113,131 +131,72 @@ class _HeaderHomeViewState extends State<_HeaderHomeView>
         ),
       ],
     );
-    void openNew() {
-      openReleaseNotes();
-      _settingsCubit.updateLastVersion();
-    }
 
-    final whatsNew = Column(
+    final brand = Row(
       mainAxisSize: .min,
+      spacing: kHomeSpacingSm,
       children: [
-        widget.hasNewerVersion
-            ? FilledButton(
-                onPressed: openNew,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 20,
-                  ),
-                  textStyle: const TextStyle(fontSize: 20),
-                  backgroundColor: colorScheme.onPrimary,
-                  foregroundColor: colorScheme.primary,
-                ),
-                child: Text(AppLocalizations.of(context).whatsNew),
-              )
-            : OutlinedButton(
-                onPressed: openNew,
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 20,
-                  ),
-                  textStyle: const TextStyle(fontSize: 20),
-                  foregroundColor: colorScheme.onPrimary,
-                  side: BorderSide(color: colorScheme.onPrimary),
-                ),
-                child: Text(AppLocalizations.of(context).whatsNew),
-              ),
-        if (widget.hasNewerVersion)
-          SizedBox(
-            height: 0,
-            child: PhosphorIcon(
-              PhosphorIconsLight.caretUp,
-              color: colorScheme.onPrimary,
-            ),
-          ),
-      ],
-    );
-    final logo = Row(
-      mainAxisSize: .min,
-      spacing: 16,
-      children: [
-        Image.asset(logoAsset, width: 64),
-        Expanded(
+        Image.asset(logoAsset, width: 36, height: 36),
+        Flexible(
           child: Column(
-            mainAxisAlignment: .center,
             crossAxisAlignment: .start,
             mainAxisSize: .min,
             children: [
               Text(
-                AppLocalizations.of(context).welcome(applicationVersionName),
-                style: TextTheme.of(context).titleLarge
-                    ?.copyWith(color: colorScheme.onSecondary),
-                overflow: .clip,
+                shortApplicationName,
+                style: homeTitleStyle(context),
+                overflow: TextOverflow.ellipsis,
               ),
               Text(
-                AppLocalizations.of(context).welcomeContent,
-                style: TextTheme.of(context).bodySmall
-                    ?.copyWith(color: colorScheme.onSecondary),
+                applicationVersionName,
+                style: homeSubtitleStyle(context),
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
         ),
       ],
     );
-    final innerCard = LayoutBuilder(
-      builder: (context, constraints) {
-        final isMobile = constraints.maxWidth < LeapBreakpoints.compact;
-        if (isMobile) {
-          return Column(children: [logo, const SizedBox(height: 16), whatsNew]);
-        }
-        return Row(
-          children: [
-            Expanded(child: logo),
-            whatsNew,
-          ],
-        );
-      },
+
+    final headerBar = Padding(
+      padding: kHomeHeaderPadding,
+      child: widget.isDesktop
+          ? Row(
+              spacing: kHomeSpacingMd,
+              children: [
+                Expanded(child: brand),
+                newNoteButton,
+                secondaryActions,
+              ],
+            )
+          : Wrap(
+              spacing: kHomeSpacingMd,
+              runSpacing: kHomeSpacingSm,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [brand, newNoteButton, secondaryActions],
+            ),
     );
-    final card = Material(
-      elevation: 10,
-      borderRadius: const BorderRadius.all(Radius.circular(24)),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(Radius.circular(24)),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [colorScheme.secondary, colorScheme.primary],
-            stops: const [0.2, 0.8],
+
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        SizeTransition(
+          sizeFactor: _animation,
+          child: Padding(
+            padding: const EdgeInsets.only(top: kHomeSpacingSm),
+            child: headerBar,
           ),
         ),
-        child: innerCard,
-      ),
-    );
-    final child = widget.isDesktop
-        ? Row(
-            crossAxisAlignment: .center,
-            children: [
-              Expanded(child: card),
-              const SizedBox(width: 32),
-              actions,
-            ],
-          )
-        : Column(
-            crossAxisAlignment: .stretch,
-            children: [card, const SizedBox(height: 32), actions],
-          );
-    return SizeTransition(
-      sizeFactor: _animation,
-      child: Column(
-        children: [
-          const SizedBox(height: 64),
-          child,
-          const SizedBox(height: 48),
-        ],
-      ),
+        if (!widget.showBanner)
+          Padding(
+            padding: const EdgeInsets.only(top: kHomeSpacingSm),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: newNoteButton,
+            ),
+          ),
+      ],
     );
   }
 }

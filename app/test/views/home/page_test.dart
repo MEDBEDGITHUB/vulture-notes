@@ -68,7 +68,10 @@ void main() {
     // Verify FilesView is present
     expect(find.byType(FilesView), findsOneWidget);
 
-    // Verify Quickstart section (via text, as the widget is private)
+    // Verify prominent New note button is present
+    expect(find.text('New note'), findsWidgets);
+
+    // Verify empty state templates wrench is present when there are no notes
     expect(find.byIcon(PhosphorIconsLight.wrench), findsOneWidget);
 
     // Verify Header section
@@ -193,24 +196,21 @@ void main() {
     // Verify HomePage is present
     expect(find.byType(HomePage), findsOneWidget);
 
-    // Verify FilesView is present
+    // Verify FilesView is present and appears before the empty-state example
     expect(find.byType(FilesView), findsOneWidget);
 
-    // Verify Quickstart section
-    expect(find.byIcon(PhosphorIconsLight.wrench), findsOneWidget);
+    // Verify prominent New note button is present
+    expect(find.text('New note'), findsWidgets);
 
     // Verify Header section
     expect(find.byIcon(PhosphorIconsLight.bookOpen), findsOneWidget);
 
-    // Verify layout is Column (not Row like desktop)
-    final filesViewFinder = find.byType(FilesView);
-    final quickstartFinder = find.byIcon(PhosphorIconsLight.wrench);
-
-    final filesViewCenter = tester.getCenter(filesViewFinder);
-    final quickstartCenter = tester.getCenter(quickstartFinder);
-
-    // In tablet (Column), Quickstart is above FilesView
-    expect(quickstartCenter.dy, lessThan(filesViewCenter.dy));
+    // Verify FilesView starts above the empty-state templates button
+    final filesViewTop = tester.getTopLeft(find.byType(FilesView)).dy;
+    final emptyWrenchTop = tester
+        .getTopLeft(find.byIcon(PhosphorIconsLight.wrench))
+        .dy;
+    expect(filesViewTop, lessThan(emptyWrenchTop));
 
     // Reset screen size
     addTearDown(tester.view.resetPhysicalSize);
@@ -233,8 +233,14 @@ void main() {
     // Verify "What's New" button is present
     expect(find.text("What's new?"), findsOneWidget);
 
-    // Verify it is a FilledButton (since hasNewerVersion is true)
-    expect(find.byType(FilledButton), findsOneWidget);
+    // Verify it is a FilledButton.tonal (subtype of FilledButton)
+    expect(
+      find.ancestor(
+        of: find.text("What's new?"),
+        matching: find.byType(FilledButton),
+      ),
+      findsOneWidget,
+    );
 
     addTearDown(tester.view.resetPhysicalSize);
   });

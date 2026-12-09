@@ -4,11 +4,13 @@ class _QuickstartHomeView extends StatefulWidget {
   final ExternalStorage? remote;
   final bool isMobile;
   final VoidCallback onReload;
+  final VoidCallback? onNewNote;
 
   const _QuickstartHomeView({
     this.remote,
     required this.onReload,
     required this.isMobile,
+    this.onNewNote,
   });
 
   @override
@@ -16,19 +18,15 @@ class _QuickstartHomeView extends StatefulWidget {
 }
 
 class _QuickstartHomeViewState extends State<_QuickstartHomeView> {
-  final ScrollController _scrollController = .new();
-  late TemplateFileSystem _templateSystem;
-  Future<List<({NoteData file, String remote})>>? _templatesFuture;
+  Future<({NoteData file, String remote})?>? _exampleTemplateFuture;
 
   @override
   void initState() {
     super.initState();
-    _templateSystem = context.read<ButterflyFileSystem>().buildTemplateSystem(
-      widget.remote,
-    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       setState(() {
-        _templatesFuture = _fetchTemplates();
+        _exampleTemplateFuture = _fetchExampleTemplate();
       });
     });
   }
@@ -37,29 +35,18 @@ class _QuickstartHomeViewState extends State<_QuickstartHomeView> {
   void didUpdateWidget(covariant _QuickstartHomeView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.remote != widget.remote) {
-      _templateSystem = context.read<ButterflyFileSystem>().buildTemplateSystem(
-        widget.remote,
-      );
       setState(() {
-        _templatesFuture = _fetchTemplates();
+        _exampleTemplateFuture = _fetchExampleTemplate();
       });
     }
   }
 
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  Future<List<({NoteData file, String remote})>> _fetchTemplates() async {
-    if (!mounted) return [];
+  Future<({NoteData file, String remote})?> _fetchExampleTemplate() async {
+    if (!mounted) return null;
     final settings = context.read<SettingsCubit>().state;
     final favorites = settings.favoriteTemplates;
     final fileSystem = context.read<ButterflyFileSystem>();
     final coreTemplates = await DocumentDefaults.getCoreTemplates(context);
-
-    final result = <({NoteData file, String remote})>[];
 
     for (final location in favorites) {
       final remote = location.remote;
@@ -67,149 +54,88 @@ class _QuickstartHomeViewState extends State<_QuickstartHomeView> {
         final template = coreTemplates.firstWhereOrNull(
           (e) => e.name == location.path,
         );
-        if (template == null) continue;
-        result.add((file: template, remote: settings.defaultRemote));
+        if (template != null) {
+          return (file: template, remote: settings.defaultRemote);
+        }
         continue;
       }
       final templateSystem = fileSystem.buildTemplateSystem(
         settings.getRemote(remote),
       );
       final file = await templateSystem.getFile(location.path);
-      if (file == null) continue;
-      result.add((file: file, remote: remote));
-    }
-
-    if (result.isEmpty) {
-      for (final template in coreTemplates.take(2)) {
-        result.add((file: template, remote: settings.defaultRemote));
+      if (file != null) {
+        return (file: file, remote: remote);
       }
     }
 
-    return result;
+    final firstCore = coreTemplates.firstOrNull;
+    if (firstCore != null) {
+      return (file: firstCore, remote: settings.defaultRemote);
+    }
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(24)),
-      ),
+    final l10n = AppLocalizations.of(context);
+    return Card.outlined(
+      shape: const RoundedRectangleBorder(borderRadius: kHomeCardRadius),
       child: Padding(
-        padding: .all(widget.isMobile ? 12 : 32),
+        padding: kHomeEmptyStatePadding,
         child: Column(
-          crossAxisAlignment: .stretch,
+          mainAxisSize: .min,
+          crossAxisAlignment: .center,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    AppLocalizations.of(context).quickstart,
-                    style: TextTheme.of(context).headlineMedium,
-                  ),
-                ),
-                IconButton(
-                  icon: const PhosphorIcon(PhosphorIconsLight.wrench),
-                  tooltip: AppLocalizations.of(context).advanced,
-                  onPressed: () => showDialog(
-                    context: context,
-                    builder: (ctx) => const TemplateDialog(),
-                  ),
-                ),
-                IconButton(
-                  icon: const PhosphorIcon(
-                    PhosphorIconsLight.arrowClockwise,
-                    textDirection: .ltr,
-                  ),
-                  tooltip: AppLocalizations.of(context).refresh,
-                  onPressed: () => setState(() {
-                    _templatesFuture = _fetchTemplates();
-                  }),
-                ),
-              ],
+            Text(
+              l10n.welcomeContent,
+              style: homeSectionHeadingStyle(context),
+              textAlign: TextAlign.center,
             ),
-            SizedBox(height: widget.isMobile ? 8 : 16),
-            FutureBuilder<List<({NoteData file, String remote})>>(
-              future: _templatesFuture,
+            const SizedBox(height: kHomeSpacingMd),
+            FutureBuilder<({NoteData file, String remote})?>(
+              future: _exampleTemplateFuture,
               builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Text(snapshot.error.toString());
-                }
-                if (snapshot.connectionState == .none) {
-                  return ElevatedButton(
-                    child: Text(AppLocalizations.of(context).view),
-                    onPressed: () => setState(() {
-                      _templatesFuture = _fetchTemplates();
-                    }),
-                  );
-                }
-                if (snapshot.connectionState == .waiting) {
-                  return const Align(
-                    alignment: Alignment.center,
-                    child: CircularProgressIndicator(),
-                  );
-                }
-                final templates = snapshot.data ?? [];
-                if (templates.isEmpty) {
-                  return Column(
-                    crossAxisAlignment: .center,
-                    children: [
-                      Text(
-                        AppLocalizations.of(context).noTemplates,
-                        style: TextTheme.of(context).bodyLarge,
+                final example = snapshot.data;
+                final exampleName = example?.file.getMetadata()?.name;
+                return Wrap(
+                  spacing: kHomeSpacingSm,
+                  runSpacing: kHomeSpacingXs,
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (widget.onNewNote != null)
+                      FilledButton.icon(
+                        onPressed: widget.onNewNote,
+                        icon: const PhosphorIcon(PhosphorIconsLight.filePlus),
+                        label: Text(l10n.newNote),
                       ),
-                      const SizedBox(height: 16),
-                      FilledButton(
+                    if (example != null &&
+                        exampleName != null &&
+                        exampleName.isNotEmpty)
+                      OutlinedButton.icon(
                         onPressed: () async {
-                          await _templateSystem.initialize(force: true);
-                          setState(() {
-                            _templatesFuture = _fetchTemplates();
-                          });
+                          await openNewDocument(
+                            context,
+                            false,
+                            template: example.file,
+                            remote: example.remote,
+                            autoSave: false,
+                          );
                           widget.onReload();
                         },
-                        child: Text(
-                          LeapLocalizations.of(context).reset,
-                          style: TextTheme.of(context).bodyLarge,
-                        ),
+                        icon: const PhosphorIcon(PhosphorIconsLight.file),
+                        label: Text(exampleName),
                       ),
-                    ],
-                  );
-                }
-                final children = templates.map((e) {
-                  final data = e.file;
-                  final thumbnail =
-                      context.read<SettingsCubit>().state.showThumbnails
-                      ? data.getThumbnail()
-                      : null;
-                  final metadata = data.getMetadata()!;
-                  return AssetCard(
-                    metadata: metadata,
-                    thumbnail: thumbnail,
-                    onTap: () async {
-                      await openNewDocument(
-                        context,
-                        false,
-                        template: data,
-                        remote: e.remote,
-                        autoSave: false,
-                      );
-                      widget.onReload();
-                    },
-                  );
-                }).toList();
-                if (widget.isMobile) {
-                  return SizedBox(
-                    height: 150,
-                    child: Scrollbar(
-                      controller: _scrollController,
-                      child: ListView(
-                        controller: _scrollController,
-                        scrollDirection: .horizontal,
-                        children: children,
+                    IconButton(
+                      icon: const PhosphorIcon(PhosphorIconsLight.wrench),
+                      tooltip: l10n.templates,
+                      onPressed: () => showDialog(
+                        context: context,
+                        builder: (ctx) => const TemplateDialog(),
                       ),
                     ),
-                  );
-                }
-                return Column(children: children);
+                  ],
+                );
               },
             ),
           ],

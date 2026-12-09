@@ -36,6 +36,7 @@ class FilesView extends StatefulWidget {
   final bool collapsed;
   final bool isMobile, isPage;
   final String? initialPath;
+  final WidgetBuilder? emptyBuilder;
 
   const FilesView({
     super.key,
@@ -48,6 +49,7 @@ class FilesView extends StatefulWidget {
     this.collapsed = false,
     this.isMobile = false,
     this.isPage = false,
+    this.emptyBuilder,
   });
 
   @override
@@ -626,6 +628,11 @@ class FilesViewState extends State<FilesView> {
             .where((asset) => asset.fileName.toLowerCase().contains(search))
             .toList();
         if (assets == null || assets.isEmpty) {
+          if (widget.emptyBuilder != null &&
+              _search.isEmpty &&
+              _locationController.text.isEmpty) {
+            return box(widget.emptyBuilder!(context));
+          }
           return box(
             Center(child: Text(AppLocalizations.of(context).noElements)),
           );
