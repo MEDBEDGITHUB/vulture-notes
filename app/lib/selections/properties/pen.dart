@@ -15,7 +15,7 @@ class PenPropertySelection extends PropertySelection<PenProperty> {
       min: 0.1,
       max: 70,
       sliderStep: 1,
-      defaultValue: 5,
+      defaultValue: DocumentDefaults.kDefaultPenStrokeWidth,
       onChangeEnd: (value) =>
           onChanged((property as dynamic).copyWith(strokeWidth: value)),
     ),
@@ -25,7 +25,7 @@ class PenPropertySelection extends PropertySelection<PenProperty> {
       min: 0,
       max: 1,
       sliderStep: 0.1,
-      defaultValue: .4,
+      defaultValue: DocumentDefaults.kDefaultPenThinning,
       onChangeEnd: (value) =>
           onChanged((property as dynamic).copyWith(thinning: value)),
     ),
@@ -35,7 +35,7 @@ class PenPropertySelection extends PropertySelection<PenProperty> {
       min: 0,
       max: 1,
       sliderStep: 0.1,
-      defaultValue: .5,
+      defaultValue: DocumentDefaults.kDefaultPenSmoothing,
       onChangeEnd: (value) =>
           onChanged((property as dynamic).copyWith(smoothing: value)),
     ),
@@ -45,7 +45,7 @@ class PenPropertySelection extends PropertySelection<PenProperty> {
       min: .1,
       max: 1,
       sliderStep: 0.1,
-      defaultValue: 0.3,
+      defaultValue: DocumentDefaults.kDefaultPenStreamline,
       onChangeEnd: (value) =>
           onChanged((property as dynamic).copyWith(streamline: value)),
     ),

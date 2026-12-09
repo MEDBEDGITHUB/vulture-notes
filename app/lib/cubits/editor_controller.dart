@@ -15,6 +15,7 @@ import 'package:networker/networker.dart';
 
 import '../embed/embedding.dart';
 import '../handlers/handler.dart';
+import '../models/defaults.dart';
 import '../models/viewport.dart';
 
 export 'editor_runtime.dart'
@@ -126,7 +127,9 @@ class EditorController(
     _documentBloc = WeakReference(bloc);
     final blocState = bloc.state;
     final index = blocState is DocumentLoadSuccess
-        ? editorSessionCubit?.resolveToolIndex(blocState.info)
+        ? editorSessionCubit?.resolveToolIndex(blocState.info) ??
+              toolCubit.state.index ??
+              DocumentDefaults.defaultToolIndex(blocState.info)
         : toolCubit.state.index;
     await toolCubit.changeTool(this, bloc, index: index ?? 0, allowBake: false);
     networkingService.setup(bloc);

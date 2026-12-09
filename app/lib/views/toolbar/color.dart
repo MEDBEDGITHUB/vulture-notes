@@ -220,14 +220,14 @@ class _ColorToolbarViewState extends State<ColorToolbarView> {
                       child: Center(
                         child: IconButton(
                           tooltip:
-                              '${AppLocalizations.of(context).strokeWidth}: ${preset.toStringAsFixed(0)}',
+                              '${AppLocalizations.of(context).strokeWidth}: ${formatStrokeWidthPreset(preset)}',
                           isSelected:
                               (widget.strokeWidth! - preset).abs() < 0.5,
                           visualDensity: VisualDensity.compact,
                           onPressed: () => widget.onStrokeWidthChanged!(preset),
                           icon: Container(
-                            width: (4 + preset * 1.1).clamp(4.0, 16.0),
-                            height: (4 + preset * 1.1).clamp(4.0, 16.0),
+                            width: (4 + preset * 1.4).clamp(5.0, 14.0),
+                            height: (4 + preset * 1.4).clamp(5.0, 14.0),
                             decoration: BoxDecoration(
                               color: color.toColor(),
                               shape: BoxShape.circle,

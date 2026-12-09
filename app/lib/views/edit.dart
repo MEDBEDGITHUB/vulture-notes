@@ -389,9 +389,10 @@ class _EditToolbarState extends State<EditToolbar> {
             final isSelected =
                 activeStrokeWidth != null &&
                 (activeStrokeWidth - preset).abs() < 0.5;
-            final dotDiameter = (5.0 + preset * 0.9).clamp(5.0, 14.0);
+            final dotDiameter = (4.0 + preset * 1.4).clamp(5.0, 14.0);
             return Tooltip(
-              message: '${l10n.strokeWidth}: ${preset.toStringAsFixed(0)}',
+              message:
+                  '${l10n.strokeWidth}: ${formatStrokeWidthPreset(preset)}',
               child: InkWell(
                 borderRadius: const BorderRadius.all(Radius.circular(18)),
                 onTap: () => applyStrokeWidth(preset),

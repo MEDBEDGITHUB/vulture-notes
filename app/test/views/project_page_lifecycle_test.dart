@@ -1665,6 +1665,14 @@ void main() {
       });
       addTearDown(() => keybinder.resetBinding(rotateDragShortcut.id));
       final editor = await openEditor(tester);
+      final documentBloc = observer.lastDocumentBloc!;
+      await editor.toolCubit.changeTool(
+        editor,
+        documentBloc,
+        index: 0,
+        allowBake: false,
+      );
+      await tester.pumpAndSettle();
       final center = tester.getCenter(find.byType(MainViewViewport));
 
       Future<void> drag() async {
@@ -3140,6 +3148,13 @@ void main() {
 
     final documentBloc = observer.lastDocumentBloc!;
     final editorController = documentBloc.editorController;
+    await editorController.toolCubit.changeTool(
+      editorController,
+      documentBloc,
+      index: 0,
+      allowBake: false,
+    );
+    await tester.pumpAndSettle();
     expect(editorController.toolCubit.state.handler, isA<SelectHandler>());
     documentBloc.add(ToolCreated(RulerTool(id: 'ruler')));
     await tester.pumpAndSettle();
@@ -3192,6 +3207,16 @@ void main() {
       tester,
       () => observer.lastDocumentBloc?.state is DocumentLoadSuccess,
       'document open',
+    );
+    await tester.pumpAndSettle();
+
+    final documentBloc = observer.lastDocumentBloc!;
+    final editorController = documentBloc.editorController;
+    await editorController.toolCubit.changeTool(
+      editorController,
+      documentBloc,
+      index: 0,
+      allowBake: false,
     );
     await tester.pumpAndSettle();
 

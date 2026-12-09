@@ -1,11 +1,17 @@
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/models/defaults.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 const kToolbarSmall = Size.fromHeight(48.0);
 const kToolbarLarge = Size.fromHeight(75.0);
-const kToolbarStrokeWidthPresets = <double>[2.0, 5.0, 10.0];
+const kToolbarStrokeWidthPresets = DocumentDefaults.kDefaultStrokeWidthPresets;
+
+String formatStrokeWidthPreset(double width) =>
+    width == width.truncateToDouble()
+    ? width.toStringAsFixed(0)
+    : width.toStringAsFixed(1);
 
 class ToolbarView extends StatefulWidget {
   final bool edgeAttached;

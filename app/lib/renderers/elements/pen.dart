@@ -80,7 +80,10 @@ class PenRenderer extends Renderer<PenElement> {
         final strokePath = Path();
         if (outlinePoints.length < 2) {
           strokePath.addOval(
-            Rect.fromCircle(center: outlinePoints[0], radius: 1),
+            Rect.fromCircle(
+              center: outlinePoints[0],
+              radius: max(property.strokeWidth / 2, 0.5),
+            ),
           );
         } else {
           strokePath.moveTo(outlinePoints[0].dx, outlinePoints[0].dy);

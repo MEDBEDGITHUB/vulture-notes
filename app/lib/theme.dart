@@ -1,8 +1,12 @@
+import 'package:dart_leap/dart_leap.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'cubits/settings.dart';
 import 'main.dart';
+
+const kDefaultInkColorLight = SRGBColor(0xFF1A1D23);
+const kDefaultInkColorDark = SRGBColor(0xFFF2F4F8);
 
 const kClassicFirstColor = Color(0xFFc4840d);
 const kClassicSecondColor = Color(0xFF7b8f96);
