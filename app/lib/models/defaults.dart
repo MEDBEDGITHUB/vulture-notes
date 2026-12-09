@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:butterfly/helpers/color.dart';
+import 'package:butterfly/theme.dart';
+import 'package:butterfly/visualizer/icon.dart';
 import 'package:butterfly/visualizer/preset.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -36,10 +38,42 @@ class DocumentDefaults {
     }
   }
 
+  static const double kDefaultPenStrokeWidthThin = 1.5;
+  static const double kDefaultPenStrokeWidth = 3.0;
+  static const double kDefaultPenStrokeWidthThick = 6.0;
+  static const List<double> kDefaultStrokeWidthPresets = <double>[
+    kDefaultPenStrokeWidthThin,
+    kDefaultPenStrokeWidth,
+    kDefaultPenStrokeWidthThick,
+  ];
+  static const double kDefaultPenThinning = 0.15;
+  static const double kDefaultPenSmoothing = 0.6;
+  static const double kDefaultPenStreamline = 0.4;
+
+  static const PenProperty defaultBallpointProperty = PenProperty(
+    strokeWidth: kDefaultPenStrokeWidth,
+    thinning: kDefaultPenThinning,
+    smoothing: kDefaultPenSmoothing,
+    streamline: kDefaultPenStreamline,
+    paint: ElementPaint.solid(color: kDefaultInkColorLight),
+  );
+
+  static PenTool createDefaultPenTool({String? id}) => PenTool(
+    id: id,
+    displayIcon: DisplayIcons.pen.name,
+    combinePaths: false,
+    property: defaultBallpointProperty,
+  );
+
+  static int defaultToolIndex(DocumentInfo info) {
+    final penIndex = info.tools.indexWhere((tool) => tool is PenTool);
+    return penIndex >= 0 ? penIndex : 0;
+  }
+
   static List<Tool> createTools([SRGBColor? background]) =>
       [
             SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
-            PenTool(id: createUniqueId()),
+            createDefaultPenTool(id: createUniqueId()),
             EraserTool(id: createUniqueId(), mode: EraserMode.path),
             UndoTool(id: createUniqueId()),
             RedoTool(id: createUniqueId()),
@@ -55,7 +89,7 @@ class DocumentDefaults {
     'hand': Tool.hand(),
     for (final mode in SelectMode.values)
       'select-${mode.name}': Tool.select(mode: mode),
-    'pen': Tool.pen(),
+    'pen': createDefaultPenTool(),
     'laser': Tool.laser(),
     'label': Tool.label(),
     for (final mode in EraserMode.values)

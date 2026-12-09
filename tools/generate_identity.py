@@ -1,11 +1,12 @@
-"""Regenerate the temporary V mark and native derivatives using Python stdlib.
+"""Regenerate the fountain pen nib mark and native derivatives using Python stdlib.
 
 Run from any directory: python tools/generate_identity.py
-Artwork is a polygon, so generation needs no fonts or imaging dependencies.
+Artwork is pure vector geometry, so generation needs no fonts or imaging dependencies.
 """
 from functools import lru_cache
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import struct
@@ -15,10 +16,93 @@ import zlib
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / 'app'
 BACKGROUND = (24, 25, 26, 255)
-POINTS = ((24, 25), (36, 25), (50, 65), (64, 25), (76, 25), (57, 77), (43, 77))
+SLIT_HALF = 1.7
+HOLE_CX, HOLE_CY, HOLE_R = 50.0, 49.5, 5.8
+HOLE_DY = math.sqrt(HOLE_R ** 2 - SLIT_HALF ** 2)
+COLLAR_X0, COLLAR_X1, COLLAR_Y0, COLLAR_Y1, COLLAR_R = 33.0, 67.0, 77.5, 86.0, 2.2
 ROOTS = ('images', 'web', 'web_nightly', 'android/app/src',
          'ios/Runner/Assets.xcassets', 'macos/Runner/Assets.xcassets',
          'windows/runner/resources', 'linux')
+
+
+def _quad(p0, p1, p2, steps=24):
+    pts = []
+    for i in range(1, steps + 1):
+        t = i / steps
+        mt = 1.0 - t
+        pts.append((mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0],
+                    mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1]))
+    return pts
+
+
+def _arc(cx, cy, r, a0, a1, steps=32):
+    return [(cx + r * math.cos(a0 + (a1 - a0) * i / steps),
+             cy + r * math.sin(a0 + (a1 - a0) * i / steps)) for i in range(steps + 1)]
+
+
+def _build_polygons():
+    a_right = math.atan2(-HOLE_DY, SLIT_HALF)
+    a_left = math.atan2(-HOLE_DY, -SLIT_HALF)
+    if a_left <= a_right:
+        a_left += 2 * math.pi
+    nib = [(50.0 - SLIT_HALF, 13.5)]
+    nib += _quad((50.0 - SLIT_HALF, 13.5), (34.5, 29.0), (26.0, 48.0), 24)
+    nib += [(35.0, 72.5), (65.0, 72.5), (74.0, 48.0)]
+    nib += _quad((74.0, 48.0), (65.5, 29.0), (50.0 + SLIT_HALF, 13.5), 24)
+    nib += _arc(HOLE_CX, HOLE_CY, HOLE_R, a_right, a_left, 32)
+    collar = []
+    collar += _arc(COLLAR_X1 - COLLAR_R, COLLAR_Y0 + COLLAR_R, COLLAR_R, -math.pi / 2, 0, 8)
+    collar += _arc(COLLAR_X1 - COLLAR_R, COLLAR_Y1 - COLLAR_R, COLLAR_R, 0, math.pi / 2, 8)
+    collar += _arc(COLLAR_X0 + COLLAR_R, COLLAR_Y1 - COLLAR_R, COLLAR_R, math.pi / 2, math.pi, 8)
+    collar += _arc(COLLAR_X0 + COLLAR_R, COLLAR_Y0 + COLLAR_R, COLLAR_R, math.pi, 3 * math.pi / 2, 8)
+    return (tuple(nib), tuple(collar))
+
+
+POLYGONS = _build_polygons()
+
+
+def nib_path_data(width, height, scale_factor=1.0):
+    """Build crisp SVG / Android VectorDrawable pathData for the fountain pen nib."""
+    size = min(width, height) * scale_factor
+    ox, oy = (width - size) / 2.0, (height - size) / 2.0
+
+    def fx(x):
+        return f'{ox + x * size / 100.0:.3f}'.rstrip('0').rstrip('.')
+
+    def fy(y):
+        return f'{oy + y * size / 100.0:.3f}'.rstrip('0').rstrip('.')
+
+    def fr(r):
+        return f'{r * size / 100.0:.3f}'.rstrip('0').rstrip('.')
+
+    def pt(x, y):
+        return f'{fx(x)},{fy(y)}'
+
+    hole_top_y = HOLE_CY - HOLE_DY
+    r_hole = fr(HOLE_R)
+    r_col = fr(COLLAR_R)
+    nib_d = (
+        f'M{pt(50.0 - SLIT_HALF, 13.5)}'
+        f'Q{pt(34.5, 29.0)} {pt(26.0, 48.0)}'
+        f'L{pt(35.0, 72.5)}H{fx(65.0)}L{pt(74.0, 48.0)}'
+        f'Q{pt(65.5, 29.0)} {pt(50.0 + SLIT_HALF, 13.5)}'
+        f'V{fy(hole_top_y)}'
+        f'A{r_hole},{r_hole} 0 1,1 {pt(50.0 - SLIT_HALF, hole_top_y)}'
+        f'Z'
+    )
+    collar_d = (
+        f'M{pt(COLLAR_X0 + COLLAR_R, COLLAR_Y0)}'
+        f'H{fx(COLLAR_X1 - COLLAR_R)}'
+        f'A{r_col},{r_col} 0 0,1 {pt(COLLAR_X1, COLLAR_Y0 + COLLAR_R)}'
+        f'V{fy(COLLAR_Y1 - COLLAR_R)}'
+        f'A{r_col},{r_col} 0 0,1 {pt(COLLAR_X1 - COLLAR_R, COLLAR_Y1)}'
+        f'H{fx(COLLAR_X0 + COLLAR_R)}'
+        f'A{r_col},{r_col} 0 0,1 {pt(COLLAR_X0, COLLAR_Y1 - COLLAR_R)}'
+        f'V{fy(COLLAR_Y0 + COLLAR_R)}'
+        f'A{r_col},{r_col} 0 0,1 {pt(COLLAR_X0 + COLLAR_R, COLLAR_Y0)}'
+        f'Z'
+    )
+    return nib_d + collar_d
 
 
 def dimensions(data):
@@ -46,8 +130,9 @@ def chunk(name, body):
 def png(width, height, foreground=False, solid=False):
     """Rasterize the vector with 4x coverage antialiasing and adaptive padding."""
     scale = min(width, height) * (0.65 if foreground else 1)
-    points = [((width - scale) / 2 + x * scale / 100,
-               (height - scale) / 2 + y * scale / 100) for x, y in POINTS]
+    ox, oy = (width - scale) / 2, (height - scale) / 2
+    polygons = [[(ox + x * scale / 100, oy + y * scale / 100) for x, y in poly]
+                for poly in POLYGONS]
     background = (0, 0, 0, 0) if foreground else BACKGROUND
     raw = bytearray()
     for y in range(height):
@@ -56,9 +141,10 @@ def png(width, height, foreground=False, solid=False):
             for sy in range(4):
                 sample_y = y + (sy + 0.5) / 4
                 edges = []
-                for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1]):
-                    if min(y1, y2) <= sample_y < max(y1, y2):
-                        edges.append(x1 + (sample_y - y1) * (x2 - x1) / (y2 - y1))
+                for points in polygons:
+                    for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1]):
+                        if min(y1, y2) <= sample_y < max(y1, y2):
+                            edges.append(x1 + (sample_y - y1) * (x2 - x1) / (y2 - y1))
                 edges.sort()
                 for left, right in zip(edges[::2], edges[1::2]):
                     for sx in range(max(0, int(left * 4)), min(width * 4, int(right * 4) + 1)):
@@ -118,17 +204,18 @@ def generate():
         element = ET.fromstring(path.read_text(encoding='utf-8'))
         view = element.attrib.get('viewBox', '0 0 1024 1024').replace(',', ' ').split()
         width, height = float(view[-2]), float(view[-1])
-        size = min(width, height)
-        polygon = ' '.join(f'{(width-size)/2+x*size/100:g},{(height-size)/2+y*size/100:g}' for x, y in POINTS)
-        path.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:g} {height:g}">\n'
-                        f'<title>Vulture Notes</title><path fill="#18191a" d="M0 0H{width:g}V{height:g}H0Z"/>'
-                        f'<polygon fill="white" points="{polygon}"/>\n</svg>\n', encoding='utf-8')
+        path_d = nib_path_data(width, height, 1.0)
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:g} {height:g}">\n'
+               f'<title>Vulture Notes</title><path fill="#18191a" d="M0 0H{width:g}V{height:g}H0Z"/>'
+               f'<path fill="white" d="{path_d}"/>\n</svg>\n')
+        path.write_bytes(svg.encode('utf-8'))
+    mono_d = nib_path_data(100.0, 100.0, 0.65)
     vector = ('<vector xmlns:android="http://schemas.android.com/apk/res/android" '
               'android:width="108dp" android:height="108dp" android:viewportWidth="100" android:viewportHeight="100">\n'
-              '<path android:fillColor="#FFFFFF" android:pathData="M33.1,33.75H40.9L50,59.75L59.1,33.75H66.9L54.55,67.55H45.45Z"/>\n'
+              f'<path android:fillColor="#FFFFFF" android:pathData="{mono_d}"/>\n'
               '</vector>\n')
     for path in (APP / 'android/app/src').rglob('ic_launcher_monochrome.xml'):
-        path.write_text(vector, encoding='utf-8')
+        path.write_bytes(vector.encode('utf-8'))
     for path in list((APP / 'android/app/src').rglob('styles.xml')) + list((APP / 'android/app/src').rglob('ic_launcher_background.xml')):
         original = path.read_bytes().decode('utf-8')
         text = re.sub(r'(?i)#(?:FAFAFA|353535|2F2F2F)', '#18191A', original)
@@ -148,9 +235,11 @@ def generate():
     return records
 
 
+INVENTORY_PATH = ROOT / 'tools' / 'branding_inventory.json'
+BASELINE_PATH = ROOT / 'tools' / 'branding_baseline.json'
+
+
 if __name__ == '__main__':
     records = generate()
-    evidence = ROOT / 'identity-evidence'
-    evidence.mkdir(exist_ok=True)
-    (evidence / 'asset-inventory.json').write_text(json.dumps(records, indent=2) + '\n', encoding='utf-8')
+    INVENTORY_PATH.write_bytes((json.dumps(records, indent=2) + '\n').encode('utf-8'))
     print(f'Generated {len(records)} raster resources and source/adaptive vectors without dependencies.')

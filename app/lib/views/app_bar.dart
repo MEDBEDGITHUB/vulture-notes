@@ -201,10 +201,12 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
     textDirection: direction,
     child: LayoutBuilder(
       builder: (context, constraints) {
-        final isMobile =
-            MediaQuery.sizeOf(context).width < LeapBreakpoints.compact;
+        final width = MediaQuery.sizeOf(context).width;
+        final isMobile = width < LeapBreakpoints.compact;
+        final canInlineToolbar = width >= LeapBreakpoints.expanded;
         return _AppBarTitle(
           isMobile: isMobile,
+          canInlineToolbar: canInlineToolbar,
           searchController: searchController,
           floating: floating,
           showTools: showTools,
@@ -223,9 +225,11 @@ class _AppBarTitle extends StatefulWidget {
   final SearchController searchController;
   final bool floating;
   final bool showTools;
+  final bool canInlineToolbar;
 
   const _AppBarTitle({
     required this.isMobile,
+    this.canInlineToolbar = true,
     required this.searchController,
     this.floating = false,
     this.showTools = true,
@@ -388,7 +392,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                         constraints: BoxConstraints(
                           maxWidth: (constraints.maxWidth - 16).clamp(
                             100.0,
-                            300.0,
+                            widget.canInlineToolbar ? 220.0 : 300.0,
                           ),
                         ),
                         child: widget.floating
@@ -429,7 +433,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                               ),
                       ),
                       const SizedBox(width: 8),
-                      if (!widget.isMobile)
+                      if (!widget.isMobile && widget.canInlineToolbar)
                         Flexible(
                           child: BlocBuilder<SettingsCubit, ButterflySettings>(
                             buildWhen: (previous, current) =>
@@ -652,7 +656,8 @@ class _AppBarTitleState extends State<_AppBarTitle> {
               onPressed: () => context.read<ImportService>().export(),
             ),
           searchButton ?? SearchButton(controller: widget.searchController),
-          if (currentIndex.location.path != '' &&
+          if (widget.canInlineToolbar &&
+              currentIndex.location.path != '' &&
               currentIndex.embedding == null) ...[
             IconButton(
               icon: const PhosphorIcon(

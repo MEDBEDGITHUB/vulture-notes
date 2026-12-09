@@ -1,8 +1,12 @@
+import 'package:dart_leap/dart_leap.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'cubits/settings.dart';
 import 'main.dart';
+
+const kDefaultInkColorLight = SRGBColor(0xFF1A1D23);
+const kDefaultInkColorDark = SRGBColor(0xFFF2F4F8);
 
 const kClassicFirstColor = Color(0xFFc4840d);
 const kClassicSecondColor = Color(0xFF7b8f96);
@@ -26,6 +30,34 @@ const kClassicThemeData = FlexSchemeData(
 const EdgeInsets settingsCardMargin = .all(8);
 const EdgeInsets settingsCardPadding = .all(16);
 const EdgeInsets settingsCardTitlePadding = .only(left: 12, top: 8, right: 12);
+
+const double kHomeSpacingXs = 8;
+const double kHomeSpacingSm = 12;
+const double kHomeSpacingMd = 16;
+const double kHomeSpacingLg = 24;
+const double kHomeMaxWidth = 1400;
+const EdgeInsets kHomeHorizontalMargin = EdgeInsets.symmetric(
+  horizontal: kHomeSpacingMd,
+);
+const EdgeInsets kHomeHeaderPadding = EdgeInsets.symmetric(
+  horizontal: kHomeSpacingMd,
+  vertical: kHomeSpacingSm,
+);
+const EdgeInsets kHomeEmptyStatePadding = EdgeInsets.symmetric(
+  horizontal: kHomeSpacingLg,
+  vertical: kHomeSpacingLg,
+);
+const BorderRadius kHomeCardRadius = BorderRadius.all(Radius.circular(16));
+
+TextStyle? homeTitleStyle(BuildContext context) =>
+    Theme.of(context).textTheme.headlineSmall;
+
+TextStyle? homeSectionHeadingStyle(BuildContext context) =>
+    Theme.of(context).textTheme.titleLarge;
+
+TextStyle? homeSubtitleStyle(BuildContext context) =>
+    Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
 
 ThemeData getThemeData(
   String name,

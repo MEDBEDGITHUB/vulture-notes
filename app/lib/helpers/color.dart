@@ -1,16 +1,22 @@
+import 'package:butterfly/theme.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_leap/material_leap.dart';
 
 SRGBColor getDefaultColor(SRGBColor background) {
-  return background.toColor().isDark() ? SRGBColor.white : .black;
+  return background.toColor().isDark()
+      ? kDefaultInkColorDark
+      : kDefaultInkColorLight;
 }
+
+bool _isDefaultInkColor(SRGBColor color) =>
+    color == SRGBColor.black || color == kDefaultInkColorLight;
 
 SRGBColor _updateColor(
   SRGBColor color,
   SRGBColor defaultColor, {
   bool force = false,
 }) {
-  return force || color == .black ? defaultColor : color;
+  return force || _isDefaultInkColor(color) ? defaultColor : color;
 }
 
 ElementPaint _updatePaintDefaultColor(

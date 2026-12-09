@@ -1250,8 +1250,11 @@ class _MainBody extends StatelessWidget {
     final edgeAttached =
         settings.hasFlag('floatingEditor') &&
         MediaQuery.sizeOf(context).width >= LeapBreakpoints.expanded;
+    final canInlineToolbar =
+        MediaQuery.sizeOf(context).width >= LeapBreakpoints.expanded;
     final showToolbar =
-        (((fullScreen || settings.toolbarRows > 1) && pos == .inline ||
+        (((fullScreen || settings.toolbarRows > 1 || !canInlineToolbar) &&
+                    pos == .inline ||
                 pos == .top) &&
             !isMobile) &&
         inputState.hideUi == .visible;

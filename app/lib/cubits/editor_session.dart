@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:butterfly/cubits/transform.dart';
+import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/services/document_state.dart';
 import 'package:butterfly/views/navigator/view.dart';
@@ -113,7 +114,7 @@ class EditorSessionCubit({
     if (index != null && index >= 0 && index < info.tools.length) {
       return index;
     }
-    return 0;
+    return DocumentDefaults.defaultToolIndex(info);
   }
 
   NavigatorPage get navigatorPage =>

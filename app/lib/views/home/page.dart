@@ -6,7 +6,7 @@ import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/template.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/settings/home.dart';
-import 'package:butterfly/views/files/card.dart';
+import 'package:butterfly/theme.dart';
 import 'package:butterfly/views/files/recent.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:collection/collection.dart';
@@ -49,6 +49,29 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _remote = remote;
     });
+  }
+
+  Future<void> _createNewNote() async {
+    final settings = context.read<SettingsCubit>().state;
+    final templateSystem = context
+        .read<ButterflyFileSystem>()
+        .buildTemplateSystem(_remote);
+    final template =
+        await templateSystem.getDefaultFile(
+          templateSystem.storage?.defaults['template'] ??
+              settings.defaultTemplate,
+        ) ??
+        await DocumentDefaults.createTemplate();
+    if (!mounted) return;
+    await openNewDocument(
+      context,
+      false,
+      template: template,
+      remote: _remote?.identifier ?? settings.defaultRemote,
+      autoSave: false,
+    );
+    if (!mounted) return;
+    setState(() => _filesViewKey.currentState?.reloadFileSystem());
   }
 
   @override
@@ -200,18 +223,32 @@ class _HomePageState extends State<HomePage> {
                               _MobileTab.home => Scaffold(
                                 appBar: appBar,
                                 body: ListView(
+                                  padding: kHomeHorizontalMargin,
                                   children: [
+                                    const SizedBox(height: kHomeSpacingSm),
+                                    FilledButton.icon(
+                                      onPressed: _createNewNote,
+                                      icon: const PhosphorIcon(
+                                        PhosphorIconsLight.filePlus,
+                                      ),
+                                      label: Text(
+                                        AppLocalizations.of(context).newNote,
+                                      ),
+                                    ),
+                                    const SizedBox(height: kHomeSpacingMd),
+                                    RecentFilesView(
+                                      replace: false,
+                                      asGrid: true,
+                                    ),
+                                    const SizedBox(height: kHomeSpacingMd),
                                     _QuickstartHomeView(
                                       remote: _remote,
                                       isMobile: true,
+                                      onNewNote: _createNewNote,
                                       onReload: () => setState(
                                         () => _filesViewKey.currentState
                                             ?.reloadFileSystem(),
                                       ),
-                                    ),
-                                    RecentFilesView(
-                                      replace: false,
-                                      asGrid: true,
                                     ),
                                   ],
                                 ),
@@ -234,8 +271,10 @@ class _HomePageState extends State<HomePage> {
                       child: Align(
                         alignment: Alignment.topCenter,
                         child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 16),
-                          constraints: const BoxConstraints(maxWidth: 1400),
+                          margin: kHomeHorizontalMargin,
+                          constraints: const BoxConstraints(
+                            maxWidth: kHomeMaxWidth,
+                          ),
                           child: Column(
                             crossAxisAlignment: .stretch,
                             children: [
@@ -243,58 +282,25 @@ class _HomePageState extends State<HomePage> {
                                 hasNewerVersion: hasNewerVersion,
                                 isDesktop: isDesktop,
                                 showBanner: showBanner,
+                                onNewNote: _createNewNote,
                               ),
-                              const SizedBox(height: 16),
-                              if (isDesktop)
-                                Row(
-                                  crossAxisAlignment: .start,
-                                  children: [
-                                    Expanded(
-                                      child: FilesView(
-                                        activeAsset: widget.selectedAsset,
-                                        remote: _remote,
-                                        isMobile: false,
-                                        key: _filesViewKey,
-                                        onRemoteChanged: (value) =>
-                                            updateRemote(value),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    SizedBox(
-                                      width: 350,
-                                      child: _QuickstartHomeView(
-                                        remote: _remote,
-                                        isMobile: false,
-                                        onReload: () => setState(
-                                          () => _filesViewKey.currentState
-                                              ?.reloadFileSystem(),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              else
-                                Column(
-                                  children: [
-                                    _QuickstartHomeView(
-                                      remote: _remote,
-                                      isMobile: true,
-                                      onReload: () => setState(
-                                        () => _filesViewKey.currentState
-                                            ?.reloadFileSystem(),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 32),
-                                    FilesView(
-                                      activeAsset: widget.selectedAsset,
-                                      remote: _remote,
-                                      isMobile: true,
-                                      key: _filesViewKey,
-                                      onRemoteChanged: (value) =>
-                                          updateRemote(value),
-                                    ),
-                                  ],
+                              const SizedBox(height: kHomeSpacingMd),
+                              FilesView(
+                                activeAsset: widget.selectedAsset,
+                                remote: _remote,
+                                isMobile: !isDesktop,
+                                key: _filesViewKey,
+                                onRemoteChanged: (value) => updateRemote(value),
+                                emptyBuilder: (context) => _QuickstartHomeView(
+                                  remote: _remote,
+                                  isMobile: !isDesktop,
+                                  onNewNote: _createNewNote,
+                                  onReload: () => setState(
+                                    () => _filesViewKey.currentState
+                                        ?.reloadFileSystem(),
+                                  ),
                                 ),
+                              ),
                             ],
                           ),
                         ),
