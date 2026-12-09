@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 const kToolbarSmall = Size.fromHeight(48.0);
 const kToolbarLarge = Size.fromHeight(75.0);
+const kToolbarStrokeWidthPresets = <double>[2.0, 5.0, 10.0];
 
 class ToolbarView extends StatefulWidget {
   final bool edgeAttached;

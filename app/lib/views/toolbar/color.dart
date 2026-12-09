@@ -214,13 +214,35 @@ class _ColorToolbarViewState extends State<ColorToolbarView> {
                 ],
                 if (widget.strokeWidth != null &&
                     widget.onStrokeWidthChanged != null) ...[
+                  for (final preset in kToolbarStrokeWidthPresets)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Center(
+                        child: IconButton(
+                          tooltip:
+                              '${AppLocalizations.of(context).strokeWidth}: ${preset.toStringAsFixed(0)}',
+                          isSelected:
+                              (widget.strokeWidth! - preset).abs() < 0.5,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => widget.onStrokeWidthChanged!(preset),
+                          icon: Container(
+                            width: (4 + preset * 1.1).clamp(4.0, 16.0),
+                            height: (4 + preset * 1.1).clamp(4.0, 16.0),
+                            decoration: BoxDecoration(
+                              color: color.toColor(),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   Center(
                     child: SizedBox(
-                      width: 180,
+                      width: 108,
                       child: NumberInput(
                         value: widget.strokeWidth!,
                         min: 0,
-                        step: 0.1,
+                        step: 0.5,
                         fractionDigits: 1,
                         errorText: AppLocalizations.of(context).error,
                         onChanged: widget.onStrokeWidthChanged,

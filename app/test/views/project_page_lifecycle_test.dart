@@ -3045,15 +3045,14 @@ void main() {
 
       final editor = await openEditor(tester);
       final bloc = observer.lastDocumentBloc!;
-      await tester.scrollUntilVisible(
-        find.byKey(const ObjectKey('add-button')),
-        200,
-        scrollable: find.descendant(
+      await tester.tap(
+        find.descendant(
           of: find.byType(EditToolbar),
-          matching: find.byType(Scrollable),
+          matching: find.byTooltip('More'),
         ),
       );
-      await tester.tap(find.byTooltip('Add'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add'));
       final importTile = find.descendant(
         of: find.byType(AddDialog),
         matching: find.widgetWithText(BoxTile, 'Import'),
