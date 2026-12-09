@@ -148,9 +148,11 @@ def generate():
     return records
 
 
+INVENTORY_PATH = ROOT / 'tools' / 'branding_inventory.json'
+BASELINE_PATH = ROOT / 'tools' / 'branding_baseline.json'
+
+
 if __name__ == '__main__':
     records = generate()
-    evidence = ROOT / 'identity-evidence'
-    evidence.mkdir(exist_ok=True)
-    (evidence / 'asset-inventory.json').write_text(json.dumps(records, indent=2) + '\n', encoding='utf-8')
+    INVENTORY_PATH.write_bytes((json.dumps(records, indent=2) + '\n').encode('utf-8'))
     print(f'Generated {len(records)} raster resources and source/adaptive vectors without dependencies.')

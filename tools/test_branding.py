@@ -45,9 +45,9 @@ class ArtworkTest(unittest.TestCase):
                 self.assertIn(b'\xff\xff\xff\xff', pixels)
 
     def test_all_generated_rasters_match_inventory(self):
-        records = json.loads((ROOT / 'identity-evidence/asset-inventory.json').read_text())
+        records = json.loads(art.INVENTORY_PATH.read_text(encoding='utf-8'))
         self.assertGreater(len(records), 300)
-        before = json.loads((ROOT / 'identity-evidence/assets-before.json').read_text())
+        before = json.loads(art.BASELINE_PATH.read_text(encoding='utf-8'))
         before_map = before if isinstance(before, dict) else {e['path']: e['sha256'] for e in before}
         for entry in records:
             data = (ROOT / entry['path']).read_bytes()
