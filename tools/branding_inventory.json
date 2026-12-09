@@ -1,0 +1,2681 @@
+[
+  {
+    "path": "app/images/banner.png",
+    "size": [
+      970,
+      250
+    ],
+    "sha256": "f4acb06ec3c65d6b5bdf47058fb42ad1074abfa8d4007d5275b8def216f91c54"
+  },
+  {
+    "path": "app/images/file.ico",
+    "size": null,
+    "sha256": "a8960c10b148c287b6ef30e81f2d6c3b90f9f230c3b522c5c85174f2430bb362"
+  },
+  {
+    "path": "app/images/file.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/images/logo.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/images/nightly.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/web/android/android-launchericon-144-144.png",
+    "size": [
+      144,
+      144
+    ],
+    "sha256": "48af0084ab4588c0e7b4c55c8b6a31ff6bebaf409970c36542f0961310b0af74"
+  },
+  {
+    "path": "app/web/android/android-launchericon-192-192.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/web/android/android-launchericon-48-48.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/web/android/android-launchericon-512-512.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/web/android/android-launchericon-72-72.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/web/android/android-launchericon-96-96.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/web/ios/100.png",
+    "size": [
+      100,
+      100
+    ],
+    "sha256": "7c1e83ac1179fd3174017e7b0358f626202ba0ffb7c842d2d2ca32308fd7d25c"
+  },
+  {
+    "path": "app/web/ios/1024.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "sha256": "be6fe2315f2a3d4b3cb6364e173dbf78b8cb7dcda4c76ecd15de3992a49792e9"
+  },
+  {
+    "path": "app/web/ios/114.png",
+    "size": [
+      114,
+      114
+    ],
+    "sha256": "6cdb67a561219e02992752cf402dc363f7d1369183724b1ecbf7ac9b1628aa94"
+  },
+  {
+    "path": "app/web/ios/120.png",
+    "size": [
+      120,
+      120
+    ],
+    "sha256": "83524c47256a32b9ca7da73708a611b6685c00332134d400bc1baf101b7f5553"
+  },
+  {
+    "path": "app/web/ios/128.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/web/ios/144.png",
+    "size": [
+      144,
+      144
+    ],
+    "sha256": "48af0084ab4588c0e7b4c55c8b6a31ff6bebaf409970c36542f0961310b0af74"
+  },
+  {
+    "path": "app/web/ios/152.png",
+    "size": [
+      152,
+      152
+    ],
+    "sha256": "96ed7ddfe2170fe2615149dac381ed808c4550527c5c60736c33abc5639bc9ba"
+  },
+  {
+    "path": "app/web/ios/16.png",
+    "size": [
+      16,
+      16
+    ],
+    "sha256": "694c346665e4b1872fdf0f446f425501f19b04b918454c98bc1bc38d3f23f0a6"
+  },
+  {
+    "path": "app/web/ios/167.png",
+    "size": [
+      167,
+      167
+    ],
+    "sha256": "40a3880a25fe7da5bdda993cc1dafae7bf9b91e676f46939ff4cacfca6c3def3"
+  },
+  {
+    "path": "app/web/ios/180.png",
+    "size": [
+      180,
+      180
+    ],
+    "sha256": "03ff4367cbf7886f925ed31e30da7d716216f1e8f1d4ede177d8bd92de2df41f"
+  },
+  {
+    "path": "app/web/ios/192.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/web/ios/20.png",
+    "size": [
+      20,
+      20
+    ],
+    "sha256": "377e198383b06af4a4cc8fe49b162a9b9a2786c7f9996ea723d5b35c71f734ac"
+  },
+  {
+    "path": "app/web/ios/256.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web/ios/29.png",
+    "size": [
+      29,
+      29
+    ],
+    "sha256": "1d442a7428fef3cafb00b4884e9b8616fdc18d1abef3a43ea098a6bc5850e851"
+  },
+  {
+    "path": "app/web/ios/32.png",
+    "size": [
+      32,
+      32
+    ],
+    "sha256": "897339599bb74c05572a61caa258da3d448dfb91728725a5d720bfa3551d3bb2"
+  },
+  {
+    "path": "app/web/ios/40.png",
+    "size": [
+      40,
+      40
+    ],
+    "sha256": "f318a1fff2e05e5cbc2b0b21c248e9e4ba1c18309286a40022fe4cd9b02f6a4d"
+  },
+  {
+    "path": "app/web/ios/50.png",
+    "size": [
+      50,
+      50
+    ],
+    "sha256": "876a8c86b5490b760ff8ba497fcb231e56976257e559e52bae4fc64a57fd9475"
+  },
+  {
+    "path": "app/web/ios/512.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/web/ios/57.png",
+    "size": [
+      57,
+      57
+    ],
+    "sha256": "7405ebed650051145f5f9d36a23a1193233256bd147c58e2fef3fc27f3d16d59"
+  },
+  {
+    "path": "app/web/ios/58.png",
+    "size": [
+      58,
+      58
+    ],
+    "sha256": "d2bd4737fbe0507aac4045917b7157988b1c4b54ef471214cf57ededed51bc66"
+  },
+  {
+    "path": "app/web/ios/60.png",
+    "size": [
+      60,
+      60
+    ],
+    "sha256": "36f41d756648f2f828295bdfd3bc70be32327849a0dc3e417d915ec970fd21e6"
+  },
+  {
+    "path": "app/web/ios/64.png",
+    "size": [
+      64,
+      64
+    ],
+    "sha256": "35a1ee4aa8c08bfc4a85e3575ab4b9799e2614caa9f74c3757e51935243b245e"
+  },
+  {
+    "path": "app/web/ios/72.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/web/ios/76.png",
+    "size": [
+      76,
+      76
+    ],
+    "sha256": "c05113a631ebbfbf2626fd3f56a5b867d832cfa2026d8a32628330dd36e15a57"
+  },
+  {
+    "path": "app/web/ios/80.png",
+    "size": [
+      80,
+      80
+    ],
+    "sha256": "6c037fa690a8cc93c57cef5ef136b51376fd898eaf79795a9652585936e12f4b"
+  },
+  {
+    "path": "app/web/ios/87.png",
+    "size": [
+      87,
+      87
+    ],
+    "sha256": "b0f84a18454326d00ed0e2dcb429903c5d5c7f973c6636b22920db5c0681d48f"
+  },
+  {
+    "path": "app/web/splash/img/dark-1x.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/web/splash/img/dark-2x.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web/splash/img/dark-3x.png",
+    "size": [
+      384,
+      384
+    ],
+    "sha256": "97fad3a0dae1ac5fe59eee9cace34bcaa6fb0b289ad290ab09d3933225283bb4"
+  },
+  {
+    "path": "app/web/splash/img/dark-4x.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/web/splash/img/light-1x.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/web/splash/img/light-2x.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web/splash/img/light-3x.png",
+    "size": [
+      384,
+      384
+    ],
+    "sha256": "97fad3a0dae1ac5fe59eee9cace34bcaa6fb0b289ad290ab09d3933225283bb4"
+  },
+  {
+    "path": "app/web/splash/img/light-4x.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/web/windows11/LargeTile.scale-100.png",
+    "size": [
+      310,
+      310
+    ],
+    "sha256": "7507d08f47551a7d146aa45998ff69d800246efe0178fb0a96aecf1168377dc1"
+  },
+  {
+    "path": "app/web/windows11/LargeTile.scale-125.png",
+    "size": [
+      388,
+      388
+    ],
+    "sha256": "71569e81a25c4709024f5985bdae1fe673ad67f0934e5cc448f76069f0ccfc3a"
+  },
+  {
+    "path": "app/web/windows11/LargeTile.scale-150.png",
+    "size": [
+      465,
+      465
+    ],
+    "sha256": "9a4d774367bdcd5551e8b5d134f271d1bb1b7e5c9cea9d7415955b61761c86f1"
+  },
+  {
+    "path": "app/web/windows11/LargeTile.scale-200.png",
+    "size": [
+      620,
+      620
+    ],
+    "sha256": "02ecc449b39b0afd6418501fa3aa7024139106c78e45d109db05f653c2f0b007"
+  },
+  {
+    "path": "app/web/windows11/LargeTile.scale-400.png",
+    "size": [
+      1240,
+      1240
+    ],
+    "sha256": "647daefe74d5c9db70f0cadc2f6afb66f7ad711f4bfe8688d27b2f21120f0b17"
+  },
+  {
+    "path": "app/web/windows11/SmallTile.scale-100.png",
+    "size": [
+      71,
+      71
+    ],
+    "sha256": "bd1a8aa5ccbd7a3b1a8fea35b13fb05a5007d80db1d730fea1e3074fd6394dc6"
+  },
+  {
+    "path": "app/web/windows11/SmallTile.scale-125.png",
+    "size": [
+      89,
+      89
+    ],
+    "sha256": "0f373abfb107c589c7735b692b0c61378c2dd52fd9e6be820bd0d742c4f0bae4"
+  },
+  {
+    "path": "app/web/windows11/SmallTile.scale-150.png",
+    "size": [
+      107,
+      107
+    ],
+    "sha256": "3f31dfd3897097667a520d4e33f522557c1bc9062f40e817836aed87d842bc51"
+  },
+  {
+    "path": "app/web/windows11/SmallTile.scale-200.png",
+    "size": [
+      142,
+      142
+    ],
+    "sha256": "ff793c8847ee7d8066dc86f2020fb4fff3da876e559efbbf2622c5261ec2ad1d"
+  },
+  {
+    "path": "app/web/windows11/SmallTile.scale-400.png",
+    "size": [
+      284,
+      284
+    ],
+    "sha256": "b0138a83e9da78f4de8212391fb44ad73fc1c2606e26757fe89fcc62af6f158e"
+  },
+  {
+    "path": "app/web/windows11/SplashScreen.scale-100.png",
+    "size": [
+      620,
+      300
+    ],
+    "sha256": "3b9e48fa1eee14dca2a42bee3853f4e76299162c95d37693d1bd18ddf5e0dc6e"
+  },
+  {
+    "path": "app/web/windows11/SplashScreen.scale-125.png",
+    "size": [
+      775,
+      375
+    ],
+    "sha256": "b7108cc9fa9c119c619d7ae2be3f82702acec4071e13806bb180fdb5f8ccbf4e"
+  },
+  {
+    "path": "app/web/windows11/SplashScreen.scale-150.png",
+    "size": [
+      930,
+      450
+    ],
+    "sha256": "d083499405b1f85d748d1c5ee1b65cd1a148884859ee04f3ca0a3765125a1787"
+  },
+  {
+    "path": "app/web/windows11/SplashScreen.scale-200.png",
+    "size": [
+      1240,
+      600
+    ],
+    "sha256": "d6ffa0dd801f813629757be8832aa002b81d43bf11d47da6d9fb47bc326901eb"
+  },
+  {
+    "path": "app/web/windows11/SplashScreen.scale-400.png",
+    "size": [
+      2480,
+      1200
+    ],
+    "sha256": "9df7b3a49f8e3765613dd3d1fdd949c7e6afa4cd5e7d3db00e67edcd8ff7f6ff"
+  },
+  {
+    "path": "app/web/windows11/Square150x150Logo.scale-100.png",
+    "size": [
+      150,
+      150
+    ],
+    "sha256": "70cc68bd4bf14cc96259f6c559cf2e96117e2309b9cbd5896c7c1aa99e4be156"
+  },
+  {
+    "path": "app/web/windows11/Square150x150Logo.scale-125.png",
+    "size": [
+      188,
+      188
+    ],
+    "sha256": "247a43a16c5c551e5ff1c97eaa3b0e0991aa7c4aa9d0709e910cddc3e3654c5b"
+  },
+  {
+    "path": "app/web/windows11/Square150x150Logo.scale-150.png",
+    "size": [
+      225,
+      225
+    ],
+    "sha256": "9da9efc807916a60f0a1da826bab367bd3846885ea7e8a88d13db09f04d1e771"
+  },
+  {
+    "path": "app/web/windows11/Square150x150Logo.scale-200.png",
+    "size": [
+      300,
+      300
+    ],
+    "sha256": "d980398b2f98c2e722fe22195f7d451aaa952af4c391838eaa189d23cba69c60"
+  },
+  {
+    "path": "app/web/windows11/Square150x150Logo.scale-400.png",
+    "size": [
+      600,
+      600
+    ],
+    "sha256": "f6f097fcf8e54d9eddd7920059b36ec7bbb4fcdaf6f74aa643e0bf3318768b47"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-16.png",
+    "size": [
+      16,
+      16
+    ],
+    "sha256": "694c346665e4b1872fdf0f446f425501f19b04b918454c98bc1bc38d3f23f0a6"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-20.png",
+    "size": [
+      20,
+      20
+    ],
+    "sha256": "377e198383b06af4a4cc8fe49b162a9b9a2786c7f9996ea723d5b35c71f734ac"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-24.png",
+    "size": [
+      24,
+      24
+    ],
+    "sha256": "06a61d1cb91b26c1e4ed0b9e1925c27cfdd3290c235467c235c02db24cc7f1ef"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-256.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-30.png",
+    "size": [
+      30,
+      30
+    ],
+    "sha256": "ef125aef2b3b856f82f8116fa6d3647bf2a840fa3cbcde4011b6fc5950730d2f"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-32.png",
+    "size": [
+      32,
+      32
+    ],
+    "sha256": "897339599bb74c05572a61caa258da3d448dfb91728725a5d720bfa3551d3bb2"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-36.png",
+    "size": [
+      36,
+      36
+    ],
+    "sha256": "f893b7c2c1c9a4a15fcd602a923d51d33f1333a7dd8a9a086012919f36582765"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-40.png",
+    "size": [
+      40,
+      40
+    ],
+    "sha256": "f318a1fff2e05e5cbc2b0b21c248e9e4ba1c18309286a40022fe4cd9b02f6a4d"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-44.png",
+    "size": [
+      44,
+      44
+    ],
+    "sha256": "e66686ae8902e577f7fddcfef3a3e44cc5ea91528f9ff66069aeae4393a740c4"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-48.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-60.png",
+    "size": [
+      60,
+      60
+    ],
+    "sha256": "36f41d756648f2f828295bdfd3bc70be32327849a0dc3e417d915ec970fd21e6"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-64.png",
+    "size": [
+      64,
+      64
+    ],
+    "sha256": "35a1ee4aa8c08bfc4a85e3575ab4b9799e2614caa9f74c3757e51935243b245e"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-72.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-80.png",
+    "size": [
+      80,
+      80
+    ],
+    "sha256": "6c037fa690a8cc93c57cef5ef136b51376fd898eaf79795a9652585936e12f4b"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-lightunplated_targetsize-96.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-16.png",
+    "size": [
+      16,
+      16
+    ],
+    "sha256": "694c346665e4b1872fdf0f446f425501f19b04b918454c98bc1bc38d3f23f0a6"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-20.png",
+    "size": [
+      20,
+      20
+    ],
+    "sha256": "377e198383b06af4a4cc8fe49b162a9b9a2786c7f9996ea723d5b35c71f734ac"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-24.png",
+    "size": [
+      24,
+      24
+    ],
+    "sha256": "06a61d1cb91b26c1e4ed0b9e1925c27cfdd3290c235467c235c02db24cc7f1ef"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-256.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-30.png",
+    "size": [
+      30,
+      30
+    ],
+    "sha256": "ef125aef2b3b856f82f8116fa6d3647bf2a840fa3cbcde4011b6fc5950730d2f"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-32.png",
+    "size": [
+      32,
+      32
+    ],
+    "sha256": "897339599bb74c05572a61caa258da3d448dfb91728725a5d720bfa3551d3bb2"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-36.png",
+    "size": [
+      36,
+      36
+    ],
+    "sha256": "f893b7c2c1c9a4a15fcd602a923d51d33f1333a7dd8a9a086012919f36582765"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-40.png",
+    "size": [
+      40,
+      40
+    ],
+    "sha256": "f318a1fff2e05e5cbc2b0b21c248e9e4ba1c18309286a40022fe4cd9b02f6a4d"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-44.png",
+    "size": [
+      44,
+      44
+    ],
+    "sha256": "e66686ae8902e577f7fddcfef3a3e44cc5ea91528f9ff66069aeae4393a740c4"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-48.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-60.png",
+    "size": [
+      60,
+      60
+    ],
+    "sha256": "36f41d756648f2f828295bdfd3bc70be32327849a0dc3e417d915ec970fd21e6"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-64.png",
+    "size": [
+      64,
+      64
+    ],
+    "sha256": "35a1ee4aa8c08bfc4a85e3575ab4b9799e2614caa9f74c3757e51935243b245e"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-72.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-80.png",
+    "size": [
+      80,
+      80
+    ],
+    "sha256": "6c037fa690a8cc93c57cef5ef136b51376fd898eaf79795a9652585936e12f4b"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.altform-unplated_targetsize-96.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.scale-100.png",
+    "size": [
+      44,
+      44
+    ],
+    "sha256": "e66686ae8902e577f7fddcfef3a3e44cc5ea91528f9ff66069aeae4393a740c4"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.scale-125.png",
+    "size": [
+      55,
+      55
+    ],
+    "sha256": "69fc510d498faa0e7d83fc3e0a3e8b12d6f8e542be62a36a7e856d233a3465ef"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.scale-150.png",
+    "size": [
+      66,
+      66
+    ],
+    "sha256": "f746c161ae8a080f20458d06a1bd276e85c879078fc414b2ba25d621733f1527"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.scale-200.png",
+    "size": [
+      88,
+      88
+    ],
+    "sha256": "fb664878d1773e9574f79e520c98e7a7b924e5038bb9a989cb8595bcef9b35c5"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.scale-400.png",
+    "size": [
+      176,
+      176
+    ],
+    "sha256": "e30ece572b7700636c3400f93527983e5226ab99df7f91c309f607242e44015d"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-16.png",
+    "size": [
+      16,
+      16
+    ],
+    "sha256": "694c346665e4b1872fdf0f446f425501f19b04b918454c98bc1bc38d3f23f0a6"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-20.png",
+    "size": [
+      20,
+      20
+    ],
+    "sha256": "377e198383b06af4a4cc8fe49b162a9b9a2786c7f9996ea723d5b35c71f734ac"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-24.png",
+    "size": [
+      24,
+      24
+    ],
+    "sha256": "06a61d1cb91b26c1e4ed0b9e1925c27cfdd3290c235467c235c02db24cc7f1ef"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-256.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-30.png",
+    "size": [
+      30,
+      30
+    ],
+    "sha256": "ef125aef2b3b856f82f8116fa6d3647bf2a840fa3cbcde4011b6fc5950730d2f"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-32.png",
+    "size": [
+      32,
+      32
+    ],
+    "sha256": "897339599bb74c05572a61caa258da3d448dfb91728725a5d720bfa3551d3bb2"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-36.png",
+    "size": [
+      36,
+      36
+    ],
+    "sha256": "f893b7c2c1c9a4a15fcd602a923d51d33f1333a7dd8a9a086012919f36582765"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-40.png",
+    "size": [
+      40,
+      40
+    ],
+    "sha256": "f318a1fff2e05e5cbc2b0b21c248e9e4ba1c18309286a40022fe4cd9b02f6a4d"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-44.png",
+    "size": [
+      44,
+      44
+    ],
+    "sha256": "e66686ae8902e577f7fddcfef3a3e44cc5ea91528f9ff66069aeae4393a740c4"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-48.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-60.png",
+    "size": [
+      60,
+      60
+    ],
+    "sha256": "36f41d756648f2f828295bdfd3bc70be32327849a0dc3e417d915ec970fd21e6"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-64.png",
+    "size": [
+      64,
+      64
+    ],
+    "sha256": "35a1ee4aa8c08bfc4a85e3575ab4b9799e2614caa9f74c3757e51935243b245e"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-72.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-80.png",
+    "size": [
+      80,
+      80
+    ],
+    "sha256": "6c037fa690a8cc93c57cef5ef136b51376fd898eaf79795a9652585936e12f4b"
+  },
+  {
+    "path": "app/web/windows11/Square44x44Logo.targetsize-96.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/web/windows11/StoreLogo.scale-100.png",
+    "size": [
+      50,
+      50
+    ],
+    "sha256": "876a8c86b5490b760ff8ba497fcb231e56976257e559e52bae4fc64a57fd9475"
+  },
+  {
+    "path": "app/web/windows11/StoreLogo.scale-125.png",
+    "size": [
+      63,
+      63
+    ],
+    "sha256": "9d4b8a8d06ec6210640ac5d062314653d0d2d8f4982d46592c09f9cac169a795"
+  },
+  {
+    "path": "app/web/windows11/StoreLogo.scale-150.png",
+    "size": [
+      75,
+      75
+    ],
+    "sha256": "1f37947faa4b3dafefcb0c481c9e62c107b01b9745f93bf3c466ba831378daab"
+  },
+  {
+    "path": "app/web/windows11/StoreLogo.scale-200.png",
+    "size": [
+      100,
+      100
+    ],
+    "sha256": "7c1e83ac1179fd3174017e7b0358f626202ba0ffb7c842d2d2ca32308fd7d25c"
+  },
+  {
+    "path": "app/web/windows11/StoreLogo.scale-400.png",
+    "size": [
+      200,
+      200
+    ],
+    "sha256": "2b85c247e24e331f742814eccb61b4f3edba58ddab359b14f63f128ea303b90d"
+  },
+  {
+    "path": "app/web/windows11/Wide310x150Logo.scale-100.png",
+    "size": [
+      310,
+      150
+    ],
+    "sha256": "9e94082ab99c2667c1cff3d4e69e5c72d3cf964a02e8db913bc3ab7f767274bc"
+  },
+  {
+    "path": "app/web/windows11/Wide310x150Logo.scale-125.png",
+    "size": [
+      388,
+      188
+    ],
+    "sha256": "a5b3efb56a06579509158f5053e9fe6630ef3f37480cb8ddabca6c548f12a6a7"
+  },
+  {
+    "path": "app/web/windows11/Wide310x150Logo.scale-150.png",
+    "size": [
+      465,
+      225
+    ],
+    "sha256": "c6b40db6345113dd3fa4a0b622a528bf8ccab641bd1d7f3cf63b2f211fa667f2"
+  },
+  {
+    "path": "app/web/windows11/Wide310x150Logo.scale-200.png",
+    "size": [
+      620,
+      300
+    ],
+    "sha256": "3b9e48fa1eee14dca2a42bee3853f4e76299162c95d37693d1bd18ddf5e0dc6e"
+  },
+  {
+    "path": "app/web/windows11/Wide310x150Logo.scale-400.png",
+    "size": [
+      1240,
+      600
+    ],
+    "sha256": "d6ffa0dd801f813629757be8832aa002b81d43bf11d47da6d9fb47bc326901eb"
+  },
+  {
+    "path": "app/web_nightly/android/android-launchericon-144-144.png",
+    "size": [
+      144,
+      144
+    ],
+    "sha256": "48af0084ab4588c0e7b4c55c8b6a31ff6bebaf409970c36542f0961310b0af74"
+  },
+  {
+    "path": "app/web_nightly/android/android-launchericon-192-192.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/web_nightly/android/android-launchericon-48-48.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/web_nightly/android/android-launchericon-512-512.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/web_nightly/android/android-launchericon-72-72.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/web_nightly/android/android-launchericon-96-96.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/web_nightly/ios/100.png",
+    "size": [
+      100,
+      100
+    ],
+    "sha256": "7c1e83ac1179fd3174017e7b0358f626202ba0ffb7c842d2d2ca32308fd7d25c"
+  },
+  {
+    "path": "app/web_nightly/ios/1024.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "sha256": "be6fe2315f2a3d4b3cb6364e173dbf78b8cb7dcda4c76ecd15de3992a49792e9"
+  },
+  {
+    "path": "app/web_nightly/ios/114.png",
+    "size": [
+      114,
+      114
+    ],
+    "sha256": "6cdb67a561219e02992752cf402dc363f7d1369183724b1ecbf7ac9b1628aa94"
+  },
+  {
+    "path": "app/web_nightly/ios/120.png",
+    "size": [
+      120,
+      120
+    ],
+    "sha256": "83524c47256a32b9ca7da73708a611b6685c00332134d400bc1baf101b7f5553"
+  },
+  {
+    "path": "app/web_nightly/ios/128.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/web_nightly/ios/144.png",
+    "size": [
+      144,
+      144
+    ],
+    "sha256": "48af0084ab4588c0e7b4c55c8b6a31ff6bebaf409970c36542f0961310b0af74"
+  },
+  {
+    "path": "app/web_nightly/ios/152.png",
+    "size": [
+      152,
+      152
+    ],
+    "sha256": "96ed7ddfe2170fe2615149dac381ed808c4550527c5c60736c33abc5639bc9ba"
+  },
+  {
+    "path": "app/web_nightly/ios/16.png",
+    "size": [
+      16,
+      16
+    ],
+    "sha256": "694c346665e4b1872fdf0f446f425501f19b04b918454c98bc1bc38d3f23f0a6"
+  },
+  {
+    "path": "app/web_nightly/ios/167.png",
+    "size": [
+      167,
+      167
+    ],
+    "sha256": "40a3880a25fe7da5bdda993cc1dafae7bf9b91e676f46939ff4cacfca6c3def3"
+  },
+  {
+    "path": "app/web_nightly/ios/180.png",
+    "size": [
+      180,
+      180
+    ],
+    "sha256": "03ff4367cbf7886f925ed31e30da7d716216f1e8f1d4ede177d8bd92de2df41f"
+  },
+  {
+    "path": "app/web_nightly/ios/192.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/web_nightly/ios/20.png",
+    "size": [
+      20,
+      20
+    ],
+    "sha256": "377e198383b06af4a4cc8fe49b162a9b9a2786c7f9996ea723d5b35c71f734ac"
+  },
+  {
+    "path": "app/web_nightly/ios/256.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web_nightly/ios/29.png",
+    "size": [
+      29,
+      29
+    ],
+    "sha256": "1d442a7428fef3cafb00b4884e9b8616fdc18d1abef3a43ea098a6bc5850e851"
+  },
+  {
+    "path": "app/web_nightly/ios/32.png",
+    "size": [
+      32,
+      32
+    ],
+    "sha256": "897339599bb74c05572a61caa258da3d448dfb91728725a5d720bfa3551d3bb2"
+  },
+  {
+    "path": "app/web_nightly/ios/40.png",
+    "size": [
+      40,
+      40
+    ],
+    "sha256": "f318a1fff2e05e5cbc2b0b21c248e9e4ba1c18309286a40022fe4cd9b02f6a4d"
+  },
+  {
+    "path": "app/web_nightly/ios/50.png",
+    "size": [
+      50,
+      50
+    ],
+    "sha256": "876a8c86b5490b760ff8ba497fcb231e56976257e559e52bae4fc64a57fd9475"
+  },
+  {
+    "path": "app/web_nightly/ios/512.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/web_nightly/ios/57.png",
+    "size": [
+      57,
+      57
+    ],
+    "sha256": "7405ebed650051145f5f9d36a23a1193233256bd147c58e2fef3fc27f3d16d59"
+  },
+  {
+    "path": "app/web_nightly/ios/58.png",
+    "size": [
+      58,
+      58
+    ],
+    "sha256": "d2bd4737fbe0507aac4045917b7157988b1c4b54ef471214cf57ededed51bc66"
+  },
+  {
+    "path": "app/web_nightly/ios/60.png",
+    "size": [
+      60,
+      60
+    ],
+    "sha256": "36f41d756648f2f828295bdfd3bc70be32327849a0dc3e417d915ec970fd21e6"
+  },
+  {
+    "path": "app/web_nightly/ios/64.png",
+    "size": [
+      64,
+      64
+    ],
+    "sha256": "35a1ee4aa8c08bfc4a85e3575ab4b9799e2614caa9f74c3757e51935243b245e"
+  },
+  {
+    "path": "app/web_nightly/ios/72.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/web_nightly/ios/76.png",
+    "size": [
+      76,
+      76
+    ],
+    "sha256": "c05113a631ebbfbf2626fd3f56a5b867d832cfa2026d8a32628330dd36e15a57"
+  },
+  {
+    "path": "app/web_nightly/ios/80.png",
+    "size": [
+      80,
+      80
+    ],
+    "sha256": "6c037fa690a8cc93c57cef5ef136b51376fd898eaf79795a9652585936e12f4b"
+  },
+  {
+    "path": "app/web_nightly/ios/87.png",
+    "size": [
+      87,
+      87
+    ],
+    "sha256": "b0f84a18454326d00ed0e2dcb429903c5d5c7f973c6636b22920db5c0681d48f"
+  },
+  {
+    "path": "app/web_nightly/splash/img/dark-1x.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/web_nightly/splash/img/dark-2x.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web_nightly/splash/img/dark-3x.png",
+    "size": [
+      384,
+      384
+    ],
+    "sha256": "97fad3a0dae1ac5fe59eee9cace34bcaa6fb0b289ad290ab09d3933225283bb4"
+  },
+  {
+    "path": "app/web_nightly/splash/img/dark-4x.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/web_nightly/splash/img/light-1x.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/web_nightly/splash/img/light-2x.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web_nightly/splash/img/light-3x.png",
+    "size": [
+      384,
+      384
+    ],
+    "sha256": "97fad3a0dae1ac5fe59eee9cace34bcaa6fb0b289ad290ab09d3933225283bb4"
+  },
+  {
+    "path": "app/web_nightly/splash/img/light-4x.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/web_nightly/windows11/LargeTile.scale-100.png",
+    "size": [
+      310,
+      310
+    ],
+    "sha256": "7507d08f47551a7d146aa45998ff69d800246efe0178fb0a96aecf1168377dc1"
+  },
+  {
+    "path": "app/web_nightly/windows11/LargeTile.scale-125.png",
+    "size": [
+      388,
+      388
+    ],
+    "sha256": "71569e81a25c4709024f5985bdae1fe673ad67f0934e5cc448f76069f0ccfc3a"
+  },
+  {
+    "path": "app/web_nightly/windows11/LargeTile.scale-150.png",
+    "size": [
+      465,
+      465
+    ],
+    "sha256": "9a4d774367bdcd5551e8b5d134f271d1bb1b7e5c9cea9d7415955b61761c86f1"
+  },
+  {
+    "path": "app/web_nightly/windows11/LargeTile.scale-200.png",
+    "size": [
+      620,
+      620
+    ],
+    "sha256": "02ecc449b39b0afd6418501fa3aa7024139106c78e45d109db05f653c2f0b007"
+  },
+  {
+    "path": "app/web_nightly/windows11/LargeTile.scale-400.png",
+    "size": [
+      1240,
+      1240
+    ],
+    "sha256": "647daefe74d5c9db70f0cadc2f6afb66f7ad711f4bfe8688d27b2f21120f0b17"
+  },
+  {
+    "path": "app/web_nightly/windows11/SmallTile.scale-100.png",
+    "size": [
+      71,
+      71
+    ],
+    "sha256": "bd1a8aa5ccbd7a3b1a8fea35b13fb05a5007d80db1d730fea1e3074fd6394dc6"
+  },
+  {
+    "path": "app/web_nightly/windows11/SmallTile.scale-125.png",
+    "size": [
+      89,
+      89
+    ],
+    "sha256": "0f373abfb107c589c7735b692b0c61378c2dd52fd9e6be820bd0d742c4f0bae4"
+  },
+  {
+    "path": "app/web_nightly/windows11/SmallTile.scale-150.png",
+    "size": [
+      107,
+      107
+    ],
+    "sha256": "3f31dfd3897097667a520d4e33f522557c1bc9062f40e817836aed87d842bc51"
+  },
+  {
+    "path": "app/web_nightly/windows11/SmallTile.scale-200.png",
+    "size": [
+      142,
+      142
+    ],
+    "sha256": "ff793c8847ee7d8066dc86f2020fb4fff3da876e559efbbf2622c5261ec2ad1d"
+  },
+  {
+    "path": "app/web_nightly/windows11/SmallTile.scale-400.png",
+    "size": [
+      284,
+      284
+    ],
+    "sha256": "b0138a83e9da78f4de8212391fb44ad73fc1c2606e26757fe89fcc62af6f158e"
+  },
+  {
+    "path": "app/web_nightly/windows11/SplashScreen.scale-100.png",
+    "size": [
+      620,
+      300
+    ],
+    "sha256": "3b9e48fa1eee14dca2a42bee3853f4e76299162c95d37693d1bd18ddf5e0dc6e"
+  },
+  {
+    "path": "app/web_nightly/windows11/SplashScreen.scale-125.png",
+    "size": [
+      775,
+      375
+    ],
+    "sha256": "b7108cc9fa9c119c619d7ae2be3f82702acec4071e13806bb180fdb5f8ccbf4e"
+  },
+  {
+    "path": "app/web_nightly/windows11/SplashScreen.scale-150.png",
+    "size": [
+      930,
+      450
+    ],
+    "sha256": "d083499405b1f85d748d1c5ee1b65cd1a148884859ee04f3ca0a3765125a1787"
+  },
+  {
+    "path": "app/web_nightly/windows11/SplashScreen.scale-200.png",
+    "size": [
+      1240,
+      600
+    ],
+    "sha256": "d6ffa0dd801f813629757be8832aa002b81d43bf11d47da6d9fb47bc326901eb"
+  },
+  {
+    "path": "app/web_nightly/windows11/SplashScreen.scale-400.png",
+    "size": [
+      2480,
+      1200
+    ],
+    "sha256": "9df7b3a49f8e3765613dd3d1fdd949c7e6afa4cd5e7d3db00e67edcd8ff7f6ff"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square150x150Logo.scale-100.png",
+    "size": [
+      150,
+      150
+    ],
+    "sha256": "70cc68bd4bf14cc96259f6c559cf2e96117e2309b9cbd5896c7c1aa99e4be156"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square150x150Logo.scale-125.png",
+    "size": [
+      188,
+      188
+    ],
+    "sha256": "247a43a16c5c551e5ff1c97eaa3b0e0991aa7c4aa9d0709e910cddc3e3654c5b"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square150x150Logo.scale-150.png",
+    "size": [
+      225,
+      225
+    ],
+    "sha256": "9da9efc807916a60f0a1da826bab367bd3846885ea7e8a88d13db09f04d1e771"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square150x150Logo.scale-200.png",
+    "size": [
+      300,
+      300
+    ],
+    "sha256": "d980398b2f98c2e722fe22195f7d451aaa952af4c391838eaa189d23cba69c60"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square150x150Logo.scale-400.png",
+    "size": [
+      600,
+      600
+    ],
+    "sha256": "f6f097fcf8e54d9eddd7920059b36ec7bbb4fcdaf6f74aa643e0bf3318768b47"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-16.png",
+    "size": [
+      16,
+      16
+    ],
+    "sha256": "694c346665e4b1872fdf0f446f425501f19b04b918454c98bc1bc38d3f23f0a6"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-20.png",
+    "size": [
+      20,
+      20
+    ],
+    "sha256": "377e198383b06af4a4cc8fe49b162a9b9a2786c7f9996ea723d5b35c71f734ac"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-24.png",
+    "size": [
+      24,
+      24
+    ],
+    "sha256": "06a61d1cb91b26c1e4ed0b9e1925c27cfdd3290c235467c235c02db24cc7f1ef"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-256.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-30.png",
+    "size": [
+      30,
+      30
+    ],
+    "sha256": "ef125aef2b3b856f82f8116fa6d3647bf2a840fa3cbcde4011b6fc5950730d2f"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-32.png",
+    "size": [
+      32,
+      32
+    ],
+    "sha256": "897339599bb74c05572a61caa258da3d448dfb91728725a5d720bfa3551d3bb2"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-36.png",
+    "size": [
+      36,
+      36
+    ],
+    "sha256": "f893b7c2c1c9a4a15fcd602a923d51d33f1333a7dd8a9a086012919f36582765"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-40.png",
+    "size": [
+      40,
+      40
+    ],
+    "sha256": "f318a1fff2e05e5cbc2b0b21c248e9e4ba1c18309286a40022fe4cd9b02f6a4d"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-44.png",
+    "size": [
+      44,
+      44
+    ],
+    "sha256": "e66686ae8902e577f7fddcfef3a3e44cc5ea91528f9ff66069aeae4393a740c4"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-48.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-60.png",
+    "size": [
+      60,
+      60
+    ],
+    "sha256": "36f41d756648f2f828295bdfd3bc70be32327849a0dc3e417d915ec970fd21e6"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-64.png",
+    "size": [
+      64,
+      64
+    ],
+    "sha256": "35a1ee4aa8c08bfc4a85e3575ab4b9799e2614caa9f74c3757e51935243b245e"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-72.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-80.png",
+    "size": [
+      80,
+      80
+    ],
+    "sha256": "6c037fa690a8cc93c57cef5ef136b51376fd898eaf79795a9652585936e12f4b"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-lightunplated_targetsize-96.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-16.png",
+    "size": [
+      16,
+      16
+    ],
+    "sha256": "694c346665e4b1872fdf0f446f425501f19b04b918454c98bc1bc38d3f23f0a6"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-20.png",
+    "size": [
+      20,
+      20
+    ],
+    "sha256": "377e198383b06af4a4cc8fe49b162a9b9a2786c7f9996ea723d5b35c71f734ac"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-24.png",
+    "size": [
+      24,
+      24
+    ],
+    "sha256": "06a61d1cb91b26c1e4ed0b9e1925c27cfdd3290c235467c235c02db24cc7f1ef"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-256.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-30.png",
+    "size": [
+      30,
+      30
+    ],
+    "sha256": "ef125aef2b3b856f82f8116fa6d3647bf2a840fa3cbcde4011b6fc5950730d2f"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-32.png",
+    "size": [
+      32,
+      32
+    ],
+    "sha256": "897339599bb74c05572a61caa258da3d448dfb91728725a5d720bfa3551d3bb2"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-36.png",
+    "size": [
+      36,
+      36
+    ],
+    "sha256": "f893b7c2c1c9a4a15fcd602a923d51d33f1333a7dd8a9a086012919f36582765"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-40.png",
+    "size": [
+      40,
+      40
+    ],
+    "sha256": "f318a1fff2e05e5cbc2b0b21c248e9e4ba1c18309286a40022fe4cd9b02f6a4d"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-44.png",
+    "size": [
+      44,
+      44
+    ],
+    "sha256": "e66686ae8902e577f7fddcfef3a3e44cc5ea91528f9ff66069aeae4393a740c4"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-48.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-60.png",
+    "size": [
+      60,
+      60
+    ],
+    "sha256": "36f41d756648f2f828295bdfd3bc70be32327849a0dc3e417d915ec970fd21e6"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-64.png",
+    "size": [
+      64,
+      64
+    ],
+    "sha256": "35a1ee4aa8c08bfc4a85e3575ab4b9799e2614caa9f74c3757e51935243b245e"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-72.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-80.png",
+    "size": [
+      80,
+      80
+    ],
+    "sha256": "6c037fa690a8cc93c57cef5ef136b51376fd898eaf79795a9652585936e12f4b"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.altform-unplated_targetsize-96.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.scale-100.png",
+    "size": [
+      44,
+      44
+    ],
+    "sha256": "e66686ae8902e577f7fddcfef3a3e44cc5ea91528f9ff66069aeae4393a740c4"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.scale-125.png",
+    "size": [
+      55,
+      55
+    ],
+    "sha256": "69fc510d498faa0e7d83fc3e0a3e8b12d6f8e542be62a36a7e856d233a3465ef"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.scale-150.png",
+    "size": [
+      66,
+      66
+    ],
+    "sha256": "f746c161ae8a080f20458d06a1bd276e85c879078fc414b2ba25d621733f1527"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.scale-200.png",
+    "size": [
+      88,
+      88
+    ],
+    "sha256": "fb664878d1773e9574f79e520c98e7a7b924e5038bb9a989cb8595bcef9b35c5"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.scale-400.png",
+    "size": [
+      176,
+      176
+    ],
+    "sha256": "e30ece572b7700636c3400f93527983e5226ab99df7f91c309f607242e44015d"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-16.png",
+    "size": [
+      16,
+      16
+    ],
+    "sha256": "694c346665e4b1872fdf0f446f425501f19b04b918454c98bc1bc38d3f23f0a6"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-20.png",
+    "size": [
+      20,
+      20
+    ],
+    "sha256": "377e198383b06af4a4cc8fe49b162a9b9a2786c7f9996ea723d5b35c71f734ac"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-24.png",
+    "size": [
+      24,
+      24
+    ],
+    "sha256": "06a61d1cb91b26c1e4ed0b9e1925c27cfdd3290c235467c235c02db24cc7f1ef"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-256.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-30.png",
+    "size": [
+      30,
+      30
+    ],
+    "sha256": "ef125aef2b3b856f82f8116fa6d3647bf2a840fa3cbcde4011b6fc5950730d2f"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-32.png",
+    "size": [
+      32,
+      32
+    ],
+    "sha256": "897339599bb74c05572a61caa258da3d448dfb91728725a5d720bfa3551d3bb2"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-36.png",
+    "size": [
+      36,
+      36
+    ],
+    "sha256": "f893b7c2c1c9a4a15fcd602a923d51d33f1333a7dd8a9a086012919f36582765"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-40.png",
+    "size": [
+      40,
+      40
+    ],
+    "sha256": "f318a1fff2e05e5cbc2b0b21c248e9e4ba1c18309286a40022fe4cd9b02f6a4d"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-44.png",
+    "size": [
+      44,
+      44
+    ],
+    "sha256": "e66686ae8902e577f7fddcfef3a3e44cc5ea91528f9ff66069aeae4393a740c4"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-48.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-60.png",
+    "size": [
+      60,
+      60
+    ],
+    "sha256": "36f41d756648f2f828295bdfd3bc70be32327849a0dc3e417d915ec970fd21e6"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-64.png",
+    "size": [
+      64,
+      64
+    ],
+    "sha256": "35a1ee4aa8c08bfc4a85e3575ab4b9799e2614caa9f74c3757e51935243b245e"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-72.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-80.png",
+    "size": [
+      80,
+      80
+    ],
+    "sha256": "6c037fa690a8cc93c57cef5ef136b51376fd898eaf79795a9652585936e12f4b"
+  },
+  {
+    "path": "app/web_nightly/windows11/Square44x44Logo.targetsize-96.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/web_nightly/windows11/StoreLogo.scale-100.png",
+    "size": [
+      50,
+      50
+    ],
+    "sha256": "876a8c86b5490b760ff8ba497fcb231e56976257e559e52bae4fc64a57fd9475"
+  },
+  {
+    "path": "app/web_nightly/windows11/StoreLogo.scale-125.png",
+    "size": [
+      63,
+      63
+    ],
+    "sha256": "9d4b8a8d06ec6210640ac5d062314653d0d2d8f4982d46592c09f9cac169a795"
+  },
+  {
+    "path": "app/web_nightly/windows11/StoreLogo.scale-150.png",
+    "size": [
+      75,
+      75
+    ],
+    "sha256": "1f37947faa4b3dafefcb0c481c9e62c107b01b9745f93bf3c466ba831378daab"
+  },
+  {
+    "path": "app/web_nightly/windows11/StoreLogo.scale-200.png",
+    "size": [
+      100,
+      100
+    ],
+    "sha256": "7c1e83ac1179fd3174017e7b0358f626202ba0ffb7c842d2d2ca32308fd7d25c"
+  },
+  {
+    "path": "app/web_nightly/windows11/StoreLogo.scale-400.png",
+    "size": [
+      200,
+      200
+    ],
+    "sha256": "2b85c247e24e331f742814eccb61b4f3edba58ddab359b14f63f128ea303b90d"
+  },
+  {
+    "path": "app/web_nightly/windows11/Wide310x150Logo.scale-100.png",
+    "size": [
+      310,
+      150
+    ],
+    "sha256": "9e94082ab99c2667c1cff3d4e69e5c72d3cf964a02e8db913bc3ab7f767274bc"
+  },
+  {
+    "path": "app/web_nightly/windows11/Wide310x150Logo.scale-125.png",
+    "size": [
+      388,
+      188
+    ],
+    "sha256": "a5b3efb56a06579509158f5053e9fe6630ef3f37480cb8ddabca6c548f12a6a7"
+  },
+  {
+    "path": "app/web_nightly/windows11/Wide310x150Logo.scale-150.png",
+    "size": [
+      465,
+      225
+    ],
+    "sha256": "c6b40db6345113dd3fa4a0b622a528bf8ccab641bd1d7f3cf63b2f211fa667f2"
+  },
+  {
+    "path": "app/web_nightly/windows11/Wide310x150Logo.scale-200.png",
+    "size": [
+      620,
+      300
+    ],
+    "sha256": "3b9e48fa1eee14dca2a42bee3853f4e76299162c95d37693d1bd18ddf5e0dc6e"
+  },
+  {
+    "path": "app/web_nightly/windows11/Wide310x150Logo.scale-400.png",
+    "size": [
+      1240,
+      600
+    ],
+    "sha256": "d6ffa0dd801f813629757be8832aa002b81d43bf11d47da6d9fb47bc326901eb"
+  },
+  {
+    "path": "app/android/app/src/development/ic_launcher-playstore.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-hdpi/splash.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-mdpi/splash.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-night/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-night-hdpi/splash.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-night-mdpi/splash.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-night-v21/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-night-xhdpi/splash.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-night-xxhdpi/splash.png",
+    "size": [
+      384,
+      384
+    ],
+    "sha256": "97fad3a0dae1ac5fe59eee9cace34bcaa6fb0b289ad290ab09d3933225283bb4"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-night-xxxhdpi/splash.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-v21/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-xhdpi/splash.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-xxhdpi/splash.png",
+    "size": [
+      384,
+      384
+    ],
+    "sha256": "97fad3a0dae1ac5fe59eee9cace34bcaa6fb0b289ad290ab09d3933225283bb4"
+  },
+  {
+    "path": "app/android/app/src/development/res/drawable-xxxhdpi/splash.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-hdpi/ic_launcher.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-hdpi/ic_launcher_foreground.png",
+    "size": [
+      162,
+      162
+    ],
+    "sha256": "6c03c7d37417fdefa29e827b6b231d8cfa4b7ca45d2590b1821b5b4bffc329b4"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-hdpi/ic_launcher_round.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-mdpi/ic_launcher.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-mdpi/ic_launcher_foreground.png",
+    "size": [
+      108,
+      108
+    ],
+    "sha256": "69699bfcfeda25796b245b882fc3b81da384a271662e67ba24265e701ba3a2fe"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-mdpi/ic_launcher_round.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-xhdpi/ic_launcher.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-xhdpi/ic_launcher_foreground.png",
+    "size": [
+      216,
+      216
+    ],
+    "sha256": "c587ce9f189ff1c575c927deac1637cc5c02921e15adeb565edb9f748b2e89a8"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-xhdpi/ic_launcher_round.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-xxhdpi/ic_launcher.png",
+    "size": [
+      144,
+      144
+    ],
+    "sha256": "48af0084ab4588c0e7b4c55c8b6a31ff6bebaf409970c36542f0961310b0af74"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-xxhdpi/ic_launcher_foreground.png",
+    "size": [
+      324,
+      324
+    ],
+    "sha256": "fc9d1add41228a8598cd5e8e82582fbdbc7b130403302a4046e54f755f8279f0"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-xxhdpi/ic_launcher_round.png",
+    "size": [
+      144,
+      144
+    ],
+    "sha256": "48af0084ab4588c0e7b4c55c8b6a31ff6bebaf409970c36542f0961310b0af74"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-xxxhdpi/ic_launcher.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+    "size": [
+      432,
+      432
+    ],
+    "sha256": "cf76628bcb1899b9d4ac687bc8bac4e42022e95e1616ca3916b7e4c0f7c014ed"
+  },
+  {
+    "path": "app/android/app/src/development/res/mipmap-xxxhdpi/ic_launcher_round.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/android/app/src/main/ic_launcher-playstore.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-hdpi/splash.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-mdpi/splash.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-night/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-night-hdpi/splash.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-night-mdpi/splash.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-night-v21/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-night-xhdpi/splash.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-night-xxhdpi/splash.png",
+    "size": [
+      384,
+      384
+    ],
+    "sha256": "97fad3a0dae1ac5fe59eee9cace34bcaa6fb0b289ad290ab09d3933225283bb4"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-night-xxxhdpi/splash.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-v21/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-xhdpi/splash.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-xxhdpi/splash.png",
+    "size": [
+      384,
+      384
+    ],
+    "sha256": "97fad3a0dae1ac5fe59eee9cace34bcaa6fb0b289ad290ab09d3933225283bb4"
+  },
+  {
+    "path": "app/android/app/src/main/res/drawable-xxxhdpi/splash.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png",
+    "size": [
+      162,
+      162
+    ],
+    "sha256": "6c03c7d37417fdefa29e827b6b231d8cfa4b7ca45d2590b1821b5b4bffc329b4"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+    "size": [
+      72,
+      72
+    ],
+    "sha256": "98dbc45108a9fb55015fbfb001a4018d604a83bee1bc88e755e6230ad6b0ff49"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png",
+    "size": [
+      108,
+      108
+    ],
+    "sha256": "69699bfcfeda25796b245b882fc3b81da384a271662e67ba24265e701ba3a2fe"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+    "size": [
+      48,
+      48
+    ],
+    "sha256": "ddd9f22c9a169bc86188f768ab3282267bd2f8bcbc63f48415ae290ddb207cd6"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png",
+    "size": [
+      216,
+      216
+    ],
+    "sha256": "c587ce9f189ff1c575c927deac1637cc5c02921e15adeb565edb9f748b2e89a8"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+    "size": [
+      96,
+      96
+    ],
+    "sha256": "e83ff2a4fd46df045582756e8c4cc62ecd42e86a95f459aa16fb0a64906fc928"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+    "size": [
+      144,
+      144
+    ],
+    "sha256": "48af0084ab4588c0e7b4c55c8b6a31ff6bebaf409970c36542f0961310b0af74"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png",
+    "size": [
+      324,
+      324
+    ],
+    "sha256": "fc9d1add41228a8598cd5e8e82582fbdbc7b130403302a4046e54f755f8279f0"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+    "size": [
+      144,
+      144
+    ],
+    "sha256": "48af0084ab4588c0e7b4c55c8b6a31ff6bebaf409970c36542f0961310b0af74"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+    "size": [
+      432,
+      432
+    ],
+    "sha256": "cf76628bcb1899b9d4ac687bc8bac4e42022e95e1616ca3916b7e4c0f7c014ed"
+  },
+  {
+    "path": "app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-hdpi/splash.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-mdpi/splash.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-night/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-night-hdpi/splash.png",
+    "size": [
+      192,
+      192
+    ],
+    "sha256": "d5506b4333086a9bef0c9ce232621b28c914584a010d9fe1880f3a52628218ae"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-night-mdpi/splash.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-night-v21/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-night-xhdpi/splash.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-night-xxhdpi/splash.png",
+    "size": [
+      384,
+      384
+    ],
+    "sha256": "97fad3a0dae1ac5fe59eee9cace34bcaa6fb0b289ad290ab09d3933225283bb4"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-night-xxxhdpi/splash.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-v21/background.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-xhdpi/splash.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-xxhdpi/splash.png",
+    "size": [
+      384,
+      384
+    ],
+    "sha256": "97fad3a0dae1ac5fe59eee9cace34bcaa6fb0b289ad290ab09d3933225283bb4"
+  },
+  {
+    "path": "app/android/app/src/production/res/drawable-xxxhdpi/splash.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/ios/Runner/Assets.xcassets/AppIcon.appiconset/logo1024.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "sha256": "be6fe2315f2a3d4b3cb6364e173dbf78b8cb7dcda4c76ecd15de3992a49792e9"
+  },
+  {
+    "path": "app/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@2x.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@3x.png",
+    "size": [
+      1,
+      1
+    ],
+    "sha256": "c3839a18c0c5cea5c289fd517689e183ca56d470ad9e176f750f1924a2c38bb9"
+  },
+  {
+    "path": "app/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_1024.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "sha256": "be6fe2315f2a3d4b3cb6364e173dbf78b8cb7dcda4c76ecd15de3992a49792e9"
+  },
+  {
+    "path": "app/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_128.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_16.png",
+    "size": [
+      16,
+      16
+    ],
+    "sha256": "694c346665e4b1872fdf0f446f425501f19b04b918454c98bc1bc38d3f23f0a6"
+  },
+  {
+    "path": "app/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_32.png",
+    "size": [
+      32,
+      32
+    ],
+    "sha256": "897339599bb74c05572a61caa258da3d448dfb91728725a5d720bfa3551d3bb2"
+  },
+  {
+    "path": "app/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png",
+    "size": [
+      512,
+      512
+    ],
+    "sha256": "ee884f57585f2c15cd60975e3bd9aad4f42c839d93093f75e46e19ba9cad8b85"
+  },
+  {
+    "path": "app/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_64.png",
+    "size": [
+      64,
+      64
+    ],
+    "sha256": "35a1ee4aa8c08bfc4a85e3575ab4b9799e2614caa9f74c3757e51935243b245e"
+  },
+  {
+    "path": "app/windows/runner/resources/app_icon.ico",
+    "size": null,
+    "sha256": "8e7840f7926148bbc638f75169f29d2c77afa356e69671cc86e5cba1c12eb3db"
+  },
+  {
+    "path": "app/windows/runner/resources/app_icon_nightly.ico",
+    "size": null,
+    "sha256": "6c5fa9c79d2f37c0049186491a2460dab36bb57da3badd407f77bdd9f28018ca"
+  },
+  {
+    "path": "app/linux/branding/nightly-128.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/linux/branding/nightly-256.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  },
+  {
+    "path": "app/linux/debian/usr/share/icons/hicolor/128x128/apps/ru.tgrk.vulturenotes.png",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "62aeda6016a6d1d37b1e55c4a4bc387a2c08aebf8883c8e06242122dc4b7d079"
+  },
+  {
+    "path": "app/linux/debian/usr/share/icons/hicolor/256x256/apps/ru.tgrk.vulturenotes.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "7f3942c41db69fee3fcbf5a3b3a053aa84005d7842239ef829a05340ad171c7a"
+  }
+]
