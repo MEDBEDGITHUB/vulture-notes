@@ -64,7 +64,7 @@ class ArtworkTest(unittest.TestCase):
             svg = (ROOT / f'app/images/{name}.svg').read_text(encoding='utf-8')
             self.assertIn('<title>Vulture Notes</title>', svg)
             self.assertIn('#18191a', svg.lower())
-            self.assertIn('<polygon ', svg)
+            self.assertIn('<path fill="white" ', svg)
             self.assertNotIn('<text', svg)
         for variant in ('main', 'development'):
             mono = (ROOT / f'app/android/app/src/{variant}/res/drawable/ic_launcher_monochrome.xml').read_text(encoding='utf-8')
