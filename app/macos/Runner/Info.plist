@@ -40,7 +40,7 @@
               <string>public.zip-archive</string>
           </array>
           <key>UTTypeDescription</key>
-          <string>Linwood Butterfly Note</string>
+          <string>Vulture Notes Note</string>
           <key>UTTypeTagSpecification</key>
           <dict>
               <key>public.filename-extension</key>
@@ -57,7 +57,7 @@
               <string>public.json</string>
           </array>
           <key>UTTypeDescription</key>
-          <string>Linwood Butterfly Text Note</string>
+          <string>Vulture Notes Text Note</string>
           <key>UTTypeTagSpecification</key>
           <dict>
               <key>public.filename-extension</key>
@@ -74,7 +74,7 @@
               <string>org.gnu.gnu-zip-archive</string>
           </array>
           <key>UTTypeDescription</key>
-          <string>Linwood Butterfly Xopp</string>
+          <string>Vulture Notes Xopp</string>
           <key>UTTypeTagSpecification</key>
           <dict>
               <key>public.filename-extension</key>

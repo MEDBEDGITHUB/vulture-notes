@@ -234,7 +234,7 @@
   },
   "backupConnection": "バックアップ接続",
   "automaticBackups": "自動バックアップ",
-  "automaticBackupsDescription": "Butterflyが実行中にバックアップを作成します。",
+  "automaticBackupsDescription": "Vulture Notesが実行中にバックアップを作成します。",
   "backupInterval": "バックアップ間隔",
   "backupNow": "今すぐバックアップ",
   "lastBackup": "前回のバックアップ",
@@ -474,7 +474,7 @@
   "@text": {
     "description": "Text tool"
   },
-  "welcome": "これはLinwood Butterfly {codeName}",
+  "welcome": "これはVulture Notes {codeName}",
   "@welcome": {
     "placeholders": {
       "codeName": {
@@ -614,7 +614,7 @@
   "connectionPasswordDescription": "プロバイダからのWebDAVパスワードまたはアプリパスワードを使用してください。 Nextcloudの場合は、format@@0 → format@@1 を開き、format@@2 という名前のアプリのパスワードを作成し、ここに貼り付けます。",
   "connectionSyncRootDescription": "ドキュメントディレクトリ全体をオフラインで利用できるようにします。サブフォルダを含めて、すべてのドキュメントディレクトリをオフラインで保持します。たとえば、インターネットに接続されていないすべてのノートにアクセスすることができます。",
   "deleteConnection": "接続を削除",
-  "deleteConnectionDescription": "Butterflyから接続「{name}」を削除しますか？この接続に保存されているファイルは削除されません。",
+  "deleteConnectionDescription": "Vulture Notesから接続「{name}」を削除しますか？この接続に保存されているファイルは削除されません。",
   "@deleteConnectionDescription": {
     "placeholders": {
       "name": {
@@ -637,8 +637,8 @@
   "symmetric": "Symmetric",
   "perSide": "1 辺あたり",
   "directory": "ディレクトリ",
-  "connectionNameDescription": "Butterflyでこの接続を認識する名前を選択してください。デバイスまたはサーバー上のフォルダの名前を変更しません。\n\n例: Nextcloud。",
-  "connectionDirectoryDescription": "バタフライなど、WebDAV ストレージ内の基本フォルダを選択します。 ノートはデフォルトでドキュメントサブフォルダに保存されます。format@@0でサブフォルダ名を変更します。",
+  "connectionNameDescription": "Vulture Notesでこの接続を認識する名前を選択してください。デバイスまたはサーバー上のフォルダの名前を変更しません。\n\n例: Nextcloud。",
+  "connectionDirectoryDescription": "Vulture Notesなど、WebDAV ストレージ内の基本フォルダを選択します。 ノートはデフォルトでドキュメントサブフォルダに保存されます。format@@0でサブフォルダ名を変更します。",
   "localConnectionDirectoryDescription": "このデバイスのベースフォルダをフォルダボタンで選択するか、/path/to/folder、C:\\path\\to\\folderなどのフルパスを入力してください。 ノートはデフォルトでドキュメントサブフォルダに保存されます。format@@0でサブフォルダ名を変更します。",
   "connectionPathDescription": "この種類のコンテンツを保存する場所を選択します。たとえば、Documents はベースフォルダのサブフォルダを使用します。 はベースフォルダ自体を使用し、空の値はこのタイプを無効にします。 フルパスを入力することもできます。ベースフォルダがないローカル接続では、有効になっているタイプごとにフルパスが必要です。",
   "connectionPathRequired": "絶対ベースフォルダを選択するか、有効なディレクトリタイプに絶対パスを使用してください",
@@ -669,7 +669,7 @@
     "description": "Release channel"
   },
   "checkForUpdates": "アップデートを確認",
-  "checkForUpdatesWarning": "アップデートのチェックを実行すると、Butterflyのウェブサイトに接続して情報を取得できます。",
+  "checkForUpdatesWarning": "アップデートのチェックを実行すると、Vulture Notesのウェブサイトに接続して情報を取得できます。",
   "usingLatestStable": "最新の安定版を使用しています",
   "usingLatestNightly": "最新のナイトリーバージョンを使用しています",
   "currentVersion": "現在のバージョン",
@@ -883,7 +883,7 @@
   },
   "shortcuts": "ショートカット",
   "repeatedTapShortcuts": "ダブルタップ、トリプルタップ数",
-  "repeatedTapShortcutsDescription": "このセクションでショートカットを割り当てると、通常のタップと一致する入力の描画の開始を遅らせることができ、Butterflyはさらにタップを確認します。 タップタイムアウトを待たずに、十分な距離を移動することで通常の入力を再開します。 この遅延を除去するには、入力のダブルタップとトリプルタップの両方のショートカットを「なし」に設定します。",
+  "repeatedTapShortcutsDescription": "このセクションでショートカットを割り当てると、通常のタップと一致する入力の描画の開始を遅らせることができ、Vulture Notesはさらにタップを確認します。 タップタイムアウトを待たずに、十分な距離を移動することで通常の入力を再開します。 この遅延を除去するには、入力のダブルタップとトリプルタップの両方のショートカットを「なし」に設定します。",
   "middle": "中央",
   "@middle": {
     "description": "Mouse button"
@@ -1708,9 +1708,9 @@
   "autosaveShowButtonDescription": "自動的に保存され、保存ボタンも表示されます。",
   "autosaveDisabledDescription": "saveコマンドを使用する場合にのみ保存します。",
   "hideCursorWhileDrawingDescription": "描画中にマウスポインタを隠すので、ストロークをカバーしません。",
-  "onStartupHomeScreenDescription": "バタフライが開始されたときにホーム画面を開きます。",
-  "onStartupLastNoteDescription": "Butterflyを起動したときに、最近使用したノートを再び開きます。",
-  "onStartupNewNoteDescription": "Butterflyの起動時に新しいノートを作成します。",
+  "onStartupHomeScreenDescription": "Vulture Notesが開始されたときにホーム画面を開きます。",
+  "onStartupLastNoteDescription": "Vulture Notesを起動したときに、最近使用したノートを再び開きます。",
+  "onStartupNewNoteDescription": "Vulture Notesの起動時に新しいノートを作成します。",
   "floatingEditor": "フローティングエディター",
   "floatingEditorDescription": "幅広い画面のキャンバス上でエディタのコントロールを浮動させます。",
   "smoothNavigationDescription": "移動中のキャンバスを簡素化することで、パンニングとズームがスムーズになります。",
@@ -1734,18 +1734,18 @@
   "persistentStateDeleteOlderThanDaysDescription": "この日よりも古い保存状態を削除",
   "contentViewportDescription": "ノートの内容から離れてパンできる範囲を制限します。",
   "limitViewportPositiveDescription": "範囲内のキャンバスを開始地点の下に保持します。",
-  "startInFullScreenDescription": "サポートされている場合は、バタフライをフルスクリーンモードで開きます。",
-  "designDescription": "Butterflyの全体的なビジュアルスタイルは、アプリが明るい色と暗い色を使用しているかどうかを変更せずに変更できます。",
-  "platformThemeDescription": "Butterflyが通常お使いのデバイスで選択したレイアウトの代わりに、デスクトップまたはモバイルレイアウトを使用できます。",
+  "startInFullScreenDescription": "サポートされている場合は、Vulture Notesをフルスクリーンモードで開きます。",
+  "designDescription": "Vulture Notesの全体的なビジュアルスタイルは、アプリが明るい色と暗い色を使用しているかどうかを変更せずに変更できます。",
+  "platformThemeDescription": "Vulture Notesが通常お使いのデバイスで選択したレイアウトの代わりに、デスクトップまたはモバイルレイアウトを使用できます。",
   "densityDescription": "インターフェイス要素の間隔とサイズを変更します。ノートコンテンツのサイズは変更されません。",
   "highContrastDescription": "より強い色の違いを使用して、コントロールとテキストを区別しやすくします。",
-  "nativeTitleBarDescription": "Butterflyのカスタムタイトルバーの代わりに、オペレーティングシステムの標準ウィンドウのタイトルバーを使用します。",
+  "nativeTitleBarDescription": "Vulture Notesのカスタムタイトルバーの代わりに、オペレーティングシステムの標準ウィンドウのタイトルバーを使用します。",
   "propertiesDescription": "選択したツールまたは要素を編集するパネルが表示される場所を選択します。",
   "navigationRailDescription": "アプリのセクションにすばやくアクセスするために、ワイドスクリーンに恒久的なナビゲーションバーを表示します。",
   "optionsPanelPositionDescription": "キャンバスの上下にツールオプションが表示されるかどうかを選択します。",
   "simpleToolbarVisibilityDescription": "ノートを編集しているときに、小さく簡略化されたツールバーが表示されるタイミングをコントロールします。",
   "penOnlyInputDescription": "スタイラス入力のみが描けるときに選択することで、手やマウスからの偶発的なマークを防ぎます。",
-  "showPenOnlyToggleDescription": "Butterflyがスタイラスを検出した後、エディタにクイックスタイラスのみのスイッチを表示します。",
+  "showPenOnlyToggleDescription": "Vulture Notesがスタイラスを検出した後、エディタにクイックスタイラスのみのスイッチを表示します。",
   "ignorePressureDescription": "スタイラスの圧力がストロークを変化させ、いくつかのスタイラスからの不正確な圧力測定値を回避するかどうかを制御します。",
   "moveOnGestureDescription": "マルチタッチジェスチャーでノートコンテンツを操作する代わりにキャンバスを移動できます。",
   "spreadPagesDescription": "すべてを1ページに配置するのではなく、複数ページのインポートを別々のノートページに分割します。",

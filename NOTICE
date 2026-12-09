@@ -1,0 +1,30 @@
+Vulture Notes
+Copyright (C) 2026 Tgrk
+
+Vulture Notes is a fork of Linwood Butterfly, based on upstream commit
+5eec2b522 (version 2.6.4-rc.1+209):
+https://github.com/LinwoodDev/Butterfly
+
+Fork changes in app-identity:
+- Application display names, installation identifiers and packaging metadata.
+- A temporary white V mark on a dark background and generated branding assets.
+- Name-only substitutions in the supported interface translations.
+- Default native data subdirectory /VultureNotes, without automatic migration.
+
+The Dart package/import names and note-format identifiers remain unchanged.
+The drawing pipeline and api/ format implementation are not modified by this
+identity change. Upstream copyright and license notices are retained.
+
+This program remains licensed under GNU AGPL version 3; see LICENSE.
+The api/ package remains licensed under Apache-2.0; see api/LICENSE.
+BRANDING_LICENSE (CC BY-SA 4.0) records the license of upstream branding.
+It does not grant the Linwood or Butterfly marks. The replacement V artwork
+(#18191A dark background with white polygon V) is part of this fork and is
+distributed under the same AGPL terms as the fork source.
+
+Distributors must make the corresponding source of their exact build
+available under the applicable license terms, including the network-service
+source offer when applicable. This checkout has no published fork URL yet;
+do not describe the upstream repository as the corresponding source of a
+modified Vulture Notes binary. Supply the fork source with the distribution
+or establish and document its actual source location before distributing.

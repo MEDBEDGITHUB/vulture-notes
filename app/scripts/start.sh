@@ -1,2 +1,2 @@
 #!/bin/sh
-./butterfly --path ./UserData
+./vulture-notes --path ./UserData

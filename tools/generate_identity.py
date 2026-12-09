@@ -1,0 +1,156 @@
+"""Regenerate the temporary V mark and native derivatives using Python stdlib.
+
+Run from any directory: python tools/generate_identity.py
+Artwork is a polygon, so generation needs no fonts or imaging dependencies.
+"""
+from functools import lru_cache
+import hashlib
+import json
+from pathlib import Path
+import re
+import struct
+import xml.etree.ElementTree as ET
+import zlib
+
+ROOT = Path(__file__).resolve().parent.parent
+APP = ROOT / 'app'
+BACKGROUND = (24, 25, 26, 255)
+POINTS = ((24, 25), (36, 25), (50, 65), (64, 25), (76, 25), (57, 77), (43, 77))
+ROOTS = ('images', 'web', 'web_nightly', 'android/app/src',
+         'ios/Runner/Assets.xcassets', 'macos/Runner/Assets.xcassets',
+         'windows/runner/resources', 'linux')
+
+
+def dimensions(data):
+    if data.startswith(b'\x89PNG'):
+        return struct.unpack('>II', data[16:24])
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        kind = data[12:16]
+        if kind == b'VP8X':
+            return (int.from_bytes(data[24:27], 'little') + 1,
+                    int.from_bytes(data[27:30], 'little') + 1)
+        if kind == b'VP8L':
+            bits = int.from_bytes(data[21:25], 'little')
+            return (bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1
+        if kind == b'VP8 ':
+            width, height = struct.unpack('<HH', data[26:30])
+            return width & 0x3fff, height & 0x3fff
+    raise ValueError('Unrecognized branding image header')
+
+
+def chunk(name, body):
+    return struct.pack('>I', len(body)) + name + body + struct.pack('>I', zlib.crc32(name + body))
+
+
+@lru_cache(maxsize=None)
+def png(width, height, foreground=False, solid=False):
+    """Rasterize the vector with 4x coverage antialiasing and adaptive padding."""
+    scale = min(width, height) * (0.65 if foreground else 1)
+    points = [((width - scale) / 2 + x * scale / 100,
+               (height - scale) / 2 + y * scale / 100) for x, y in POINTS]
+    background = (0, 0, 0, 0) if foreground else BACKGROUND
+    raw = bytearray()
+    for y in range(height):
+        coverage = bytearray(width)
+        if not solid:
+            for sy in range(4):
+                sample_y = y + (sy + 0.5) / 4
+                edges = []
+                for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1]):
+                    if min(y1, y2) <= sample_y < max(y1, y2):
+                        edges.append(x1 + (sample_y - y1) * (x2 - x1) / (y2 - y1))
+                edges.sort()
+                for left, right in zip(edges[::2], edges[1::2]):
+                    for sx in range(max(0, int(left * 4)), min(width * 4, int(right * 4) + 1)):
+                        if left <= (sx + 0.5) / 4 < right:
+                            coverage[sx // 4] += 1
+        raw.append(0)
+        for count in coverage:
+            if foreground:
+                raw.extend((255, 255, 255, round(count * 255 / 16)))
+            else:
+                raw.extend(round(c + (255 - c) * count / 16) for c in background[:3])
+                raw.append(255)
+    header = struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', header) + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b'')
+
+
+def ico(data):
+    count = struct.unpack('<H', data[4:6])[0]
+    sizes = [((data[6 + i * 16] or 256), (data[7 + i * 16] or 256)) for i in range(count)]
+    images = [png(width, height) for width, height in sizes]
+    result = bytearray(struct.pack('<HHH', 0, 1, len(images)))
+    offset = 6 + 16 * len(images)
+    for (width, height), image in zip(sizes, images):
+        result.extend(struct.pack('<BBBBHHII', width % 256, height % 256, 0, 0, 1, 32, len(image), offset))
+        offset += len(image)
+    return bytes(result) + b''.join(images)
+
+
+def generate():
+    records = []
+    for relative in ROOTS:
+        for path in sorted((APP / relative).rglob('*')):
+            if not path.is_file() or path.suffix.lower() not in ('.png', '.webp', '.ico'):
+                continue
+            data = path.read_bytes()
+            target = path
+            if path.suffix == '.ico':
+                output = ico(data)
+                size = None
+            else:
+                size = dimensions(data)
+                foreground = 'foreground' in path.name
+                solid = path.name.lower().startswith('background') or min(size) <= 1
+                output = png(*size, foreground=foreground, solid=solid)
+                if path.suffix == '.webp':
+                    target = path.with_suffix('.png')
+                    assert not target.exists(), f'Duplicate resource: {target}'
+            target.write_bytes(output)
+            if target != path:
+                # Both resolved files are verified inside the app resource tree.
+                assert path.resolve().is_relative_to(APP.resolve())
+                path.unlink()
+            records.append({'path': target.relative_to(ROOT).as_posix(), 'size': size,
+                            'sha256': hashlib.sha256(output).hexdigest()})
+    for name in ('logo', 'nightly', 'banner'):
+        path = APP / f'images/{name}.svg'
+        element = ET.fromstring(path.read_text(encoding='utf-8'))
+        view = element.attrib.get('viewBox', '0 0 1024 1024').replace(',', ' ').split()
+        width, height = float(view[-2]), float(view[-1])
+        size = min(width, height)
+        polygon = ' '.join(f'{(width-size)/2+x*size/100:g},{(height-size)/2+y*size/100:g}' for x, y in POINTS)
+        path.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:g} {height:g}">\n'
+                        f'<title>Vulture Notes</title><path fill="#18191a" d="M0 0H{width:g}V{height:g}H0Z"/>'
+                        f'<polygon fill="white" points="{polygon}"/>\n</svg>\n', encoding='utf-8')
+    vector = ('<vector xmlns:android="http://schemas.android.com/apk/res/android" '
+              'android:width="108dp" android:height="108dp" android:viewportWidth="100" android:viewportHeight="100">\n'
+              '<path android:fillColor="#FFFFFF" android:pathData="M33.1,33.75H40.9L50,59.75L59.1,33.75H66.9L54.55,67.55H45.45Z"/>\n'
+              '</vector>\n')
+    for path in (APP / 'android/app/src').rglob('ic_launcher_monochrome.xml'):
+        path.write_text(vector, encoding='utf-8')
+    for path in list((APP / 'android/app/src').rglob('styles.xml')) + list((APP / 'android/app/src').rglob('ic_launcher_background.xml')):
+        original = path.read_bytes().decode('utf-8')
+        text = re.sub(r'(?i)#(?:FAFAFA|353535|2F2F2F)', '#18191A', original)
+        if text != original:
+            path.write_bytes(text.encode('utf-8'))
+    for path in APP.glob('flutter_native_splash-*.yaml'):
+        original = path.read_bytes().decode('utf-8')
+        text = re.sub(r'(?i)#(?:FAFAFA|353535)', '#18191A', original)
+        if text != original:
+            path.write_bytes(text.encode('utf-8'))
+    for directory in ('web', 'web_nightly'):
+        path = APP / directory / 'index.html'
+        original = path.read_bytes().decode('utf-8')
+        text = re.sub(r'(?i)#(?:FAFAFA|353535)', '#18191A', original)
+        if text != original:
+            path.write_bytes(text.encode('utf-8'))
+    return records
+
+
+if __name__ == '__main__':
+    records = generate()
+    evidence = ROOT / 'identity-evidence'
+    evidence.mkdir(exist_ok=True)
+    (evidence / 'asset-inventory.json').write_text(json.dumps(records, indent=2) + '\n', encoding='utf-8')
+    print(f'Generated {len(records)} raster resources and source/adaptive vectors without dependencies.')

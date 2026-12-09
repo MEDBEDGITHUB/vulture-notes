@@ -234,7 +234,7 @@
   },
   "backupConnection": "Sikkerhetskopier tilkobling",
   "automaticBackups": "Automatisk sikkerhetskopiering",
-  "automaticBackupsDescription": "Oppretter sikkerhetskopier mens Butterfly kjører.",
+  "automaticBackupsDescription": "Oppretter sikkerhetskopier mens Vulture Notes kjører.",
   "backupInterval": "Sikkerhetskopier intervall",
   "backupNow": "Sikkerhetskopier nå",
   "lastBackup": "Siste sikkerhetskopi",
@@ -474,7 +474,7 @@
   "@text": {
     "description": "Text tool"
   },
-  "welcome": "Hei, dette er Linwood Butterfly {codeName}",
+  "welcome": "Hei, dette er Vulture Notes {codeName}",
   "@welcome": {
     "placeholders": {
       "codeName": {
@@ -611,10 +611,10 @@
   },
   "webDavUrlDescription": "Kopier hele WebDAV-adressen fra din lagringsleverandør. For Nextcloud, åpne filinnstillinger og kopier WebDAV-URLen.\n\nEksempel: https://cloud.example.com/remote.php/dav/filer/USERNAME/",
   "connectionUsernameDescription": "Skriv inn påloggingsnavnet for din WebDAV-konto. For en Nextcloud URL som slutter i /filer/USERNAME/, bruk verdien som vises i stedet for USERNAME.",
-  "connectionPasswordDescription": "Bruk WebDAV passordet eller et apppassord fra leverandøren din. For Nextcloud, åpne personlige innstillinger → Sikkerheter, opprett et apppassord som heter Butterfly, og lim den inn her.",
+  "connectionPasswordDescription": "Bruk WebDAV passordet eller et apppassord fra leverandøren din. For Nextcloud, åpne personlige innstillinger → Sikkerheter, opprett et apppassord som heter Vulture Notes, og lim den inn her.",
   "connectionSyncRootDescription": "Behold hele dokumentmappen tilgjengelig uten internett, inkludert undermapper. For eksempel, aktiver dette for å få tilgang til alle notatene uten en internettforbindelse.",
   "deleteConnection": "Slett forbindelse",
-  "deleteConnectionDescription": "Fjern tilkoblingen\"{name}\" fra Butterfly? Filer lagret i denne forbindelsen blir ikke slettet.",
+  "deleteConnectionDescription": "Fjern tilkoblingen\"{name}\" fra Vulture Notes? Filer lagret i denne forbindelsen blir ikke slettet.",
   "@deleteConnectionDescription": {
     "placeholders": {
       "name": {
@@ -638,7 +638,7 @@
   "perSide": "Pr. side",
   "directory": "Katalog",
   "connectionNameDescription": "Velg et navn for å gjenkjenne denne tilkoblingen i Smutt. Den endrer ikke mappene på enheten eller serveren din.\n\nEksempel: Nextcloud.",
-  "connectionDirectoryDescription": "Velg en basismappe i WebDAV-lageret, for eksempel Butterfly. Notater lagres i sin dokuments undermappe som standard. Endre undermappenavn under Avansert.",
+  "connectionDirectoryDescription": "Velg en basismappe i WebDAV-lageret, for eksempel Vulture Notes. Notater lagres i sin dokuments undermappe som standard. Endre undermappenavn under Avansert.",
   "localConnectionDirectoryDescription": "Velg en basismappe på denne enheten med mappe-knappen, eller skriv inn hele mappens bane, for eksempel /path/to/folder eller C:\\path\\to\\mappe. Notater lagres i sin dokuments undermappe som standard. Endre undermappenavn under Avansert.",
   "connectionPathDescription": "Velg hvor du vil lagre denne type innhold. For eksempel Dokumenter bruker en undermappe i originalmappen, . bruker selve basismappen og en tom verdi deaktiverer denne typen. Du kan også skrive inn en full bane. For en lokal tilkobling uten en basismappe, trenger hver aktiverte type en full bane.",
   "connectionPathRequired": "Velg en absolutt basismappe, eller bruk absolutte stier for de aktiverte mappetypene",
@@ -669,7 +669,7 @@
     "description": "Release channel"
   },
   "checkForUpdates": "Se etter oppdateringer",
-  "checkForUpdatesWarning": "Utføre en sjekk for oppdateringer vil koble til nettstedet Butterfly for å få informasjonen.",
+  "checkForUpdatesWarning": "Utføre en sjekk for oppdateringer vil koble til nettstedet Vulture Notes for å få informasjonen.",
   "usingLatestStable": "Du bruker den nyeste stabile versjonen",
   "usingLatestNightly": "Du bruker den siste nattlige versjonen",
   "currentVersion": "Gjeldende versjon",
@@ -883,7 +883,7 @@
   },
   "shortcuts": "Snarveier",
   "repeatedTapShortcuts": "Dobbelt- og trippelklikk",
-  "repeatedTapShortcutsDescription": "Tilordne en snarvei i denne seksjonen kan forsinke normale trykk og start på tegningen for samsvarende input mens Butterfly sjekker for flere trykk. Flytter langt nok kommer tilbake til normalt innhold uten å vente på tidsavbrudd. Angi begge dobbelt- og triple-trykk snarveier for det inntastet til Ingen for å fjerne denne forsinkelsen.",
+  "repeatedTapShortcutsDescription": "Tilordne en snarvei i denne seksjonen kan forsinke normale trykk og start på tegningen for samsvarende input mens Vulture Notes sjekker for flere trykk. Flytter langt nok kommer tilbake til normalt innhold uten å vente på tidsavbrudd. Angi begge dobbelt- og triple-trykk snarveier for det inntastet til Ingen for å fjerne denne forsinkelsen.",
   "middle": "Midten",
   "@middle": {
     "description": "Mouse button"
@@ -1708,9 +1708,9 @@
   "autosaveShowButtonDescription": "Lagrer automatisk og holder også lagreknappen synlig.",
   "autosaveDisabledDescription": "Bare lagrer når du bruker lagringskommando.",
   "hideCursorWhileDrawingDescription": "Skjuler musepekeren mens du trekker, slik at den ikke dekker slaget ditt.",
-  "onStartupHomeScreenDescription": "Åpner hjemmeskjermen når Sommerfugl starter.",
-  "onStartupLastNoteDescription": "Vil du gjenåpne det sist brukte notatet når Sommerfugl starter.",
-  "onStartupNewNoteDescription": "Lager et nytt notat når utterfly starter.",
+  "onStartupHomeScreenDescription": "Åpner hjemmeskjermen når Vulture Notes starter.",
+  "onStartupLastNoteDescription": "Vil du gjenåpne det sist brukte notatet når Vulture Notes starter.",
+  "onStartupNewNoteDescription": "Lager et nytt notat når Vulture Notes starter.",
   "floatingEditor": "Flytende redaktør",
   "floatingEditorDescription": "Flyter redaktørkontrollene over lerretet på brede skjermer.",
   "smoothNavigationDescription": "Gjør at du panorerer og zoomer røyke ved å forenkle lerretet mens det beveger seg.",
@@ -1734,18 +1734,18 @@
   "persistentStateDeleteOlderThanDaysDescription": "Slett lagrede stater eldre enn dette mange dager",
   "contentViewportDescription": "Begrenser hvor langt du kan låne bort fra innholdet på ditt notat.",
   "limitViewportPositiveDescription": "Holder lerretet innenfor området til høyre og under sitt utgangspunkt.",
-  "startInFullScreenDescription": "Åpner sommerfugl i fullskjermsmodus når den støttes.",
-  "designDescription": "Endrer den generelle visuelle stilen på Butterfly uten å endre om appen bruker lys eller mørke farger.",
-  "platformThemeDescription": "Lar deg bruke skrivebord eller mobiloppsett i stedet for layouten sommerfugen velger normalt for enheten.",
+  "startInFullScreenDescription": "Åpner Vulture Notes i fullskjermsmodus når den støttes.",
+  "designDescription": "Endrer den generelle visuelle stilen på Vulture Notes uten å endre om appen bruker lys eller mørke farger.",
+  "platformThemeDescription": "Lar deg bruke skrivebord eller mobiloppsett i stedet for layouten Vulture Notes velger normalt for enheten.",
   "densityDescription": "Endrer avstand og størrelse på grensesnittelementer. Det endrer ikke størrelsen på notatinnholdet.",
   "highContrastDescription": "Bruker sterkere fargeforskjeller for å gjøre kontroller og tekst enklere å skille mellom farger.",
-  "nativeTitleBarDescription": "Bruker ditt operativsystem sin standard vindutittelfelt i stedet for Butterflys egendefinerte tittellinje.",
+  "nativeTitleBarDescription": "Bruker ditt operativsystem sin standard vindutittelfelt i stedet for Vulture Notess egendefinerte tittellinje.",
   "propertiesDescription": "Velger der panelet for redigering av det valgte verktøyet eller elementet vises.",
   "navigationRailDescription": "Viser en permanent navigasjonslinje på brede skjermer for raskere tilgang til app-deler.",
   "optionsPanelPositionDescription": "Velger om verktøyalternativene vises over eller under lerretet.",
   "simpleToolbarVisibilityDescription": "Kontrollerer når den mindre, forenklede verktøylinjen vises mens du redigerer en merknad.",
   "penOnlyInputDescription": "Hindrer utilsiktede merker fra hånd eller mus ved å velge når bare tips kan hente.",
-  "showPenOnlyToggleDescription": "Viser en rask stil-bytter bare i editoren etter Butterfly oppdager en stil.",
+  "showPenOnlyToggleDescription": "Viser en rask stil-bytter bare i editoren etter Vulture Notes oppdager en stil.",
   "ignorePressureDescription": "Kontrollerer om pennen endrer slaget, og fungerer rundt unøyaktige trykkavlesninger fra noen stilarter.",
   "moveOnGestureDescription": "Lar multi-touch bevegelser flytte lerretet i stedet for å samhandle med notatinnhold.",
   "spreadPagesDescription": "Deler av flerside import på tvers av forskjellige notatsider i stedet for å plassere alt på en side.",

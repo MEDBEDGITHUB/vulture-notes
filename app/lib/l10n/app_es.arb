@@ -234,7 +234,7 @@
   },
   "backupConnection": "Conexión de copia de seguridad",
   "automaticBackups": "Respaldos automáticos",
-  "automaticBackupsDescription": "Crea copias de seguridad mientras Butterfly se está ejecutando.",
+  "automaticBackupsDescription": "Crea copias de seguridad mientras Vulture Notes se está ejecutando.",
   "backupInterval": "Intervalo de copia de seguridad",
   "backupNow": "Respaldar ahora",
   "lastBackup": "Última copia de seguridad",
@@ -474,7 +474,7 @@
   "@text": {
     "description": "Text tool"
   },
-  "welcome": "Hola, esta es la mariposa Linwood {codeName}",
+  "welcome": "Hola, esta es Vulture Notes {codeName}",
   "@welcome": {
     "placeholders": {
       "codeName": {
@@ -611,10 +611,10 @@
   },
   "webDavUrlDescription": "Copie la dirección completa de WebDAV desde su proveedor de almacenamiento. Para Nextcloud, abra la configuración de Archivos y copie la URL WebDAV.\n\nEjemplo: https://cloud.example.com/remote.php/dav/files/USERNAME/",
   "connectionUsernameDescription": "Introduzca el nombre de usuario para su cuenta WebDAV. Para una URL de Nextcloud que termine en /files/USERNAME/, utilice el valor mostrado en lugar de USERNAME.",
-  "connectionPasswordDescription": "Utilice su contraseña WebDAV o una contraseña de aplicación de su proveedor. Para Nextcloud, abra Configuración Personal → Seguridad, cree una contraseña de aplicación llamada Butterfly, y péguela aquí.",
+  "connectionPasswordDescription": "Utilice su contraseña WebDAV o una contraseña de aplicación de su proveedor. Para Nextcloud, abra Configuración Personal → Seguridad, cree una contraseña de aplicación llamada Vulture Notes, y péguela aquí.",
   "connectionSyncRootDescription": "Mantenga el directorio completo de documentos disponible sin conexión, incluyendo sus subcarpetas. Por ejemplo, habilite esto para acceder a todas sus notas sin conexión a Internet.",
   "deleteConnection": "Eliminar conexión",
-  "deleteConnectionDescription": "¿Eliminar la conexión \"{name}\" de Butterfly? Los archivos almacenados en esta conexión no se eliminarán.",
+  "deleteConnectionDescription": "¿Eliminar la conexión \"{name}\" de Vulture Notes? Los archivos almacenados en esta conexión no se eliminarán.",
   "@deleteConnectionDescription": {
     "placeholders": {
       "name": {
@@ -637,8 +637,8 @@
   "symmetric": "Simétrica",
   "perSide": "Por lado",
   "directory": "Directorio",
-  "connectionNameDescription": "Elegir un nombre para reconocer esta conexión en Butterfly. No renombra ninguna carpeta en su dispositivo o servidor.\n\nEjemplo: Nextcloud.",
-  "connectionDirectoryDescription": "Elija una carpeta base dentro de su almacenamiento WebDAV, por ejemplo Butterfly. Las notas se guardan en su subcarpeta de documentos por defecto. Cambie los nombres de las subcarpetas bajo Avanzado.",
+  "connectionNameDescription": "Elegir un nombre para reconocer esta conexión en Vulture Notes. No renombra ninguna carpeta en su dispositivo o servidor.\n\nEjemplo: Nextcloud.",
+  "connectionDirectoryDescription": "Elija una carpeta base dentro de su almacenamiento WebDAV, por ejemplo Vulture Notes. Las notas se guardan en su subcarpeta de documentos por defecto. Cambie los nombres de las subcarpetas bajo Avanzado.",
   "localConnectionDirectoryDescription": "Elija una carpeta base en este dispositivo con el botón de carpeta, o introduzca su ruta completa, por ejemplo /path/to/folder o C:\\path\\to\\folder. Las notas se guardan en su subcarpeta de documentos por defecto. Cambie los nombres de las subcarpetas bajo Avanzado.",
   "connectionPathDescription": "Elija dónde almacenar este tipo de contenido. Por ejemplo, Documents utiliza una subcarpeta de la carpeta base, . usa la propia carpeta base, y un valor vacío deshabilita este tipo. También puede introducir una ruta completa. Para una conexión local sin una carpeta base, cada tipo habilitado necesita una ruta completa.",
   "connectionPathRequired": "Elija una carpeta base absoluta, o utilice rutas absolutas para los tipos de directorio habilitados",
@@ -669,7 +669,7 @@
     "description": "Release channel"
   },
   "checkForUpdates": "Buscar actualizaciones",
-  "checkForUpdatesWarning": "Realizar una comprobación de actualizaciones se conectará al sitio web de Butterfly para obtener la información.",
+  "checkForUpdatesWarning": "Realizar una comprobación de actualizaciones se conectará al sitio web de Vulture Notes para obtener la información.",
   "usingLatestStable": "Estás usando la última versión estable",
   "usingLatestNightly": "Estás usando la última versión nocturna",
   "currentVersion": "Versión actual",
@@ -883,7 +883,7 @@
   },
   "shortcuts": "Atajos",
   "repeatedTapShortcuts": "Toques dobles y triples",
-  "repeatedTapShortcutsDescription": "Asignar cualquier atajo en esta sección puede retrasar los toques normales y el comienzo del dibujo para su entrada coincidente mientras que la mariposa comprueba para más toques. Mover lo suficiente resume la entrada normal sin esperar el tiempo de espera del toque. Establecer accesos directos de doble y triple toque para esa entrada a Ninguno para eliminar este retraso.",
+  "repeatedTapShortcutsDescription": "Asignar cualquier atajo en esta sección puede retrasar los toques normales y el comienzo del dibujo para su entrada coincidente mientras que Vulture Notes comprueba para más toques. Mover lo suficiente resume la entrada normal sin esperar el tiempo de espera del toque. Establecer accesos directos de doble y triple toque para esa entrada a Ninguno para eliminar este retraso.",
   "middle": "Medio",
   "@middle": {
     "description": "Mouse button"
@@ -1708,9 +1708,9 @@
   "autosaveShowButtonDescription": "Guarda automáticamente y también mantiene visible el botón guardar.",
   "autosaveDisabledDescription": "Sólo se guarda cuando se utiliza el comando guardar.",
   "hideCursorWhileDrawingDescription": "Oculta el puntero del ratón mientras dibujas, por lo que no cubre el trazo.",
-  "onStartupHomeScreenDescription": "Abre la pantalla de inicio cuando se inicia la mariposa.",
-  "onStartupLastNoteDescription": "Vuelve a abrir tu nota más reciente cuando se inicia la mariposa.",
-  "onStartupNewNoteDescription": "Crea una nueva nota cuando se inicia la mariposa.",
+  "onStartupHomeScreenDescription": "Abre la pantalla de inicio cuando se inicia Vulture Notes.",
+  "onStartupLastNoteDescription": "Vuelve a abrir tu nota más reciente cuando se inicia Vulture Notes.",
+  "onStartupNewNoteDescription": "Crea una nueva nota cuando se inicia Vulture Notes.",
   "floatingEditor": "Editor floreciente",
   "floatingEditorDescription": "Flota los controles del editor sobre el lienzo en pantallas anchas.",
   "smoothNavigationDescription": "Hace que el pandeo y el zooming se sienta más suave simplificando el lienzo mientras se mueve.",
@@ -1734,18 +1734,18 @@
   "persistentStateDeleteOlderThanDaysDescription": "Eliminar estados almacenados más antiguos que estos muchos días",
   "contentViewportDescription": "Limita hasta qué punto puedes alejarte del contenido de tu nota.",
   "limitViewportPositiveDescription": "Mantiene el lienzo dentro del área a la derecha y debajo de su punto de partida.",
-  "startInFullScreenDescription": "Abre la mariposa en modo de pantalla completa cuando se admite.",
-  "designDescription": "Cambia el estilo visual general de la mariposa sin cambiar si la aplicación utiliza colores claros o oscuros.",
-  "platformThemeDescription": "Le permite usar el escritorio o el diseño móvil en lugar de la disposición que Butterfly normalmente elige para su dispositivo.",
+  "startInFullScreenDescription": "Abre Vulture Notes en modo de pantalla completa cuando se admite.",
+  "designDescription": "Cambia el estilo visual general de Vulture Notes sin cambiar si la aplicación utiliza colores claros o oscuros.",
+  "platformThemeDescription": "Le permite usar el escritorio o el diseño móvil en lugar de la disposición que Vulture Notes normalmente elige para su dispositivo.",
   "densityDescription": "Cambia el espacio y el tamaño de los elementos de la interfaz. No cambia el tamaño del contenido de la nota.",
   "highContrastDescription": "Utiliza diferencias de color más fuertes para hacer que los controles y el texto sean más fáciles de distinguir.",
-  "nativeTitleBarDescription": "Utiliza la barra de título estándar del sistema operativo en lugar de la barra de título personalizada de Butterfly.",
+  "nativeTitleBarDescription": "Utiliza la barra de título estándar del sistema operativo en lugar de la barra de título personalizada de Vulture Notes.",
   "propertiesDescription": "Elige dónde aparece el panel para editar la herramienta o elemento seleccionado.",
   "navigationRailDescription": "Muestra una barra de navegación permanente en pantallas anchas para un acceso más rápido a las secciones de la aplicación.",
   "optionsPanelPositionDescription": "Elige si las opciones de la herramienta aparecen por encima o por debajo del lienzo.",
   "simpleToolbarVisibilityDescription": "Controla cuando la barra de herramientas más pequeña y simplificada aparece al editar una nota.",
   "penOnlyInputDescription": "Evita marcas accidentales de su mano o ratón eligiendo sólo cuando la entrada nos puede dibujar.",
-  "showPenOnlyToggleDescription": "Muestra un interruptor rápido sólo para el uso en el editor después de que Butterfly detecte un estilo.",
+  "showPenOnlyToggleDescription": "Muestra un interruptor rápido sólo para el uso en el editor después de que Vulture Notes detecte un estilo.",
   "ignorePressureDescription": "Controla si la presión del apetito cambia el golpe y funciona alrededor de lecturas de presión inexactas de algunos usos.",
   "moveOnGestureDescription": "Permite que los gestos multitáctiles muevan el lienzo en lugar de interactuar con el contenido de las notas.",
   "spreadPagesDescription": "Divide las importaciones de varias páginas a través de páginas de notas separadas en lugar de colocar todo en una sola página.",

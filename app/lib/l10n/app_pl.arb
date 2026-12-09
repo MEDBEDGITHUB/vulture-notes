@@ -234,7 +234,7 @@
   },
   "backupConnection": "Tworzenie kopii zapasowej połączenia",
   "automaticBackups": "Automatyczne kopie zapasowe",
-  "automaticBackupsDescription": "Tworzy kopie zapasowe podczas uruchamiania Motylka.",
+  "automaticBackupsDescription": "Tworzy kopie zapasowe podczas uruchamiania Vulture Notes.",
   "backupInterval": "Interwał kopii zapasowej",
   "backupNow": "Utwórz kopię zapasową",
   "lastBackup": "Ostatnia kopia",
@@ -474,7 +474,7 @@
   "@text": {
     "description": "Text tool"
   },
-  "welcome": "Hej, to jest Linwood Butterfly {codeName}",
+  "welcome": "Hej, to jest Vulture Notes {codeName}",
   "@welcome": {
     "placeholders": {
       "codeName": {
@@ -611,10 +611,10 @@
   },
   "webDavUrlDescription": "Skopiuj pełny adres WebDAV od dostawcy pamięci. Dla Nextcloud otwórz ustawienia plików i skopiuj adres URL WebDAV.\n\nPrzykład: https://cloud.example.com/remote.php/dav/files/USERNAME/",
   "connectionUsernameDescription": "Wprowadź nazwę użytkownika dla konta WebDAV. Dla adresu URL Nextcloud kończącego się w /files/USERNAME/, użyj wartości pokazanej zamiast USERNAME.",
-  "connectionPasswordDescription": "Użyj hasła WebDAV lub hasła aplikacji od dostawcy. Dla Nextcloud otwórz osobiste ustawienia → Bezpieczeństwo, utwórz hasło aplikacji Butterfly i wklej je tutaj.",
+  "connectionPasswordDescription": "Użyj hasła WebDAV lub hasła aplikacji od dostawcy. Dla Nextcloud otwórz osobiste ustawienia → Bezpieczeństwo, utwórz hasło aplikacji Vulture Notes i wklej je tutaj.",
   "connectionSyncRootDescription": "Zachowaj cały katalog dokumentów dostępny w trybie offline, w tym jego podfoldery. Na przykład włącz ten katalog aby uzyskać dostęp do wszystkich notatek bez połączenia internetowego.",
   "deleteConnection": "Usuń połączenie",
-  "deleteConnectionDescription": "Usunąć połączenie \"{name}\" z Motylki? Pliki przechowywane w tym połączeniu nie zostaną usunięte.",
+  "deleteConnectionDescription": "Usunąć połączenie \"{name}\" z Vulture Notes? Pliki przechowywane w tym połączeniu nie zostaną usunięte.",
   "@deleteConnectionDescription": {
     "placeholders": {
       "name": {
@@ -637,8 +637,8 @@
   "symmetric": "Symetryczny",
   "perSide": "Na stronę",
   "directory": "Katalog",
-  "connectionNameDescription": "Wybierz nazwę, aby rozpoznać to połączenie w Butterfly. Nie zmienia nazwy żadnych folderów na Twoim urządzeniu lub serwerze.\n\nPrzykład: Nextcloud.",
-  "connectionDirectoryDescription": "Wybierz folder podstawowy wewnątrz pamięci WebDAV, na przykład Butterfly. Notatki są domyślnie przechowywane w podfolderze dokumentów. Zmień nazwy podfolderów w Zaawansowane.",
+  "connectionNameDescription": "Wybierz nazwę, aby rozpoznać to połączenie w Vulture Notes. Nie zmienia nazwy żadnych folderów na Twoim urządzeniu lub serwerze.\n\nPrzykład: Nextcloud.",
+  "connectionDirectoryDescription": "Wybierz folder podstawowy wewnątrz pamięci WebDAV, na przykład Vulture Notes. Notatki są domyślnie przechowywane w podfolderze dokumentów. Zmień nazwy podfolderów w Zaawansowane.",
   "localConnectionDirectoryDescription": "Wybierz folder podstawowy na tym urządzeniu z przyciskiem folderu lub wprowadź jego pełną ścieżkę, na przykład /path/to/folder lub C:\\path\\to\\folder. Notatki są domyślnie przechowywane w podfolderze dokumentów. Zmień nazwy podfolderów w Zaawansowane.",
   "connectionPathDescription": "Wybierz, gdzie przechowywać ten typ treści. Na przykład dokumenty używają podfolderu bazowego. używa samego folderu podstawowego, a pusta wartość wyłącza ten typ. Możesz również wprowadzić pełną ścieżkę. Dla połączenia lokalnego bez folderu podstawowego każdy włączony typ wymaga pełnej ścieżki.",
   "connectionPathRequired": "Wybierz katalog bezwzględny lub użyj ścieżek bezwzględnych dla włączonych typów katalogów",
@@ -669,7 +669,7 @@
     "description": "Release channel"
   },
   "checkForUpdates": "Sprawdź aktualizacje",
-  "checkForUpdatesWarning": "Sprawdzanie aktualizacji połączy się ze stroną Motyl, aby uzyskać informacje.",
+  "checkForUpdatesWarning": "Sprawdzanie aktualizacji połączy się ze stroną Vulture Notes, aby uzyskać informacje.",
   "usingLatestStable": "Używasz najnowszej stabilnej wersji",
   "usingLatestNightly": "Używasz najnowszej wersji nocnej",
   "currentVersion": "Aktualna wersja",
@@ -883,7 +883,7 @@
   },
   "shortcuts": "Skróty",
   "repeatedTapShortcuts": "Podwójne i potrójne kurki",
-  "repeatedTapShortcutsDescription": "Przypisanie dowolnego skrótu w tej sekcji może opóźnić normalne kurki i rozpoczęcie rysowania dla dopasowanych danych wejściowych, podczas gdy Motylki sprawdzają więcej kranów. Przenoszenie wystarczająco dużo wznawia normalne wejście bez czekania na limit czasu dotknięcia. Ustaw zarówno skróty dwukrotne, jak i trzykrotne dotknięcie dla tego wejścia w None, aby usunąć to opóźnienie.",
+  "repeatedTapShortcutsDescription": "Przypisanie dowolnego skrótu w tej sekcji może opóźnić normalne kurki i rozpoczęcie rysowania dla dopasowanych danych wejściowych, podczas gdy Vulture Notes sprawdzają więcej kranów. Przenoszenie wystarczająco dużo wznawia normalne wejście bez czekania na limit czasu dotknięcia. Ustaw zarówno skróty dwukrotne, jak i trzykrotne dotknięcie dla tego wejścia w None, aby usunąć to opóźnienie.",
   "middle": "Środkowy",
   "@middle": {
     "description": "Mouse button"
@@ -1708,9 +1708,9 @@
   "autosaveShowButtonDescription": "Zapisuje automatycznie i zapewnia widoczność przycisku zapisu.",
   "autosaveDisabledDescription": "Zapisuje tylko wtedy, gdy używasz polecenia zapisu.",
   "hideCursorWhileDrawingDescription": "Ukrywa wskaźnik myszy podczas rysowania, więc nie pokrywa twojego uderzenia.",
-  "onStartupHomeScreenDescription": "Otwiera ekran główny po uruchomieniu Motylka.",
-  "onStartupLastNoteDescription": "Ponownie otwiera ostatnią notatkę po rozpoczęciu Motylka.",
-  "onStartupNewNoteDescription": "Tworzy nową notatkę po rozpoczęciu Motylka.",
+  "onStartupHomeScreenDescription": "Otwiera ekran główny po uruchomieniu Vulture Notes.",
+  "onStartupLastNoteDescription": "Ponownie otwiera ostatnią notatkę po rozpoczęciu Vulture Notes.",
+  "onStartupNewNoteDescription": "Tworzy nową notatkę po rozpoczęciu Vulture Notes.",
   "floatingEditor": "Edytor pływający",
   "floatingEditorDescription": "Przesuwa kontrolę edytora na płótnie na szerokich ekranach.",
   "smoothNavigationDescription": "Sprawia, że panowanie i powiększanie czują się łagodniejsze poprzez upraszczanie płótna podczas jego ruszania.",
@@ -1719,7 +1719,7 @@
   "verbose": "Verbose",
   "showVerboseLogsDescription": "Zawiera szczegółowe komunikaty diagnostyczne w widoku dziennika i konsoli. Te wiadomości mogą pomóc w rozwiązaniu problemu.",
   "bringMovedElementsToFrontDescription": "Umieszcza element powyżej nakładających się elementów po przeniesieniu.",
-  "persistenceDocumentStatesDescription": "Kontroluje, które części Twojego obszaru roboczego Motylki pamiętają dla każdej notatki, takie jak bieżąca strona, powiększenie i wybrane narzędzie.",
+  "persistenceDocumentStatesDescription": "Kontroluje, które części Twojego obszaru roboczego Vulture Notes pamiętają dla każdej notatki, takie jak bieżąca strona, powiększenie i wybrane narzędzie.",
   "persistentStatesEnabledDescription": "Przechowuj informacje o stanie dokumentu pomiędzy sesjami aplikacji",
   "persistentStateCurrentPageDescription": "Zapamiętaj bieżącą stronę podczas ponownego otwierania pliku",
   "persistentStateViewportDescription": "Zapamiętaj pozycję widoku, powiększenie i obrót dla każdej strony",
@@ -1735,17 +1735,17 @@
   "contentViewportDescription": "Ogranicza, jak daleko można sięgnąć od treści notatki.",
   "limitViewportPositiveDescription": "Trzyma płótno w obrębie obszaru w prawo i poniżej jego punktu początkowego.",
   "startInFullScreenDescription": "Otwiera Moszcz w trybie pełnoekranowym, gdy jest obsługiwany.",
-  "designDescription": "Zmienia ogólny wizualny styl Motylka bez zmiany czy aplikacja używa jasnych czy ciemnych kolorów.",
-  "platformThemeDescription": "Pozwala na korzystanie z pulpitu lub układu mobilnego zamiast układu Motylka wybiera normalnie dla Twojego urządzenia.",
+  "designDescription": "Zmienia ogólny wizualny styl Vulture Notes bez zmiany czy aplikacja używa jasnych czy ciemnych kolorów.",
+  "platformThemeDescription": "Pozwala na korzystanie z pulpitu lub układu mobilnego zamiast układu Vulture Notes wybiera normalnie dla Twojego urządzenia.",
   "densityDescription": "Zmienia rozstaw i rozmiar elementów interfejsu. Nie zmienia rozmiaru zawartości notatki.",
   "highContrastDescription": "Używa silniejszych różnic kolorów, aby ułatwić odróżnienie tekstu i kontrolę.",
-  "nativeTitleBarDescription": "Używa standardowego paska tytułowego okna systemu operacyjnego zamiast paska tytułowego Butterfly.",
+  "nativeTitleBarDescription": "Używa standardowego paska tytułowego okna systemu operacyjnego zamiast paska tytułowego Vulture Notes.",
   "propertiesDescription": "Wybiera, gdzie pojawi się panel do edycji wybranego narzędzia lub elementu.",
   "navigationRailDescription": "Pokazuje stały pasek nawigacyjny na szerokich ekranach, aby szybciej uzyskać dostęp do sekcji aplikacji.",
   "optionsPanelPositionDescription": "Wybiera, czy opcje narzędzia pojawiają się powyżej czy poniżej płótna.",
   "simpleToolbarVisibilityDescription": "Kontroluje wyświetlanie mniejszego, uproszczonego paska narzędzi podczas edycji notatki.",
   "penOnlyInputDescription": "Zapobiega przypadkowym oznakowaniom z dłoni lub myszy, wybierając kiedy tylko rysowanie może narysować.",
-  "showPenOnlyToggleDescription": "Pokazuje szybki przełącznik stylu tylko w edytorze po wykryciu stylu Butterfly.",
+  "showPenOnlyToggleDescription": "Pokazuje szybki przełącznik stylu tylko w edytorze po wykryciu stylu Vulture Notes.",
   "ignorePressureDescription": "Kontroluje czy ciśnienie rysika zmienia uderzenie i działa wokół niedokładnych odczytów ciśnienia z niektórych stylów.",
   "moveOnGestureDescription": "Pozwala na przenoszenie gestów z wielu dotyków zamiast interakcji z treścią notatki.",
   "spreadPagesDescription": "Dzieli wiele stron importu na oddzielne strony notatki, zamiast umieszczać wszystko na jednej stronie.",

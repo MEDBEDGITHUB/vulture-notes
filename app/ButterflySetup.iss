@@ -5,12 +5,12 @@
 #define MyAppFlavor "production"
 #endif
 #if MyAppFlavor == "nightly" || MyAppFlavor == "development" || MyAppFlavor == "dev"
-#define MyAppName "Butterfly Nightly"
-#define MyAppId "{{5B1D8E23-CB62-4B4B-AE19-01914585A98B}"
+#define MyAppName "Vulture Notes Nightly"
+#define MyAppId "{{6CB47420-C0BB-452D-A367-6ED54E7C34D0}"
 #define MyAppIcon "app_icon_nightly.ico"
 #else
-#define MyAppName "Butterfly"
-#define MyAppId "{{966CE504-4AA5-49C7-A63B-74BD6C073E5B}"
+#define MyAppName "Vulture Notes"
+#define MyAppId "{{26DCDE85-3B19-4F85-B27D-0A42B24EB42F}"
 #define MyAppIcon "app_icon.ico"
 #endif
 #ifndef MyAppVersion
@@ -19,8 +19,8 @@
 #ifndef MyAppArch
 #define MyAppArch "x64"
 #endif
-#define MyAppPublisher "Linwood"
-#define MyAppURL "https://www.linwood.dev"
+#define MyAppPublisher "Tgrk"
+; Fork service URLs are not configured; upstream links are labelled below.
 #define MyAppExeName "butterfly.exe" 
 #define BaseDirRelease "build\windows\" + MyAppArch + "\" + MyAppFlavor + "\runner\Release"
 #define RunnerSourceDir "windows\runner"
@@ -34,9 +34,9 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-AppPublisherURL={#MyAppURL}
-AppSupportURL={#MyAppURL}
-AppUpdatesURL={#MyAppURL}
+; No fork publisher URL configured.
+; No fork support URL configured.
+; No fork update URL configured.
 DefaultDirName={autopf64}\{#MyAppPublisher}\{#MyAppName}  
 DefaultGroupName={#MyAppPublisher}\{#MyAppName}
 DisableProgramGroupPage=yes
@@ -45,7 +45,7 @@ LicenseFile=..\LICENSE
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=build\windows\{#MyAppArch}
-OutputBaseFilename=linwood-butterfly-windows-setup
+OutputBaseFilename=vulture-notes-windows-setup
 SetupIconFile={#RunnerSourceDir}\resources\{#MyAppIcon}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma
@@ -64,7 +64,7 @@ Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 [Tasks]     
 Name: "desktopicon"; Description: "Create a Desktop shortcut"
 Name: "startmenu"; Description: "Create a Start Menu entry"         
-Name: "bfly"; Description: "Add Butterfly file association"
+Name: "bfly"; Description: "Add Vulture Notes file association"
 Name: "pdf"; Description: "Add PDF file association"
 Name: "img"; Description: "Add Image file association"
 Name: "md"; Description: "Add Markdown file association"
@@ -115,8 +115,8 @@ Root: HKA; Subkey: "Software\Classes\{#MyAppName}-MD\shell\open\command"; ValueT
 Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".md"; ValueData: ""
 
 [Icons]
-Name: "{group}\Visit Website"; Filename: "https://www.linwood.dev/"
-Name: "{group}\Butterfly Documentation"; Filename: "https://butterfly.linwood.dev/"
+Name: "{group}\Visit Upstream Website"; Filename: "https://www.linwood.dev/"
+Name: "{group}\Upstream Butterfly Documentation"; Filename: "https://butterfly.linwood.dev/"
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 

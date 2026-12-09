@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:butterfly/api/file_system.dart';
@@ -8,6 +7,7 @@ import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/services/backup.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,6 +26,70 @@ class _ByteDocumentSystem extends DocumentFileSystem {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('identity data directory', () {
+    late Directory base;
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+
+    setUp(() async {
+      base = await Directory.systemTemp.createTemp('vulture_identity_');
+      SharedPreferences.setMockInitialValues({});
+      overrideButterflyDirectory = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) async => base.path);
+    });
+
+    tearDown(() async {
+      overrideButterflyDirectory = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+      await base.delete(recursive: true);
+    });
+
+    test(
+      'new default and empty preference leave legacy files untouched',
+      () async {
+        final sentinel = File('${base.path}/Linwood/Butterfly/keep.bfly');
+        await sentinel.parent.create(recursive: true);
+        await sentinel.writeAsString('legacy note');
+        final expected = '${base.path.replaceAll('\\', '/')}/VultureNotes';
+        expect(await getButterflyDirectory(), expected);
+        SharedPreferences.setMockInitialValues({'document_path': ''});
+        expect(await getButterflyDirectory(), expected);
+        expect(await sentinel.readAsString(), 'legacy note');
+        expect(await Directory(expected).exists(), isFalse);
+      },
+    );
+
+    test(
+      'saved path and command-line override keep their precedence',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'document_path': 'chosen/path',
+        });
+        expect(await getButterflyDirectory(), 'chosen/path');
+        expect(
+          await getButterflyDirectory(usePrefs: false),
+          '${base.path.replaceAll('\\', '/')}/VultureNotes',
+        );
+        overrideButterflyDirectory = 'override/path';
+        expect(await getButterflyDirectory(), 'override/path');
+        expect(await getButterflyDirectory(usePrefs: false), 'override/path');
+      },
+    );
+
+    test('default path normalizes Windows backslash separators', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            channel,
+            (_) async => r'C:\Users\Example\Documents',
+          );
+      expect(
+        await getButterflyDirectory(),
+        'C:/Users/Example/Documents/VultureNotes',
+      );
+    });
+  });
 
   test(
     'local archive saves keep unique names and can overwrite a note',

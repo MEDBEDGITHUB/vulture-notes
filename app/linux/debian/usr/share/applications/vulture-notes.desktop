@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Vulture Notes
+Comment=Take notes, draw freely, and organize ideas across an endless workspace
+Exec=vulture-notes %f
+Icon=ru.tgrk.vulturenotes
+Terminal=false
+Type=Application
+Categories=Office;
+MimeType=application/x-butterfly;application/x-text-butterfly;application/onenote;image/bmp;image/gif;image/jpeg;image/jpg;image/png;image/svg+xml;image/svg+xml-compressed;image/x-ico;application/pdf;

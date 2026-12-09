@@ -1,3 +1,5 @@
+> **Vulture Notes Fork Notice:** This repository is **Vulture Notes**, a fork of [Linwood Butterfly](https://github.com/LinwoodDev/Butterfly) based on commit `5eec2b522` (`2.6.4-rc.1+209`). The upstream description, badges, and download links below refer to upstream Linwood Butterfly, not Vulture Notes. See [NOTICE](./NOTICE) and [FORK.md](./FORK.md) for fork identity/storage changes, packaging/artwork regeneration commands, CI limitations, and AGPL-3.0 corresponding-source obligations.
+
 <div align="center">
 
 <img src="https://raw.githubusercontent.com/LinwoodDev/butterfly/develop/app/images/logo.png" width="350px" />
@@ -92,3 +94,11 @@ To get started, visit [the contributing guide](CONTRIBUTING.md).
 The code is open source and licensed under the [AGPL-3.0](./LICENSE) license.
 All images in `app/images/` and content in `docs/` are licensed under the [CC-BY-SA-4.0](./BRANDING_LICENSE) license.
 The files in `api` are licensed under the [Apache-2.0](./api/LICENSE) license instead of the AGPL-3.0 license to allow the use of the API without the need to open source the code (for example for extensions or other external services).
+
+### Vulture Notes Fork Attribution & Source Availability
+
+- **Fork & Baseline:** Vulture Notes is a fork of Linwood Butterfly (`https://github.com/LinwoodDev/Butterfly`, baseline `5eec2b522`, version `2.6.4-rc.1+209`). Upstream copyright notices and license files (`LICENSE`, `BRANDING_LICENSE`, `api/LICENSE`) are retained intact; see [NOTICE](./NOTICE).
+- **Source Availability (AGPL-3.0):** Vulture Notes remains licensed under [AGPL-3.0](./LICENSE) (with `api/` under [Apache-2.0](./api/LICENSE)). No published fork repository URL is established yet; do not treat upstream `LinwoodDev/Butterfly` as the corresponding source for a modified Vulture Notes build, and never push to `upstream`. Distributors (and network-service operators under AGPL §13) must supply the exact corresponding fork source with the distribution or establish and document an actual fork source location before distributing.
+- **Branding & Artwork:** [BRANDING_LICENSE](./BRANDING_LICENSE) (CC BY-SA 4.0) covers upstream branding and does not grant the Linwood or Butterfly marks. All bundled Vulture Notes branding uses a temporary white polygon `V` on `#18191A` distributed under AGPL-3.0 with the fork source, deterministically regenerated via `python tools/generate_identity.py`.
+- **Preserved Compatibility & Storage:** Dart package/import names (`butterfly`, `butterfly_api`), `.bfly`/`.tbfly` archive layout, MIME types (`application/x-butterfly`, `application/dev.linwood.butterfly`), Apple UTIs (`dev.linwood.butterfly.*`), platform channels, `butterfly.exe`, and web database `butterfly.db` are preserved unchanged. Native default storage uses `/VultureNotes` with no automatic migration from `/Linwood/Butterfly`.
+- **Packaging, Variant IDs & CI Status:** Stable and nightly builds intentionally share platform IDs (`ru.tgrk.vulturenotes` / `Tgrk.VultureNotes`) and replace one another rather than co-installing. See [FORK.md](./FORK.md) for platform packaging commands, host limitations, and unverified upstream release CI workflows (`.github/workflows/build.yml` and `.github/workflows/snap.yml`).

@@ -27,7 +27,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"butterfly", origin, size)) {
+#ifdef BUTTERFLY_NIGHTLY
+  const wchar_t* title = L"Vulture Notes Nightly";
+#else
+  const wchar_t* title = L"Vulture Notes";
+#endif
+  if (!window.Create(title, origin, size)) {
     window.Destroy();
     ::CoUninitialize();
     return EXIT_FAILURE;
