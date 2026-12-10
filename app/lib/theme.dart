@@ -5,6 +5,7 @@ import 'cubits/settings.dart';
 import 'main.dart';
 import 'theme_tokens.dart';
 
+export 'theme_design.dart';
 export 'theme_tokens.dart';
 
 const kClassicFirstColor = Color(0xFFc4840d);
@@ -69,11 +70,17 @@ ThemeData getThemeData(
       fontFamilyFallback: fontFamilyFallback,
     );
   }
+  final noteColors = dark ? NoteColors.dark : NoteColors.light;
   return theme.copyWith(
     extensions: [
       ...theme.extensions.values,
-      dark ? NoteColors.dark : NoteColors.light,
+      noteColors,
     ],
+    textSelectionTheme: TextSelectionThemeData(
+      selectionColor: noteColors.accent.withValues(alpha: 0.12),
+      cursorColor: noteColors.accent,
+      selectionHandleColor: noteColors.accent,
+    ),
     tabBarTheme: const TabBarThemeData(tabAlignment: TabAlignment.center),
     dropdownMenuTheme: DropdownMenuThemeData(
       inputDecorationTheme: defaultDropdownInputDecorationTheme(),

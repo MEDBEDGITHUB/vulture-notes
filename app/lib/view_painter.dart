@@ -1,7 +1,10 @@
+import 'dart:ui' as ui;
+
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/helpers/rect.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/views/navigator/constants.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -205,12 +208,23 @@ class ForegroundPainter extends CustomPainter {
     final bounds = transform.localToGlobalRect(viewport);
     final intersection = rect.intersect(bounds);
     if (intersection.isEmpty) return;
+    final accent = noteColors?.accent ?? colorScheme.primary;
+    final selectionRRect = RRect.fromRectAndRadius(
+      intersection,
+      Radius.circular(kRadiusCard / transform.size),
+    );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(intersection, const Radius.circular(2)),
+      selectionRRect,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..color = accent.withValues(alpha: kSelectionTintOpacity),
+    );
+    canvas.drawRRect(
+      selectionRRect,
       Paint()
         ..style = PaintingStyle.stroke
-        ..color = noteColors?.accent ?? colorScheme.primary
-        ..strokeWidth = 5 / transform.size,
+        ..color = accent
+        ..strokeWidth = 2 / transform.size,
     );
   }
 
@@ -251,10 +265,67 @@ class ViewPainter extends CustomPainter {
     this.transform = const CameraTransform(),
   });
 
+  void _drawCanvasDotGrid(Canvas canvas, Size size, NoteColors colors) {
+    if (size.isEmpty) return;
+    const spacing = kCanvasDotGridSpacing;
+    final offsetX =
+        ((-transform.position.dx * transform.size) % spacing + spacing) %
+        spacing;
+    final offsetY =
+        ((-transform.position.dy * transform.size) % spacing + spacing) %
+        spacing;
+    final startX = offsetX == 0 ? spacing / 2 : offsetX;
+    final startY = offsetY == 0 ? spacing / 2 : offsetY;
+    final points = <Offset>[];
+    for (double x = startX; x < size.width; x += spacing) {
+      for (double y = startY; y < size.height; y += spacing) {
+        points.add(Offset(x, y));
+      }
+    }
+    if (points.isEmpty) return;
+    final paint = Paint()
+      ..color = colors.border.withValues(alpha: kCanvasDotGridOpacity)
+      ..strokeWidth = kCanvasDotRadius * 2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPoints(ui.PointMode.points, points, paint);
+  }
+
+  void _drawPageSheet(
+    Canvas canvas,
+    Rect rect,
+    NoteColors colors, {
+    Color? borderOverride,
+  }) {
+    final scale = transform.size > 0 ? transform.size : 1.0;
+    final radius = Radius.circular(kRadiusCard / scale);
+    final rrect = RRect.fromRectAndRadius(rect, radius);
+    // Single subtle shadow: 0 1px 2px rgba(38,34,30,.06) in light mode.
+    final shadowPaint = Paint()
+      ..color = colors.textPrimary.withValues(alpha: 0.06)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, 1.0 / scale);
+    canvas.drawRRect(rrect.shift(Offset(0, 1.0 / scale)), shadowPaint);
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..color = colors.surface,
+    );
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = borderOverride ?? colors.border
+        ..strokeWidth = 1.0 / scale,
+    );
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (renderBackground) {
       canvas.drawColor(noteColors?.canvasBg ?? Colors.white, BlendMode.src);
+      if (noteColors != null) {
+        _drawCanvasDotGrid(canvas, size, noteColors!);
+      }
     }
     canvas.save();
     transform.applyToCanvas(canvas);
@@ -285,29 +356,55 @@ class ViewPainter extends CustomPainter {
     if (areaRect != null) {
       final visibleRect = transform.localToGlobalRect(Offset.zero & size);
       final currentAreaColor = currentArea?.color?.toColor();
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..color =
-            currentAreaColor ??
-            noteColors?.accent ??
-            colorScheme?.primary ??
-            Colors.green
-        ..strokeWidth = areaSelectionWidth;
-      canvas.drawRect(areaRect.inflate(areaSelectionWidth / 2), paint);
+      if (noteColors != null) {
+        _drawPageSheet(
+          canvas,
+          areaRect,
+          noteColors!,
+          borderOverride: currentAreaColor,
+        );
+      } else {
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..color =
+              currentAreaColor ??
+              colorScheme?.primary ??
+              Colors.green
+          ..strokeWidth = areaSelectionWidth;
+        canvas.drawRect(areaRect.inflate(areaSelectionWidth / 2), paint);
+      }
       for (final area in page.areas) {
         if (area == currentArea || !area.rect.overlaps(visibleRect)) continue;
         if (areaRect.overlaps(area.rect)) continue;
-        final areaPaint = Paint()
-          ..style = PaintingStyle.stroke
-          ..color =
-              area.color?.toColor() ??
-              noteColors?.border ??
-              colorScheme?.secondary ??
-              Colors.grey
-          ..strokeWidth = areaSelectionWidth;
-        canvas.drawRect(area.rect.inflate(areaSelectionWidth / 2), areaPaint);
+        if (noteColors != null) {
+          _drawPageSheet(
+            canvas,
+            area.rect,
+            noteColors!,
+            borderOverride: area.color?.toColor(),
+          );
+        } else {
+          final areaPaint = Paint()
+            ..style = PaintingStyle.stroke
+            ..color =
+                area.color?.toColor() ??
+                colorScheme?.secondary ??
+                Colors.grey
+            ..strokeWidth = areaSelectionWidth;
+          canvas.drawRect(area.rect.inflate(areaSelectionWidth / 2), areaPaint);
+        }
       }
-      canvas.clipRect(areaRect);
+      if (noteColors != null) {
+        final scale = transform.size > 0 ? transform.size : 1.0;
+        canvas.clipRRect(
+          RRect.fromRectAndRadius(
+            areaRect,
+            Radius.circular(kRadiusCard / scale),
+          ),
+        );
+      } else {
+        canvas.clipRect(areaRect);
+      }
     }
     final image = cameraViewport.image;
     if (image != null &&

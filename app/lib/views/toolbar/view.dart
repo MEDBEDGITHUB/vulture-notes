@@ -1,5 +1,6 @@
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -39,22 +40,32 @@ class _ToolbarViewState extends State<ToolbarView> {
                 height = toolbar.preferredSize.height;
                 child = toolbar;
               }
-              return Card(
-                color: NoteColors.of(context).surface,
-                margin: widget.edgeAttached
+              final noteColors = NoteColors.of(context);
+              return Padding(
+                padding: widget.edgeAttached
                     ? toolbar == null
                           ? EdgeInsets.zero
-                          : const EdgeInsets.all(8)
-                    : null,
-                child: AnimatedContainer(
-                  height: height,
-                  key: _animatedKey,
-                  curve: Curves.fastOutSlowIn,
-                  duration: const Duration(milliseconds: 200),
-                  child: AnimatedSize(
-                    duration: const Duration(milliseconds: 100),
-                    curve: Curves.fastOutSlowIn,
-                    child: child,
+                          : const EdgeInsets.all(kSpace2)
+                    : const EdgeInsets.all(kSpace1),
+                child: DecoratedBox(
+                  decoration: toolbar == null
+                      ? const BoxDecoration()
+                      : notePanelDecoration(noteColors),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    borderRadius: BorderRadius.circular(kRadiusPanel),
+                    clipBehavior: Clip.antiAlias,
+                    child: AnimatedContainer(
+                      height: height,
+                      key: _animatedKey,
+                      curve: Curves.fastOutSlowIn,
+                      duration: const Duration(milliseconds: 200),
+                      child: AnimatedSize(
+                        duration: const Duration(milliseconds: 100),
+                        curve: Curves.fastOutSlowIn,
+                        child: child,
+                      ),
+                    ),
                   ),
                 ),
               );

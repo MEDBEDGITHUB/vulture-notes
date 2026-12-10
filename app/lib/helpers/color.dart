@@ -1,8 +1,20 @@
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_leap/material_leap.dart';
+import 'package:material_ui/material_ui.dart';
+
+SRGBColor srgbFromColor(Color color) => SRGBColor.from(
+  r: (color.r * 255).round(),
+  g: (color.g * 255).round(),
+  b: (color.b * 255).round(),
+  a: (color.a * 255).round(),
+);
 
 SRGBColor getDefaultColor(SRGBColor background) {
-  return background.toColor().isDark() ? SRGBColor.white : .black;
+  final ink = background.toColor().isDark()
+      ? NoteColors.dark.ink
+      : NoteColors.light.ink;
+  return srgbFromColor(ink);
 }
 
 SRGBColor _updateColor(
@@ -10,7 +22,12 @@ SRGBColor _updateColor(
   SRGBColor defaultColor, {
   bool force = false,
 }) {
-  return force || color == .black ? defaultColor : color;
+  return force ||
+          color == .black ||
+          color == srgbFromColor(NoteColors.light.ink) ||
+          color == srgbFromColor(NoteColors.dark.ink)
+      ? defaultColor
+      : color;
 }
 
 ElementPaint _updatePaintDefaultColor(

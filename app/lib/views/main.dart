@@ -25,6 +25,7 @@ import 'package:butterfly/services/network.dart';
 import 'package:butterfly/views/agent_panel/agent_panel.dart';
 import 'package:butterfly/views/agent_panel/agent_panel_source.dart';
 import 'package:butterfly/views/app_bar.dart';
+import 'package:butterfly/views/view/reading_mode.dart';
 import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly/views/toolbar/view.dart';
 import 'package:butterfly/views/edit.dart';
@@ -139,6 +140,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   late final AgentPanelSource _agentPanelSource;
   late final bool _ownsAgentPanelSource;
   bool _agentPanelOpen = false;
+  bool _readingMode = false;
   int _loadGeneration = 0;
   int _calibrationGeneration = 0;
 
@@ -860,6 +862,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                       onCloseAgentPanel: () => setState(
                                         () => _agentPanelOpen = false,
                                       ),
+                                      readingMode: _readingMode,
                                     );
 
                                     return ListenableBuilder(
@@ -905,7 +908,8 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                                     inView: saveState.inView,
                                                     showTools:
                                                         settings.isInline &&
-                                                        saveState.editable,
+                                                        saveState.editable &&
+                                                        !_readingMode,
                                                     floating: floatingEditor,
                                                     agentPanelOpen:
                                                         _agentPanelOpen,
@@ -913,6 +917,12 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                                         setState(
                                                           () => _agentPanelOpen =
                                                               !_agentPanelOpen,
+                                                        ),
+                                                    readingMode: _readingMode,
+                                                    onToggleReadingMode: () =>
+                                                        setState(
+                                                          () => _readingMode =
+                                                              !_readingMode,
                                                         ),
                                                   ),
                                             body: floatingEditor
@@ -1094,12 +1104,14 @@ class _MainBody extends StatelessWidget {
     required this.agentPanelOpen,
     required this.agentPanelSource,
     required this.onCloseAgentPanel,
+    required this.readingMode,
   });
 
   final GlobalKey<MainViewViewportState> viewportKey;
   final bool agentPanelOpen;
   final AgentPanelSource agentPanelSource;
   final VoidCallback onCloseAgentPanel;
+  final bool readingMode;
 
   @override
   Widget build(BuildContext context) {
@@ -1221,6 +1233,21 @@ class _MainBody extends StatelessWidget {
         agentPanelOpen &&
         state is DocumentLoadSuccess &&
         inputState.hideUi == .visible;
+
+    if (readingMode && state is DocumentLoadSuccess) {
+      final pageTitle = state.pageName.trim().isNotEmpty
+          ? state.pageName
+          : state.metadata.name;
+      return AgentPanelHost(
+        isOpen: showAgentPanel,
+        source: agentPanelSource,
+        onCollapse: onCloseAgentPanel,
+        child: ReadingModeView.fromPage(
+          title: pageTitle,
+          page: state.page,
+        ),
+      );
+    }
 
     return AgentPanelHost(
       isOpen: showAgentPanel,

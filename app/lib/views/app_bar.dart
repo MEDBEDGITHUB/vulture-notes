@@ -65,6 +65,8 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool floating;
   final bool agentPanelOpen;
   final VoidCallback? onToggleAgentPanel;
+  final bool readingMode;
+  final VoidCallback? onToggleReadingMode;
 
   PadAppBar({
     super.key,
@@ -78,6 +80,8 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.floating = false,
     this.agentPanelOpen = false,
     this.onToggleAgentPanel,
+    this.readingMode = false,
+    this.onToggleReadingMode,
   });
 
   late final windowTitleBar = _buildWindowTitleBar();
@@ -214,6 +218,8 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
           showTools: showTools,
           agentPanelOpen: agentPanelOpen,
           onToggleAgentPanel: onToggleAgentPanel,
+          readingMode: readingMode,
+          onToggleReadingMode: onToggleReadingMode,
         );
       },
     ),
@@ -231,6 +237,8 @@ class _AppBarTitle extends StatefulWidget {
   final bool showTools;
   final bool agentPanelOpen;
   final VoidCallback? onToggleAgentPanel;
+  final bool readingMode;
+  final VoidCallback? onToggleReadingMode;
 
   const _AppBarTitle({
     required this.isMobile,
@@ -239,6 +247,8 @@ class _AppBarTitle extends StatefulWidget {
     this.showTools = true,
     this.agentPanelOpen = false,
     this.onToggleAgentPanel,
+    this.readingMode = false,
+    this.onToggleReadingMode,
   });
 
   final bool isMobile;
@@ -468,6 +478,17 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                             ),
                           ),
                         ),
+                        if (widget.onToggleReadingMode != null)
+                          IconButton(
+                            key: const Key('reading-mode-toggle'),
+                            icon: PhosphorIcon(
+                              widget.readingMode
+                                  ? PhosphorIconsFill.bookOpen
+                                  : PhosphorIconsLight.bookOpen,
+                            ),
+                            tooltip: 'Reading mode',
+                            onPressed: widget.onToggleReadingMode,
+                          ),
                         if (widget.onToggleAgentPanel != null)
                           IconButton(
                             key: const Key('agent-panel-toggle'),

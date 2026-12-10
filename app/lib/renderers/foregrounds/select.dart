@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/theme_design.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_leap/material_leap.dart';
@@ -28,15 +30,20 @@ class LassoSelectionForegroundRenderer extends Renderer<List<Offset>> {
     ColorScheme? colorScheme,
     bool foreground = false,
   ]) {
+    final resolvedNoteColors =
+        (colorScheme ?? scheme).brightness == Brightness.dark
+        ? NoteColors.dark
+        : NoteColors.light;
+    final accent = resolvedNoteColors.accent;
     final paint = Paint()
-      ..color = scheme.primaryContainer
+      ..color = accent
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 4 / transform.size
+      ..strokeWidth = 2 / transform.size
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
     final fillPaint = Paint()
-      ..color = scheme.primaryContainer.withValues(alpha: 0.2)
+      ..color = accent.withValues(alpha: kSelectionTintOpacity)
       ..style = PaintingStyle.fill;
     final path = Path();
     path.addPolygon(element, true);
@@ -470,10 +477,18 @@ class RectSelectionForegroundRenderer extends Renderer<Rect> {
       max(element.top, element.bottom),
     );
     if (rect.isEmpty || isTransforming) return;
+    final resolvedNoteColors = colorScheme?.brightness == Brightness.dark
+        ? NoteColors.dark
+        : NoteColors.light;
+    final accent = resolvedNoteColors.accent;
+    final fillPaint = Paint()
+      ..color = accent.withValues(alpha: kSelectionTintOpacity)
+      ..style = PaintingStyle.fill;
+    canvas.drawRect(rect, fillPaint);
     final paint = Paint()
-      ..color = colorScheme?.primaryContainer ?? Colors.blueAccent
+      ..color = accent
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 4 / transform.size
+      ..strokeWidth = 2 / transform.size
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;

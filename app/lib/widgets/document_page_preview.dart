@@ -8,6 +8,7 @@ import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/helpers/rect.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
+import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart';
@@ -410,11 +411,7 @@ class DocumentPagePreview extends StatelessWidget {
         width: _previewWidth,
         height: _previewHeight,
         clipBehavior: .antiAlias,
-        decoration: BoxDecoration(
-          color: noteColors.surfaceSunken,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: noteColors.border),
-        ),
+        decoration: notePageDecoration(noteColors),
         child: FutureBuilder<Uint8List?>(
           future: future,
           builder: (context, snapshot) {

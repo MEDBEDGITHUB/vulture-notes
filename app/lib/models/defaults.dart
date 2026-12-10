@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:butterfly/helpers/color.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/visualizer/preset.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -36,26 +37,37 @@ class DocumentDefaults {
     }
   }
 
-  static List<Tool> createTools([SRGBColor? background]) =>
-      [
-            SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
-            PenTool(id: createUniqueId()),
-            EraserTool(id: createUniqueId(), mode: EraserMode.path),
-            UndoTool(id: createUniqueId()),
-            RedoTool(id: createUniqueId()),
-            HandTool(id: createUniqueId()),
-          ]
-          .map(
-            (e) =>
-                background == null ? e : updateToolDefaultColor(e, background),
-          )
-          .toList();
+  static List<Tool> createTools([SRGBColor? background]) {
+    final defaultInk = background == null
+        ? srgbFromColor(NoteColors.light.ink)
+        : getDefaultColor(background);
+    return [
+          SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
+          PenTool(
+            id: createUniqueId(),
+            property: PenProperty(paint: ElementPaint.solid(color: defaultInk)),
+          ),
+          EraserTool(id: createUniqueId(), mode: EraserMode.path),
+          UndoTool(id: createUniqueId()),
+          RedoTool(id: createUniqueId()),
+          HandTool(id: createUniqueId()),
+        ]
+        .map(
+          (e) =>
+              background == null ? e : updateToolDefaultColor(e, background),
+        )
+        .toList();
+  }
 
   static Map<String, Tool> createToolPresets() => {
     'hand': Tool.hand(),
     for (final mode in SelectMode.values)
       'select-${mode.name}': Tool.select(mode: mode),
-    'pen': Tool.pen(),
+    'pen': Tool.pen(
+      property: PenProperty(
+        paint: ElementPaint.solid(color: srgbFromColor(NoteColors.light.ink)),
+      ),
+    ),
     'laser': Tool.laser(),
     'label': Tool.label(),
     for (final mode in EraserMode.values)

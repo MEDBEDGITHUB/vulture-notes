@@ -1,3 +1,4 @@
+import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -90,8 +91,8 @@ class _OptionButtonState extends State<OptionButton>
       child: AspectRatio(
         aspectRatio: 1,
         child: InkWell(
-          radius: 12,
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          radius: kRadiusCard,
+          borderRadius: BorderRadius.circular(kRadiusCard),
           onTap: widget.onPressed,
           onDoubleTap: widget.onDoubleTap,
           onSecondaryTap: widget.onSecondaryPressed,
@@ -104,28 +105,31 @@ class _OptionButtonState extends State<OptionButton>
           child: AnimatedBuilder(
             animation: _animation,
             builder: (context, child) {
+              final selectionTint = noteColors.accent.withValues(
+                alpha: kSelectionTintOpacity,
+              );
               return Container(
                 decoration: widget.highlighted
                     ? BoxDecoration(
-                        // Border
+                        color: selectionTint,
                         border: Border.all(
                           color: noteColors.accent,
                           width: 2 * _animation.value,
                         ),
-                        borderRadius: const BorderRadius.all(
-                          Radius.circular(12),
-                        ),
+                        borderRadius: BorderRadius.circular(kRadiusCard),
+                      )
+                    : widget.selected
+                    ? BoxDecoration(
+                        color: selectionTint,
+                        borderRadius: BorderRadius.circular(kRadiusCard),
                       )
                     : (widget.focussed
                           ? BoxDecoration(
-                              // Border
                               border: Border.all(
                                 color: noteColors.border,
                                 width: 2 * _animation.value,
                               ),
-                              borderRadius: const BorderRadius.all(
-                                Radius.circular(12),
-                              ),
+                              borderRadius: BorderRadius.circular(kRadiusCard),
                             )
                           : null),
                 margin: (widget.highlighted || widget.focussed)

@@ -3,6 +3,7 @@ import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/dialogs/import/add.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/services/import.dart';
+import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/visualizer/tool.dart';
 import 'package:butterfly/widgets/option_button.dart';
@@ -99,18 +100,27 @@ class _EditToolbarState extends State<EditToolbar> {
                           previous.fullScreen != current.fullScreen,
                       builder: (context, saveState) {
                         final noteColors = NoteColors.of(context);
-                        return Card(
-                          color: noteColors.surface,
-                          margin: widget.edgeAttached ? EdgeInsets.zero : null,
-                          elevation: widget.edgeAttached ? 6 : 10,
-                          child: _buildBody(
-                            state,
-                            toolState,
-                            saveState,
-                            settings,
-                            tools,
-                            shortcuts,
-                            size,
+                        return Padding(
+                          padding: widget.edgeAttached
+                              ? EdgeInsets.zero
+                              : const EdgeInsets.all(kSpace1),
+                          child: DecoratedBox(
+                            key: const Key('edit-toolbar-surface'),
+                            decoration: notePanelDecoration(noteColors),
+                            child: Material(
+                              type: MaterialType.transparency,
+                              borderRadius: BorderRadius.circular(kRadiusPanel),
+                              clipBehavior: Clip.antiAlias,
+                              child: _buildBody(
+                                state,
+                                toolState,
+                                saveState,
+                                settings,
+                                tools,
+                                shortcuts,
+                                size,
+                              ),
+                            ),
                           ),
                         );
                       },
@@ -137,12 +147,23 @@ class _EditToolbarState extends State<EditToolbar> {
     Set<InputMapping> shortcuts,
     double size,
   ) {
-    final fullSize = (size + 4) * settings.toolbarRows;
+    final fullSize = (size + kSpace1) * settings.toolbarRows;
     final bloc = context.read<DocumentBloc>();
     final cubit = context.read<EditorController>();
     final isMobile = widget.isMobile;
+    final noteColors = NoteColors.of(context);
     final temp = currentIndex.temporaryHandler;
     final tempData = temp?.data;
+    final hasTemp = temp != null && tempData != null;
+    final windowState = context.watch<WindowCubit>().state;
+    final hasFullScreenMenu = windowState.fullScreen || saveState.fullScreen;
+    final reservedSlots = 2 + (hasTemp ? 1 : 0) + (hasFullScreenMenu ? 1 : 0);
+    final visibleToolCount = (kMaxVisibleToolbarButtons - reservedSlots).clamp(
+      0,
+      tools.length,
+    );
+    final visibleTools = tools.take(visibleToolCount).toList(growable: false);
+    final overflowTools = tools.skip(visibleToolCount).toList(growable: false);
     PhosphorIconData icon = PhosphorIconsLight.cube;
     PhosphorIconData iconFilled = PhosphorIconsFill.cube;
     var tooltip = tempData?.name.trim();
@@ -165,10 +186,10 @@ class _EditToolbarState extends State<EditToolbar> {
           shrinkWrap: true,
           slivers: [
             if (saveState.embedding?.editable ?? true) ...[
-              if (temp != null && tempData != null) ...[
+              if (hasTemp) ...[
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: kSpace1),
                     child: Center(
                       child: SizedBox.square(
                         dimension: size,
@@ -203,27 +224,27 @@ class _EditToolbarState extends State<EditToolbar> {
                   crossAxisCount: settings.toolbarRows,
                   childAspectRatio: 1,
                 ),
-                //itemDragEnable: (index) => index != tools.length,
-                itemCount: tools.length + 1,
+                //itemDragEnable: (index) => index != visibleTools.length,
+                itemCount: visibleTools.length + 1,
                 proxyDecorator: (child, index, animation) {
                   return Material(color: Colors.transparent, child: child);
                 },
                 itemBuilder: (context, i) {
-                  if (tools.length <= i) {
+                  if (visibleTools.length <= i) {
                     final add = Padding(
                       key: ObjectKey('add-button'),
                       padding: direction == .horizontal
                           ? const EdgeInsets.only(
-                              right: 4,
-                              left: 8,
-                              top: 8,
-                              bottom: 8,
+                              right: kSpace1,
+                              left: kSpace2,
+                              top: kSpace2,
+                              bottom: kSpace2,
                             )
                           : const EdgeInsets.only(
-                              right: 8,
-                              left: 8,
-                              top: 8,
-                              bottom: 4,
+                              right: kSpace2,
+                              left: kSpace2,
+                              top: kSpace2,
+                              bottom: kSpace1,
                             ),
                       child: Stack(
                         alignment: Alignment.center,
@@ -233,6 +254,17 @@ class _EditToolbarState extends State<EditToolbar> {
                             child: FloatingActionButton.small(
                               tooltip: AppLocalizations.of(context).add,
                               heroTag: null,
+                              elevation: 0,
+                              focusElevation: 0,
+                              hoverElevation: 0,
+                              highlightElevation: 0,
+                              backgroundColor: noteColors.accent,
+                              foregroundColor: noteColors.surface,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  kRadiusCard,
+                                ),
+                              ),
                               onPressed: () {
                                 final importService = context
                                     .read<ImportService>();
@@ -297,7 +329,7 @@ class _EditToolbarState extends State<EditToolbar> {
                     return add;
                   }
                   final selected = i == currentIndex.index;
-                  final tool = tools[i];
+                  final tool = visibleTools[i];
                   final highlighted =
                       currentIndex.selection?.selected.any(
                         (element) => (element is Tool && element.id == tool.id),
@@ -413,14 +445,14 @@ class _EditToolbarState extends State<EditToolbar> {
                 onReorder: (oldIndex, newIndex) {
                   if (oldIndex == newIndex) {
                     context.read<ToolCubit>().insertSelection(
-                      tools[newIndex],
+                      visibleTools[newIndex],
                       true,
                     );
                     return;
                   }
-                  final id = tools[oldIndex].id;
+                  final id = visibleTools[oldIndex].id;
                   if (id == null) return;
-                  final delete = newIndex >= tools.length;
+                  final delete = newIndex >= visibleTools.length;
                   if (delete) {
                     bloc.add(ToolsRemoved([id]));
                     return;
@@ -432,120 +464,153 @@ class _EditToolbarState extends State<EditToolbar> {
                 },
               ),
               SliverToBoxAdapter(
-                child: BlocBuilder<WindowCubit, WindowState>(
-                  builder: (context, windowState) {
-                    final children = [
-                      IconButton(
-                        icon: const PhosphorIcon(PhosphorIconsLight.wrench),
-                        tooltip: AppLocalizations.of(context).document,
-                        selectedIcon: const PhosphorIcon(
-                          PhosphorIconsFill.wrench,
-                        ),
-                        isSelected:
-                            currentIndex.selection?.selected.any(
-                              (element) => element is EditorController,
-                            ) ??
-                            false,
-                        onPressed: () {
-                          cubit.toolCubit.changeSelection(cubit);
-                        },
-                      ),
-                      BlocBuilder<EditorViewCubit, EditorViewState>(
-                        builder: (context, viewState) {
-                          final locks = viewState.locks;
-                          Widget buildButton(
-                            bool selected,
-                            PersistentLockState Function() update,
-                            PhosphorIconData icon,
-                            String title,
-                          ) => CheckboxMenuButton(
-                            value: selected,
-                            trailingIcon: PhosphorIcon(icon),
-                            onChanged: (value) => context
-                                .read<EditorViewCubit>()
-                                .updateLocks(locks: update()),
-                            child: Text(title),
-                          );
-                          final menuButtonBuilder = defaultMenuButton(
-                            icon: const PhosphorIcon(
-                              PhosphorIconsLight.lockKey,
-                            ),
-                            tooltip: AppLocalizations.of(context).lock,
-                          );
-
-                          return MenuAnchor(
-                            alignmentOffset: widget.edgeAttached
-                                ? const Offset(0, 8)
-                                : Offset.zero,
-                            menuChildren: [
-                              buildButton(
-                                locks.lockCollection,
-                                () => locks.copyWith(
-                                  lockCollection: !locks.lockCollection,
+                child: BlocBuilder<EditorViewCubit, EditorViewState>(
+                  builder: (context, viewState) {
+                    final locks = viewState.locks;
+                    Widget buildLockButton(
+                      bool selected,
+                      PersistentLockState Function() update,
+                      PhosphorIconData icon,
+                      String title,
+                    ) => CheckboxMenuButton(
+                      value: selected,
+                      trailingIcon: PhosphorIcon(icon),
+                      onChanged: (value) => context
+                          .read<EditorViewCubit>()
+                          .updateLocks(locks: update()),
+                      child: Text(title),
+                    );
+                    final menuButtonBuilder = defaultMenuButton(
+                      icon: const PhosphorIcon(PhosphorIconsLight.dotsThree),
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).moreButtonTooltip,
+                    );
+                    final overflowMenu = MenuAnchor(
+                      key: const Key('toolbar-overflow-menu'),
+                      alignmentOffset: widget.edgeAttached
+                          ? const Offset(0, kSpace2)
+                          : Offset.zero,
+                      menuChildren: [
+                        for (var offset = 0; offset < overflowTools.length; offset++) ...[
+                          Builder(
+                            builder: (context) {
+                              final toolIndex = visibleToolCount + offset;
+                              final tool = overflowTools[offset];
+                              final toolSelected =
+                                  toolIndex == currentIndex.index;
+                              var label = tool.name.trim();
+                              if (label.isEmpty) {
+                                label = tool.getLocalizedName(context);
+                              }
+                              return MenuItemButton(
+                                leadingIcon: PhosphorIcon(
+                                  tool.icon(filled: toolSelected),
+                                  color: toolSelected
+                                      ? noteColors.accent
+                                      : null,
                                 ),
-                                PhosphorIconsLight.folder,
-                                AppLocalizations.of(context).collection,
-                              ),
-                              buildButton(
-                                locks.lockLayer,
-                                () =>
-                                    locks.copyWith(lockLayer: !locks.lockLayer),
-                                PhosphorIconsLight.folder,
-                                AppLocalizations.of(context).layer,
-                              ),
-                              buildButton(
-                                locks.lockZoom,
-                                () => locks.copyWith(lockZoom: !locks.lockZoom),
-                                PhosphorIconsLight.magnifyingGlassPlus,
-                                AppLocalizations.of(context).zoom,
-                              ),
-                              buildButton(
-                                locks.lockRotation,
-                                () => locks.copyWith(
-                                  lockRotation: !locks.lockRotation,
-                                ),
-                                PhosphorIconsLight.arrowClockwise,
-                                AppLocalizations.of(context).rotation,
-                              ),
-                              buildButton(
-                                locks.lockHorizontal,
-                                () => locks.copyWith(
-                                  lockHorizontal: !locks.lockHorizontal,
-                                ),
-                                PhosphorIconsLight.arrowsHorizontal,
-                                AppLocalizations.of(context).horizontal,
-                              ),
-                              buildButton(
-                                locks.lockVertical,
-                                () => locks.copyWith(
-                                  lockVertical: !locks.lockVertical,
-                                ),
-                                PhosphorIconsLight.arrowsVertical,
-                                AppLocalizations.of(context).vertical,
-                              ),
-                            ],
-                            style: const MenuStyle(
-                              alignment: Alignment.bottomLeft,
-                            ),
-                            builder: (context, controller, child) {
-                              final button = menuButtonBuilder(
-                                context,
-                                controller,
-                                child,
-                              );
-                              if (!widget.edgeAttached) return button;
-                              return SizedBox(
-                                height: direction == .horizontal
-                                    ? fullSize
-                                    : null,
-                                width: direction == .vertical ? fullSize : null,
-                                child: Center(child: button),
+                                onPressed: () {
+                                  if (_mouseState == _MouseState.multi) {
+                                    cubit.toolCubit.insertSelection(tool, true);
+                                  } else if (!toolSelected || temp != null) {
+                                    cubit.toolCubit.resetSelection();
+                                    cubit.toolCubit.changeTool(
+                                      cubit,
+                                      bloc,
+                                      index: toolIndex,
+                                      context: context,
+                                    );
+                                  } else {
+                                    cubit.toolCubit.changeSelection(tool, true);
+                                  }
+                                },
+                                child: Text(label),
                               );
                             },
-                          );
-                        },
-                      ),
-                      if (windowState.fullScreen || saveState.fullScreen)
+                          ),
+                        ],
+                        if (overflowTools.isNotEmpty) const Divider(height: 1),
+                        MenuItemButton(
+                          leadingIcon: const PhosphorIcon(
+                            PhosphorIconsLight.wrench,
+                          ),
+                          onPressed: () {
+                            cubit.toolCubit.changeSelection(cubit);
+                          },
+                          child: Text(AppLocalizations.of(context).document),
+                        ),
+                        SubmenuButton(
+                          leadingIcon: const PhosphorIcon(
+                            PhosphorIconsLight.lockKey,
+                          ),
+                          menuChildren: [
+                            buildLockButton(
+                              locks.lockCollection,
+                              () => locks.copyWith(
+                                lockCollection: !locks.lockCollection,
+                              ),
+                              PhosphorIconsLight.folder,
+                              AppLocalizations.of(context).collection,
+                            ),
+                            buildLockButton(
+                              locks.lockLayer,
+                              () => locks.copyWith(lockLayer: !locks.lockLayer),
+                              PhosphorIconsLight.folder,
+                              AppLocalizations.of(context).layer,
+                            ),
+                            buildLockButton(
+                              locks.lockZoom,
+                              () => locks.copyWith(lockZoom: !locks.lockZoom),
+                              PhosphorIconsLight.magnifyingGlassPlus,
+                              AppLocalizations.of(context).zoom,
+                            ),
+                            buildLockButton(
+                              locks.lockRotation,
+                              () => locks.copyWith(
+                                lockRotation: !locks.lockRotation,
+                              ),
+                              PhosphorIconsLight.arrowClockwise,
+                              AppLocalizations.of(context).rotation,
+                            ),
+                            buildLockButton(
+                              locks.lockHorizontal,
+                              () => locks.copyWith(
+                                lockHorizontal: !locks.lockHorizontal,
+                              ),
+                              PhosphorIconsLight.arrowsHorizontal,
+                              AppLocalizations.of(context).horizontal,
+                            ),
+                            buildLockButton(
+                              locks.lockVertical,
+                              () => locks.copyWith(
+                                lockVertical: !locks.lockVertical,
+                              ),
+                              PhosphorIconsLight.arrowsVertical,
+                              AppLocalizations.of(context).vertical,
+                            ),
+                          ],
+                          child: Text(AppLocalizations.of(context).lock),
+                        ),
+                      ],
+                      style: const MenuStyle(alignment: Alignment.bottomLeft),
+                      builder: (context, controller, child) {
+                        final button = menuButtonBuilder(
+                          context,
+                          controller,
+                          child,
+                        );
+                        if (!widget.edgeAttached) return button;
+                        return SizedBox(
+                          height: direction == .horizontal ? fullSize : null,
+                          width: direction == .vertical ? fullSize : null,
+                          child: Center(child: button),
+                        );
+                      },
+                    );
+                    final children = [
+                      overflowMenu,
+                      if (hasFullScreenMenu)
                         MainPopupMenu(
                           viewportKey: GlobalKey(),
                           isLarge: !isMobile,
