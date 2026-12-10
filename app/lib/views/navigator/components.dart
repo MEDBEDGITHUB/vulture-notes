@@ -1,5 +1,6 @@
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
+import 'package:butterfly/dialogs/packs/bundled.dart';
 import 'package:butterfly/dialogs/packs/components.dart';
 import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -20,21 +21,41 @@ class _ComponentsViewState extends State<ComponentsView> {
   final TextEditingController _searchController = .new();
   final List<String> selectedPacks = [];
   late final PackFileSystem _packSystem;
+  Brightness? _brightness;
   Future<List<PackItem<ButterflyComponent>>>? _componentsFuture;
 
   @override
   void initState() {
     super.initState();
     _packSystem = context.read<ButterflyFileSystem>().buildDefaultPackSystem();
-    _componentsFuture = _getComponents();
     _searchController.addListener(() {
       setState(() {});
     });
   }
 
-  Future<List<PackItem<ButterflyComponent>>> _getComponents() async {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final brightness = Theme.of(context).brightness;
+    if (_brightness != brightness) {
+      _brightness = brightness;
+      _componentsFuture = _getComponents(brightness);
+    }
+  }
+
+  Future<List<PackItem<ButterflyComponent>>> _getComponents(
+    Brightness brightness,
+  ) async {
     final files = await _packSystem.getFiles();
+    final bundled = await loadBundledPacks(brightness: brightness);
     final packComponents = <PackItem<ButterflyComponent>>[];
+    for (final (namespace, pack) in bundled) {
+      final components = pack
+          .getNamedComponents()
+          .map((e) => e.toPack(pack, namespace))
+          .toList();
+      packComponents.addAll(components);
+    }
     for (final file in files) {
       final pack = file.data!;
       final components = pack

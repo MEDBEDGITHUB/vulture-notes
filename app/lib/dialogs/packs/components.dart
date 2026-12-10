@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:butterfly/api/file_system.dart';
+import 'package:butterfly/dialogs/packs/bundled.dart';
 import 'package:butterfly_api/butterfly_api.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,6 +11,51 @@ import 'package:material_leap/material_leap.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import 'widgets.dart';
+
+Uint8List? _svgComponentBytes(ButterflyComponent component) {
+  if (component.elements.length != 1) return null;
+  final element = component.elements.first;
+  if (element is! SvgElement) return null;
+  final uri = Uri.tryParse(element.source);
+  return uri?.data?.contentAsBytes();
+}
+
+class ComponentThumbnail extends StatelessWidget {
+  final ButterflyComponent component;
+  final double? size;
+  final Widget fallback;
+
+  const ComponentThumbnail({
+    super.key,
+    required this.component,
+    required this.fallback,
+    this.size,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final thumbnail = component.thumbnail;
+    if (thumbnail != null) {
+      return Image.memory(
+        thumbnail,
+        width: size,
+        height: size,
+        fit: .contain,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      );
+    }
+    final svgBytes = _svgComponentBytes(component);
+    if (svgBytes != null) {
+      return SvgPicture.memory(
+        svgBytes,
+        width: size,
+        height: size,
+        fit: .contain,
+      );
+    }
+    return fallback;
+  }
+}
 
 class ComponentsPackView extends StatelessWidget {
   final NoteData value;
@@ -24,20 +73,20 @@ class ComponentsPackView extends StatelessWidget {
     return PackAssetList(
       icon: PhosphorIconsLight.puzzlePiece,
       children: names.map((name) {
-        final thumbnail = value.getComponent(name)?.thumbnail;
+        final component = value.getComponent(name);
         return Dismissible(
           key: ValueKey(name),
           onDismissed: (_) => onChanged(value.removeComponent(name)),
           child: ListTile(
-            leading: thumbnail == null
+            leading: component == null
                 ? const PhosphorIcon(PhosphorIconsLight.puzzlePiece)
                 : SizedBox.square(
                     dimension: 48,
-                    child: Image.memory(
-                      thumbnail,
-                      fit: .contain,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const PhosphorIcon(PhosphorIconsLight.puzzlePiece),
+                    child: ComponentThumbnail(
+                      component: component,
+                      fallback: const PhosphorIcon(
+                        PhosphorIconsLight.puzzlePiece,
+                      ),
                     ),
                   ),
             title: Text(name),
@@ -91,7 +140,6 @@ class ComponentCard extends StatelessWidget {
       aspectRatio: 1,
       child: PhosphorIcon(PhosphorIconsLight.selection),
     );
-    final thumbnail = component.thumbnail;
     return Card(
       clipBehavior: .antiAlias,
       child: InkWell(
@@ -112,16 +160,11 @@ class ComponentCard extends StatelessWidget {
           child: Column(
             children: [
               Expanded(
-                child: thumbnail == null
-                    ? fallbackWidget
-                    : Image.memory(
-                        thumbnail,
-                        width: 48,
-                        height: 48,
-                        fit: .contain,
-                        errorBuilder: (context, error, stackTrace) =>
-                            fallbackWidget,
-                      ),
+                child: ComponentThumbnail(
+                  component: component,
+                  size: 48,
+                  fallback: fallbackWidget,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -146,20 +189,35 @@ class SelectComponentDialog extends StatefulWidget {
 
 class _SelectComponentDialogState extends State<SelectComponentDialog> {
   late final PackFileSystem _packSystem;
+  Brightness? _brightness;
   Future<List<(String, ButterflyComponent)>>? _componentsFuture;
 
   @override
   void initState() {
     super.initState();
     _packSystem = context.read<ButterflyFileSystem>().buildDefaultPackSystem();
-    _componentsFuture = _getComponents();
   }
 
-  Future<List<(String, ButterflyComponent)>> _getComponents() async {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final brightness = Theme.of(context).brightness;
+    if (_brightness != brightness) {
+      _brightness = brightness;
+      _componentsFuture = _getComponents(brightness);
+    }
+  }
+
+  Future<List<(String, ButterflyComponent)>> _getComponents(
+    Brightness brightness,
+  ) async {
     final files = await _packSystem.getFiles();
+    final bundled = await loadBundledPacks(brightness: brightness);
     final packComponents = <(String, ButterflyComponent)>[];
-    for (final file in files) {
-      final pack = file.data!;
+    for (final pack in [
+      ...bundled.map((e) => e.$2),
+      ...files.map((e) => e.data).nonNulls,
+    ]) {
       final components = pack
           .getComponents()
           .map((e) {
