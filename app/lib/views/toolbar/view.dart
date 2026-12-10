@@ -1,5 +1,6 @@
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -39,6 +40,7 @@ class _ToolbarViewState extends State<ToolbarView> {
                 child = toolbar;
               }
               return Card(
+                color: NoteColors.of(context).surface,
                 margin: widget.edgeAttached
                     ? toolbar == null
                           ? EdgeInsets.zero

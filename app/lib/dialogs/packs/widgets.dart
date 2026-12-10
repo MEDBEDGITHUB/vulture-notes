@@ -60,26 +60,28 @@ class PackEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ColorScheme.of(context);
+    final noteColors = NoteColors.of(context);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: .min,
           children: [
-            PhosphorIcon(icon, size: 48, color: colors.onSurfaceVariant),
+            PhosphorIcon(icon, size: 48, color: noteColors.textSecondary),
             const SizedBox(height: 16),
             Text(
               title,
               textAlign: .center,
-              style: TextTheme.of(context).titleMedium,
+              style: TextTheme.of(
+                context,
+              ).titleMedium?.copyWith(color: noteColors.textPrimary),
             ),
             if (description != null) ...[
               const SizedBox(height: 8),
               Text(
                 description!,
                 textAlign: .center,
-                style: TextStyle(color: colors.onSurfaceVariant),
+                style: TextStyle(color: noteColors.textSecondary),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 16), action!],
@@ -117,6 +119,7 @@ class PackAssetList extends StatelessWidget {
               : ListView(
                   children: [
                     Card(
+                      color: NoteColors.of(context).surface,
                       margin: settingsCardMargin,
                       clipBehavior: .antiAlias,
                       child: Padding(
@@ -152,7 +155,7 @@ class PackAssetCounts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ColorScheme.of(context);
+    final noteColors = NoteColors.of(context);
     final sections = PackSection.values
         .where(
           (section) =>
@@ -163,7 +166,7 @@ class PackAssetCounts extends StatelessWidget {
       return Text(
         AppLocalizations.of(context).noElements,
         style: TextTheme.of(context).bodySmall
-            ?.copyWith(color: colors.onSurfaceVariant),
+            ?.copyWith(color: noteColors.textSecondary),
       );
     }
     return Wrap(

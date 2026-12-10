@@ -8,6 +8,7 @@ import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/helpers/rect.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -400,7 +401,7 @@ class DocumentPagePreview extends StatelessWidget {
       areaRect: area?.rect,
     );
     final future = _previewCache.get(key, () => _render(controller));
-    final colorScheme = ColorScheme.of(context);
+    final noteColors = NoteColors.of(context);
 
     return Semantics(
       image: true,
@@ -410,9 +411,9 @@ class DocumentPagePreview extends StatelessWidget {
         height: _previewHeight,
         clipBehavior: .antiAlias,
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest,
+          color: noteColors.surfaceSunken,
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: colorScheme.outlineVariant),
+          border: Border.all(color: noteColors.border),
         ),
         child: FutureBuilder<Uint8List?>(
           future: future,
@@ -431,14 +432,14 @@ class DocumentPagePreview extends StatelessWidget {
                 child: PhosphorIcon(
                   PhosphorIconsLight.image,
                   size: 18,
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  color: noteColors.textTertiary,
                 ),
               );
             }
             return PhosphorIcon(
               PhosphorIconsLight.image,
               size: 18,
-              color: colorScheme.onSurfaceVariant,
+              color: noteColors.textSecondary,
             );
           },
         ),

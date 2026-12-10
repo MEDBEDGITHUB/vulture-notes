@@ -1,3 +1,4 @@
+import 'package:butterfly/theme_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -70,10 +71,11 @@ class _OptionButtonState extends State<OptionButton>
 
   @override
   Widget build(BuildContext context) {
+    final noteColors = NoteColors.of(context);
     final selectedBottom = IconTheme(
       data: Theme.of(context).iconTheme.copyWith(
         size: 14,
-        color: widget.selected ? ColorScheme.of(context).primary : null,
+        color: widget.selected ? noteColors.accent : null,
       ),
       child: Align(
         child:
@@ -107,7 +109,7 @@ class _OptionButtonState extends State<OptionButton>
                     ? BoxDecoration(
                         // Border
                         border: Border.all(
-                          color: ColorScheme.of(context).primary,
+                          color: noteColors.accent,
                           width: 2 * _animation.value,
                         ),
                         borderRadius: const BorderRadius.all(
@@ -118,7 +120,7 @@ class _OptionButtonState extends State<OptionButton>
                           ? BoxDecoration(
                               // Border
                               border: Border.all(
-                                color: ColorScheme.of(context).outlineVariant,
+                                color: noteColors.border,
                                 width: 2 * _animation.value,
                               ),
                               borderRadius: const BorderRadius.all(
@@ -137,9 +139,7 @@ class _OptionButtonState extends State<OptionButton>
               child: IconTheme(
                 data: Theme.of(context).iconTheme.copyWith(
                   size: 28,
-                  color: widget.selected
-                      ? ColorScheme.of(context).primary
-                      : null,
+                  color: widget.selected ? noteColors.accent : null,
                 ),
                 child: Column(
                   mainAxisAlignment: .center,

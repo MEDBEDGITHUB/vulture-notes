@@ -1,4 +1,5 @@
 import 'package:butterfly/api/file_system.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/views/toolbar/view.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:collection/collection.dart';
@@ -167,7 +168,7 @@ class _ComponentsButton extends StatelessWidget {
           borderRadius: const BorderRadius.all(Radius.circular(12)),
           border: Border.all(
             color: selected
-                ? ColorScheme.of(context).primary
+                ? NoteColors.of(context).accent
                 : Colors.transparent,
             width: 4,
           ),

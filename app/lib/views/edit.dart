@@ -3,6 +3,7 @@ import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/dialogs/import/add.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/services/import.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/visualizer/tool.dart';
 import 'package:butterfly/widgets/option_button.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,7 +98,9 @@ class _EditToolbarState extends State<EditToolbar> {
                           previous.embedding != current.embedding ||
                           previous.fullScreen != current.fullScreen,
                       builder: (context, saveState) {
+                        final noteColors = NoteColors.of(context);
                         return Card(
+                          color: noteColors.surface,
                           margin: widget.edgeAttached ? EdgeInsets.zero : null,
                           elevation: widget.edgeAttached ? 6 : 10,
                           child: _buildBody(
@@ -315,11 +318,11 @@ class _EditToolbarState extends State<EditToolbar> {
                               tooltip = tool.getLocalizedName(context);
                             }
                             final status = handler.getStatus(bloc);
-                            final theme = Theme.of(context);
+                            final noteColors = NoteColors.of(context);
                             final color = switch (status) {
                               .normal => null,
-                              .disabled => theme.disabledColor,
-                              .selected => theme.colorScheme.secondary,
+                              .disabled => noteColors.textTertiary,
+                              .selected => noteColors.accent,
                             };
                             var handlerIcon = handler.getIcon(bloc);
                             return Padding(

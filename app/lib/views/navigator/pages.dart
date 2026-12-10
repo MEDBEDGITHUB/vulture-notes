@@ -1,5 +1,6 @@
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/widgets/document_page_preview.dart';
 
 import '../../widgets/multi_select.dart';
@@ -328,11 +329,14 @@ class _PagesViewState extends State<PagesView> {
                               return AnimatedBuilder(
                                 animation: animation,
                                 builder: (context, child) {
+                                  final noteColors = NoteColors.of(context);
                                   return Material(
-                                    color: ColorScheme.of(context).surface
-                                        .withValues(alpha: 0.8),
+                                    color: noteColors.surface.withValues(
+                                      alpha: 0.8,
+                                    ),
                                     elevation: 6,
-                                    shadowColor: Colors.black45,
+                                    shadowColor: noteColors.textPrimary
+                                        .withValues(alpha: 0.2),
                                     child: child,
                                   );
                                 },
@@ -451,9 +455,11 @@ class _PagesSelectionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final noteColors = NoteColors.of(context);
     final everythingSelected =
         controller.selectedIds.length == selectablePages.length;
     return Card.filled(
+      color: noteColors.surfaceSunken,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Column(
@@ -526,7 +532,9 @@ class _PagesCreateBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final noteColors = NoteColors.of(context);
     return Card.filled(
+      color: noteColors.surfaceSunken,
       child: SizedBox(
         height: 64,
         child: Padding(
