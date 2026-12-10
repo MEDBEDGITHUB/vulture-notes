@@ -1,6 +1,9 @@
 import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/theme_design.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/visualizer/element.dart';
 import 'package:butterfly/visualizer/tool.dart';
+import 'package:butterfly/widgets/page_link.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -159,13 +162,17 @@ class _SearchButtonState extends State<SearchButton> {
   };
 
   Widget _buildResult(BuildContext context, SearchResult result, String query) {
-    final colors = ColorScheme.of(context);
     final page = result.getPage();
-    final pageName = page == null ? '' : NoteData.getPageNameFromRealName(page);
+    final rawPageName = page == null
+        ? ''
+        : NoteData.getPageNameFromRealName(page);
     final kind = _getLocalizedName(result, context);
-    final subtitle = page == null || result is PageResult
-        ? kind
-        : '$kind · ${pageName.isEmpty ? AppLocalizations.of(context).untitled : pageName}';
+    final resolvedPageName = rawPageName.isEmpty
+        ? AppLocalizations.of(context).untitled
+        : rawPageName;
+    final pageTitle = page == null || result is PageResult
+        ? (page == null ? kind : resolvedPageName)
+        : '$kind · $resolvedPageName';
     final text = _getDisplay(result, context).replaceAll(RegExp(r'\s+'), ' ');
     final pattern = RegExp(RegExp.escape(query), caseSensitive: false);
     final firstMatch = pattern.firstMatch(text);
@@ -175,48 +182,13 @@ class _SearchButtonState extends State<SearchButton> {
     final finish = start + 200 < text.length ? start + 200 : text.length;
     final excerpt =
         '${start > 0 ? '…' : ''}${text.substring(start, finish)}${finish < text.length ? '…' : ''}';
-    final spans = <TextSpan>[];
-    var end = 0;
-    for (final match in pattern.allMatches(excerpt)) {
-      spans.add(TextSpan(text: excerpt.substring(end, match.start)));
-      spans.add(
-        TextSpan(
-          text: excerpt.substring(match.start, match.end),
-          style: TextStyle(fontWeight: FontWeight.bold, color: colors.primary),
-        ),
-      );
-      end = match.end;
-    }
-    spans.add(TextSpan(text: excerpt.substring(end)));
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: colors.primaryContainer,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: PhosphorIcon(
-            _getIcon(result),
-            size: 20,
-            color: colors.onPrimaryContainer,
-          ),
-        ),
-        title: Text.rich(
-          TextSpan(children: spans),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: PhosphorIcon(
-          PhosphorIconsLight.arrowUpRight,
-          size: 18,
-          color: colors.onSurfaceVariant,
-        ),
-        onTap: () => _openResult(result),
-      ),
+    return SearchResultRow(
+      pageTitle: pageTitle,
+      snippet: excerpt,
+      query: query,
+      icon: _getIcon(result),
+      isPageLink: page != null,
+      onTap: () => _openResult(result),
     );
   }
 
@@ -224,9 +196,12 @@ class _SearchButtonState extends State<SearchButton> {
   Widget build(BuildContext context) {
     final bloc = context.read<DocumentBloc>();
     final loc = AppLocalizations.of(context);
+    final noteColors = NoteColors.of(context);
     return SearchAnchor(
       searchController: widget.controller,
       viewShape: widget.viewShape,
+      viewBackgroundColor: noteColors.surface,
+      dividerColor: noteColors.border,
       isFullScreen: widget.isFullScreen,
       viewHintText: loc.searchDocument,
       viewConstraints: const BoxConstraints(
@@ -309,12 +284,20 @@ class _SearchButtonState extends State<SearchButton> {
                 );
               }
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(vertical: kSpace1),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: results
-                      .map((result) => _buildResult(context, result, query))
-                      .toList(),
+                  children: [
+                    for (var i = 0; i < results.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: noteColors.border,
+                        ),
+                      _buildResult(context, results[i], query),
+                    ],
+                  ],
                 ),
               );
             },
@@ -338,23 +321,157 @@ class _SearchMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ColorScheme.of(context);
+    final noteColors = NoteColors.of(context);
     final text = TextTheme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+      padding: const EdgeInsets.symmetric(horizontal: kSpace6, vertical: kSpace6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          PhosphorIcon(icon, size: 32, color: colors.onSurfaceVariant),
-          const SizedBox(height: 12),
-          Text(title, style: text.titleMedium, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
+          PhosphorIcon(icon, size: 28, color: noteColors.textSecondary),
+          const SizedBox(height: kSpace3),
+          Text(
+            title,
+            style: text.titleMedium?.copyWith(color: noteColors.textPrimary),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: kSpace2),
           Text(
             message,
-            style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+            style: text.bodyMedium?.copyWith(color: noteColors.textSecondary),
             textAlign: TextAlign.center,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Builds rich text spans for a search snippet where matched substrings are
+/// highlighted using `accent` at 12 % opacity — never a colored border or
+/// badge (`AGY_BRIEF.md` PR 5 §2).
+List<TextSpan> buildSearchSnippetSpans(
+  String excerpt,
+  String query,
+  NoteColors noteColors,
+) {
+  if (query.trim().isEmpty) {
+    return [TextSpan(text: excerpt)];
+  }
+  final pattern = RegExp(RegExp.escape(query.trim()), caseSensitive: false);
+  final spans = <TextSpan>[];
+  var end = 0;
+  for (final match in pattern.allMatches(excerpt)) {
+    if (match.start > end) {
+      spans.add(TextSpan(text: excerpt.substring(end, match.start)));
+    }
+    spans.add(
+      TextSpan(
+        text: excerpt.substring(match.start, match.end),
+        style: TextStyle(
+          backgroundColor: noteColors.accent.withValues(
+            alpha: kSelectionTintOpacity,
+          ),
+          color: noteColors.textPrimary,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+    end = match.end;
+  }
+  if (end < excerpt.length) {
+    spans.add(TextSpan(text: excerpt.substring(end)));
+  }
+  return spans;
+}
+
+/// Plain search result row: page title + matched snippet highlighted with
+/// `accent` at 12 %. No colored border or icon badge.
+class SearchResultRow extends StatelessWidget {
+  final String pageTitle;
+  final String snippet;
+  final String query;
+  final PhosphorIconData icon;
+  final bool isPageLink;
+  final VoidCallback onTap;
+
+  const SearchResultRow({
+    super.key,
+    required this.pageTitle,
+    required this.snippet,
+    required this.query,
+    required this.icon,
+    this.isPageLink = true,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final noteColors = NoteColors.of(context);
+    final spans = buildSearchSnippetSpans(snippet, query, noteColors);
+    return InkWell(
+      onTap: onTap,
+      highlightColor: noteColors.accentSoft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: kSpace4,
+          vertical: kSpace3,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: PhosphorIcon(
+                icon,
+                size: 18,
+                color: noteColors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: kSpace3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isPageLink)
+                    PageLinkText(label: pageTitle, fontSize: 13)
+                  else
+                    Text(
+                      pageTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.3,
+                        fontWeight: FontWeight.w500,
+                        color: noteColors.textPrimary,
+                      ),
+                    ),
+                  const SizedBox(height: kSpace1),
+                  Text.rich(
+                    TextSpan(
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.55,
+                        color: noteColors.textPrimary,
+                      ),
+                      children: spans,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: kSpace2),
+            PhosphorIcon(
+              PhosphorIconsLight.arrowUpRight,
+              size: 16,
+              color: noteColors.textTertiary,
+            ),
+          ],
+        ),
       ),
     );
   }

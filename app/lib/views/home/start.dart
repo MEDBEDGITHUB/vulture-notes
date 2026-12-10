@@ -90,12 +90,11 @@ class _QuickstartHomeViewState extends State<_QuickstartHomeView> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(24)),
-      ),
+    final noteColors = NoteColors.of(context);
+    return DecoratedBox(
+      decoration: notePageDecoration(noteColors),
       child: Padding(
-        padding: .all(widget.isMobile ? 12 : 32),
+        padding: EdgeInsets.all(widget.isMobile ? kSpace3 : kSpace6),
         child: Column(
           crossAxisAlignment: .stretch,
           children: [

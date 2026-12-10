@@ -62,6 +62,10 @@ class NoteColors extends ThemeExtension<NoteColors> {
     ink: Color(0xFFF1EDE6),
   );
 
+  /// Slate token (`#7B8F96`) reserved exclusively for inter-page links and
+  /// agent-discovered page link markers. Never used for buttons.
+  static const Color pageLink = Color(0xFF7B8F96);
+
   static NoteColors of(BuildContext context) {
     final theme = Theme.of(context);
     return theme.extension<NoteColors>() ??

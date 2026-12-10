@@ -5,6 +5,8 @@ import 'package:butterfly/api/save.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/file_system/move.dart';
 import 'package:butterfly/services/sync.dart';
+import 'package:butterfly/theme_design.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/visualizer/connection.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:collection/collection.dart';
@@ -143,6 +145,7 @@ extension on FileSyncStatus {
 
 class FileEntityListTile extends StatelessWidget {
   final String? modifiedText, createdText;
+  final int? pageCount;
   final bool active, editable, collapsed;
   final bool? selected;
   final PhosphorIconData icon;
@@ -158,6 +161,7 @@ class FileEntityListTile extends StatelessWidget {
     super.key,
     this.createdText,
     this.modifiedText,
+    this.pageCount,
     this.selected,
     this.active = false,
     this.editable = false,
@@ -178,6 +182,7 @@ class FileEntityListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
+    final noteColors = NoteColors.of(context);
     final highlighted = active || selected == true;
     final fileSystem = context.read<ButterflyFileSystem>();
     final remote = fileSystem.settingsCubit.getRemote(entity.location.remote);
@@ -189,79 +194,95 @@ class FileEntityListTile extends StatelessWidget {
         return Row(
           children: [
             Expanded(
-              child: Card(
-                elevation: 5,
-                color: highlighted ? colorScheme.surfaceContainerHighest : null,
-                margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 0),
-                shape: RoundedRectangleBorder(
-                  borderRadius: const BorderRadius.all(Radius.circular(16)),
-                  side: active
-                      ? BorderSide(
-                          color: colorScheme.primaryContainer,
-                          width: 1,
-                        )
-                      : BorderSide.none,
-                ),
-                surfaceTintColor: highlighted
-                    ? colorScheme.surfaceContainerHighest
-                    : colorScheme.secondaryContainer,
-                clipBehavior: .hardEdge,
-                child: InkWell(
-                  onTap: onTap,
-                  highlightColor: active ? colorScheme.primaryContainer : null,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 8,
-                      horizontal: 16,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: kSpace1),
+                child: DecoratedBox(
+                  key: const Key('library-list-card'),
+                  decoration: notePageDecoration(noteColors).copyWith(
+                    color: highlighted
+                        ? noteColors.accentSoft
+                        : noteColors.surface,
+                    border: Border.all(
+                      color: active ? noteColors.accent : noteColors.border,
                     ),
-                    child: Builder(
-                      builder: (context) {
-                        final info = [
-                          if (modifiedText != null)
-                            Tooltip(
-                              message: AppLocalizations.of(context).modified,
-                              child: Row(
-                                mainAxisSize: .min,
-                                children: [
-                                  PhosphorIcon(
-                                    PhosphorIconsLight.clockCounterClockwise,
-                                    size: 12,
-                                    color: colorScheme.outline,
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    borderRadius: BorderRadius.circular(kRadiusCard),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: onTap,
+                      highlightColor: noteColors.accentSoft,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: kSpace2,
+                          horizontal: kSpace4,
+                        ),
+                        child: Builder(
+                          builder: (context) {
+                            final info = [
+                              if (pageCount != null)
+                                Text(
+                                  AppLocalizations.of(
+                                    context,
+                                  ).countPages(pageCount!),
+                                  style: TextTheme.of(context).bodySmall
+                                      ?.copyWith(
+                                        color: noteColors.textSecondary,
+                                      ),
+                                ),
+                              if (modifiedText != null)
+                                Tooltip(
+                                  message: AppLocalizations.of(
+                                    context,
+                                  ).modified,
+                                  child: Row(
+                                    mainAxisSize: .min,
+                                    children: [
+                                      PhosphorIcon(
+                                        PhosphorIconsLight
+                                            .clockCounterClockwise,
+                                        size: 12,
+                                        color: noteColors.textTertiary,
+                                      ),
+                                      const SizedBox(width: kSpace1),
+                                      Text(
+                                        modifiedText!,
+                                        style: TextTheme.of(context).bodySmall
+                                            ?.copyWith(
+                                              color: noteColors.textTertiary,
+                                            ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    modifiedText!,
-                                    style: TextTheme.of(context).bodySmall
-                                        ?.copyWith(color: colorScheme.outline),
+                                ),
+                              if (createdText != null)
+                                Tooltip(
+                                  message: AppLocalizations.of(context).created,
+                                  child: Row(
+                                    mainAxisSize: .min,
+                                    children: [
+                                      PhosphorIcon(
+                                        PhosphorIconsLight.plus,
+                                        size: 12,
+                                        color: noteColors.textTertiary,
+                                      ),
+                                      const SizedBox(width: kSpace1),
+                                      Text(
+                                        createdText!,
+                                        style: TextTheme.of(context).bodySmall
+                                            ?.copyWith(
+                                              color: noteColors.textTertiary,
+                                            ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            ),
-                          if (createdText != null)
-                            Tooltip(
-                              message: AppLocalizations.of(context).created,
-                              child: Row(
-                                mainAxisSize: .min,
-                                children: [
-                                  PhosphorIcon(
-                                    PhosphorIconsLight.plus,
-                                    size: 12,
-                                    color: colorScheme.outline,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    createdText!,
-                                    style: TextTheme.of(context).bodySmall
-                                        ?.copyWith(color: colorScheme.outline),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ];
-                        final leading = PhosphorIcon(
-                          icon,
-                          color: colorScheme.outline,
-                        );
+                                ),
+                            ];
+                            final leading = PhosphorIcon(
+                              icon,
+                              color: noteColors.textSecondary,
+                            );
                         final fileName = Row(
                           mainAxisSize: .min,
                           crossAxisAlignment: .center,
@@ -473,7 +494,9 @@ class FileEntityListTile extends StatelessWidget {
                             ],
                           );
                         }
-                      },
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),

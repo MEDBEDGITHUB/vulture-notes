@@ -183,6 +183,7 @@ class _FileEntityItemState extends State<FileEntityItem>
     final documentSystem = fileSystem.buildDocumentSystem(remote);
     FileMetadata? metadata;
     Uint8List? thumbnail;
+    int? pageCount;
     String? modifiedText, createdText;
     PhosphorIconData icon = PhosphorIconsLight.folder;
     final entity = widget.entity;
@@ -198,6 +199,7 @@ class _FileEntityItemState extends State<FileEntityItem>
             : entity.location.fileType.icon();
         thumbnail = details?.thumbnail;
         metadata = details?.metadata;
+        pageCount = details?.pageCount;
         final locale = Localizations.localeOf(context).languageCode;
         final dateFormatter = DateFormat.yMd(locale);
         final timeFormatter = DateFormat.Hm(locale);
@@ -287,6 +289,7 @@ class _FileEntityItemState extends State<FileEntityItem>
             ? FileEntityGridItem(
                 modifiedText: modifiedText,
                 createdText: createdText,
+                pageCount: pageCount,
                 icon: icon,
                 onTap: () => onOpen(preview: true),
                 onDelete: onDelete,
@@ -305,6 +308,7 @@ class _FileEntityItemState extends State<FileEntityItem>
             : FileEntityListTile(
                 modifiedText: modifiedText,
                 createdText: createdText,
+                pageCount: pageCount,
                 icon: icon,
                 onTap: () => onOpen(preview: true),
                 onDelete: onDelete,
@@ -358,6 +362,7 @@ class _FileEntityItemState extends State<FileEntityItem>
 typedef _FileDetails = ({
   FileMetadata? metadata,
   Uint8List? thumbnail,
+  int? pageCount,
   bool locked,
 });
 
@@ -375,9 +380,16 @@ _FileDetails? _getFileDetails(
       : null;
   final metadata = display?.getMetadata();
   final thumbnail = metadata == null ? null : display?.getThumbnail();
+  int? pageCount;
+  if (metadata != null) {
+    try {
+      pageCount = loadConnectionNoteFile(remote, file)?.getPages(true).length;
+    } catch (_) {}
+  }
   return (
     metadata: metadata,
     thumbnail: thumbnail?.isNotEmpty == true ? thumbnail : null,
+    pageCount: pageCount,
     locked: encrypted && metadata == null,
   );
 }

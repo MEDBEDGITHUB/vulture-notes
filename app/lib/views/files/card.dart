@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:butterfly/theme_design.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -32,9 +34,9 @@ class AssetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
+    final noteColors = NoteColors.of(context);
     final textStyle = TextTheme.of(context).bodyLarge
-        ?.copyWith(color: colorScheme.onSurface);
+        ?.copyWith(color: noteColors.textPrimary);
     return Tooltip(
       message: tooltip ?? name ?? metadata?.name,
       waitDuration: const Duration(seconds: 1),
@@ -43,57 +45,58 @@ class AssetCard extends StatelessWidget {
         constraints: BoxConstraints(maxHeight: height),
         child: AspectRatio(
           aspectRatio: kThumbnailRatio,
-          child: Card(
-            elevation: 5,
-            clipBehavior: .hardEdge,
-            child: Stack(
-              children: [
-                if (thumbnail?.isNotEmpty ?? false)
-                  Align(
-                    child: Image.memory(
-                      thumbnail!,
-                      fit: .cover,
-                      width: 640,
-                      gaplessPlayback: true,
-                      alignment: Alignment.center,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Center(
-                          child: Icon(
-                            PhosphorIconsLight.warningCircle,
-                            color: colorScheme.onSurface,
-                          ),
-                        );
-                      },
+          child: DecoratedBox(
+            decoration: notePageDecoration(noteColors),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(kRadiusCard),
+              child: Stack(
+                children: [
+                  if (thumbnail?.isNotEmpty ?? false)
+                    Align(
+                      child: Image.memory(
+                        thumbnail!,
+                        fit: .cover,
+                        width: 640,
+                        gaplessPlayback: true,
+                        alignment: Alignment.center,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Center(
+                            child: Icon(
+                              PhosphorIconsLight.warningCircle,
+                              color: noteColors.textSecondary,
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                if ((metadata?.name.isNotEmpty ?? false) ||
-                    (name?.isNotEmpty ?? false))
-                  Align(
-                    alignment: Alignment.bottomLeft,
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      margin: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        borderRadius: const BorderRadius.all(
-                          Radius.circular(8),
+                  if ((metadata?.name.isNotEmpty ?? false) ||
+                      (name?.isNotEmpty ?? false))
+                    Align(
+                      alignment: Alignment.bottomLeft,
+                      child: Container(
+                        padding: const EdgeInsets.all(kSpace2),
+                        margin: const EdgeInsets.all(kSpace2),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(kRadiusCard),
+                          color: noteColors.surface.withValues(alpha: 0.92),
+                          border: Border.all(color: noteColors.border),
                         ),
-                        color: colorScheme.primaryContainer.withAlpha(200),
-                      ),
-                      child: Text(
-                        (metadata?.name.isNotEmpty ?? false)
-                            ? metadata!.name
-                            : name!,
-                        style: textStyle,
+                        child: Text(
+                          (metadata?.name.isNotEmpty ?? false)
+                              ? metadata!.name
+                              : name!,
+                          style: textStyle,
+                        ),
                       ),
                     ),
+                  Positioned.fill(
+                    child: Material(
+                      type: .transparency,
+                      child: InkWell(onTap: onTap),
+                    ),
                   ),
-                Positioned.fill(
-                  child: Material(
-                    type: .transparency,
-                    child: InkWell(onTap: onTap),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

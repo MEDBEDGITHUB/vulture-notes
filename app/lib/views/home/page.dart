@@ -6,6 +6,8 @@ import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/template.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/settings/home.dart';
+import 'package:butterfly/theme_design.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/views/files/card.dart';
 import 'package:butterfly/views/files/recent.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -114,7 +116,9 @@ class _HomePageState extends State<HomePage> {
                 ],
               ],
             );
+            final noteColors = NoteColors.of(context);
             return Scaffold(
+              backgroundColor: noteColors.surfaceSunken,
               appBar: isMobile ? null : appBar,
               bottomNavigationBar: isMobile && !isMobileLandscape
                   ? NavigationBar(

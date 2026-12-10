@@ -9,6 +9,8 @@ import 'package:butterfly/dialogs/file_system/move.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/document_state.dart';
+import 'package:butterfly/theme_design.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/views/files/entity.dart';
 import 'package:butterfly/views/files/grid.dart';
 import 'package:butterfly/views/files/recent.dart';
@@ -682,8 +684,8 @@ class FilesViewState extends State<FilesView> {
           if (!gridView) return SliverList(delegate: delegate);
           return SliverLayoutBuilder(
             builder: (context, constraints) {
-              const spacing = 4.0;
-              const cardWidth = FileEntityGridItem.width + 8;
+              const spacing = kSpace3;
+              const cardWidth = FileEntityGridItem.width;
               final width = constraints.crossAxisExtent;
               final columns = ((width + spacing) / (cardWidth + spacing))
                   .floor()
@@ -692,12 +694,15 @@ class FilesViewState extends State<FilesView> {
                   ((width - columns * cardWidth - (columns - 1) * spacing) / 2)
                       .clamp(0.0, double.infinity);
               return SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: padding),
+                padding: EdgeInsets.symmetric(
+                  horizontal: padding,
+                  vertical: kSpace2,
+                ),
                 sliver: SliverGrid(
                   delegate: delegate,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
-                    mainAxisExtent: FileEntityGridItem.height + 8,
+                    mainAxisExtent: FileEntityGridItem.height,
                     crossAxisSpacing: spacing,
                     mainAxisSpacing: spacing,
                   ),
@@ -709,8 +714,8 @@ class FilesViewState extends State<FilesView> {
         if (gridView) {
           return Center(
             child: Wrap(
-              spacing: 4,
-              runSpacing: 4,
+              spacing: kSpace3,
+              runSpacing: kSpace3,
               children: assets.map(buildItem).toList(),
             ),
           );
@@ -935,13 +940,25 @@ class FilesViewState extends State<FilesView> {
                           ),
                         ),
                     ],
-                    builder: (context, controller, child) =>
-                        FloatingActionButton.small(
-                          heroTag: null,
-                          onPressed: controller.toggle,
-                          tooltip: LeapLocalizations.of(context).create,
-                          child: const PhosphorIcon(PhosphorIconsLight.plus),
+                    builder: (context, controller, child) {
+                      final noteColors = NoteColors.of(context);
+                      return FloatingActionButton.small(
+                        key: const Key('library-primary-create-button'),
+                        heroTag: null,
+                        elevation: 0,
+                        focusElevation: 0,
+                        hoverElevation: 0,
+                        highlightElevation: 0,
+                        backgroundColor: noteColors.accent,
+                        foregroundColor: noteColors.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(kRadiusCard),
                         ),
+                        onPressed: controller.toggle,
+                        tooltip: LeapLocalizations.of(context).create,
+                        child: const PhosphorIcon(PhosphorIconsLight.plus),
+                      );
+                    },
                   ),
                   DragTarget<String>(
                     builder: (context, candidateData, rejectedData) =>

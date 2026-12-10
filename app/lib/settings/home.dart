@@ -18,6 +18,7 @@ import 'package:butterfly/settings/data.dart';
 import 'package:butterfly/settings/display_calibration.dart';
 import 'package:butterfly/settings/backup.dart';
 import 'package:butterfly/settings/connection.dart';
+import 'package:butterfly/settings/plain_settings_rows.dart';
 import 'package:butterfly/theme.dart';
 import 'package:butterfly/visualizer/connection.dart';
 import 'package:butterfly/widgets/connection_icon_field.dart';
@@ -96,35 +97,76 @@ class SettingsPage extends StatelessWidget {
   final bool inView;
   const SettingsPage({super.key, this.inView = false});
 
+  ThemeData _flatSettingsTheme(BuildContext context, NoteColors noteColors) {
+    final base = Theme.of(context);
+    return base.copyWith(
+      scaffoldBackgroundColor: noteColors.surface,
+      cardTheme: const CardThemeData(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(),
+      ),
+      dividerTheme: DividerThemeData(
+        color: noteColors.border,
+        thickness: 1,
+        space: 1,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final child = BlocBuilder<SettingsCubit, ButterflySettings>(
-      builder: (context, state) => SettingsLeapView<ButterflySettings>(
-        tree: settingsTree,
-        state: state,
-        title: (context) => AppLocalizations.of(context).settings,
-        searchHint: (context) => AppLocalizations.of(context).search,
-        isDialog: inView,
-        compactWidth: inView ? 800 : LeapBreakpoints.compact,
-        onOpenPage: inView
-            ? null
-            : (context, id, page, focusedId) {
-                context.go(
-                  '/settings/${id.replaceAll('.', '/')}',
-                  extra: focusedId,
-                );
-              },
-        closeButton: IconButton.outlined(
-          icon: const PhosphorIcon(PhosphorIconsLight.x),
-          onPressed: () {
-            final navigator = Navigator.of(context, rootNavigator: inView);
-            if (inView) {
-              navigator.pop();
-            } else {
-              navigator.maybePop();
-            }
-          },
-          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+    final noteColors = NoteColors.of(context);
+    final child = Theme(
+      data: _flatSettingsTheme(context, noteColors),
+      child: Material(
+        color: noteColors.surface,
+        child: Column(
+          children: [
+            if (!inView) ...[
+              const PlainSettingsList(),
+              Divider(height: 1, thickness: 1, color: noteColors.border),
+            ],
+            Expanded(
+              child: BlocBuilder<SettingsCubit, ButterflySettings>(
+                builder: (context, state) => SettingsLeapView<ButterflySettings>(
+                  tree: settingsTree,
+                  state: state,
+                  title: (context) => AppLocalizations.of(context).settings,
+                  searchHint: (context) => AppLocalizations.of(context).search,
+                  isDialog: inView,
+                  compactWidth: inView ? 800 : LeapBreakpoints.compact,
+                  onOpenPage: inView
+                      ? null
+                      : (context, id, page, focusedId) {
+                          context.go(
+                            '/settings/${id.replaceAll('.', '/')}',
+                            extra: focusedId,
+                          );
+                        },
+                  closeButton: IconButton.outlined(
+                    icon: const PhosphorIcon(PhosphorIconsLight.x),
+                    onPressed: () {
+                      final navigator = Navigator.of(
+                        context,
+                        rootNavigator: inView,
+                      );
+                      if (inView) {
+                        navigator.pop();
+                      } else {
+                        navigator.maybePop();
+                      }
+                    },
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -132,6 +174,7 @@ class SettingsPage extends StatelessWidget {
     if (inView) return child;
 
     return Scaffold(
+      backgroundColor: noteColors.surface,
       appBar: WindowTitleBar<SettingsCubit, ButterflySettings>(
         title: Text(AppLocalizations.of(context).settings),
         inView: inView,
@@ -179,16 +222,39 @@ class SettingsDetailsPage extends StatelessWidget {
         body: Center(child: Text(AppLocalizations.of(context).error)),
       );
     }
-    return BlocBuilder<SettingsCubit, ButterflySettings>(
-      builder: (context, state) => SettingsLeapGeneratedPage<ButterflySettings>(
-        page: page,
-        pageId: id,
-        focusedId: focusedId,
-        state: state,
-        inView: inView,
-        cardMargin: settingsCardMargin,
-        cardPadding: settingsCardPadding,
-        sectionTitlePadding: settingsCardTitlePadding,
+    final noteColors = NoteColors.of(context);
+    return Theme(
+      data: Theme.of(context).copyWith(
+        scaffoldBackgroundColor: noteColors.surface,
+        cardTheme: const CardThemeData(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          color: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(),
+        ),
+        dividerTheme: DividerThemeData(
+          color: noteColors.border,
+          thickness: 1,
+          space: 1,
+        ),
+      ),
+      child: BlocBuilder<SettingsCubit, ButterflySettings>(
+        builder: (context, state) => SettingsLeapGeneratedPage<ButterflySettings>(
+          page: page,
+          pageId: id,
+          focusedId: focusedId,
+          state: state,
+          inView: inView,
+          cardMargin: EdgeInsets.zero,
+          cardPadding: const EdgeInsets.symmetric(horizontal: kSpace2),
+          sectionTitlePadding: const EdgeInsets.fromLTRB(
+            kSpace4,
+            kSpace3,
+            kSpace4,
+            kSpace1,
+          ),
+        ),
       ),
     );
   }
