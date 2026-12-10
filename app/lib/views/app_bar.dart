@@ -63,6 +63,8 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool inView;
   final TextDirection direction;
   final bool floating;
+  final bool agentPanelOpen;
+  final VoidCallback? onToggleAgentPanel;
 
   PadAppBar({
     super.key,
@@ -74,6 +76,8 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.inView = false,
     this.padding,
     this.floating = false,
+    this.agentPanelOpen = false,
+    this.onToggleAgentPanel,
   });
 
   late final windowTitleBar = _buildWindowTitleBar();
@@ -208,6 +212,8 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
           searchController: searchController,
           floating: floating,
           showTools: showTools,
+          agentPanelOpen: agentPanelOpen,
+          onToggleAgentPanel: onToggleAgentPanel,
         );
       },
     ),
@@ -223,12 +229,16 @@ class _AppBarTitle extends StatefulWidget {
   final SearchController searchController;
   final bool floating;
   final bool showTools;
+  final bool agentPanelOpen;
+  final VoidCallback? onToggleAgentPanel;
 
   const _AppBarTitle({
     required this.isMobile,
     required this.searchController,
     this.floating = false,
     this.showTools = true,
+    this.agentPanelOpen = false,
+    this.onToggleAgentPanel,
   });
 
   final bool isMobile;
@@ -429,7 +439,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                               ),
                       ),
                       const SizedBox(width: 8),
-                      if (!widget.isMobile)
+                      if (!widget.isMobile) ...[
                         Flexible(
                           child: BlocBuilder<SettingsCubit, ButterflySettings>(
                             buildWhen: (previous, current) =>
@@ -458,6 +468,18 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                             ),
                           ),
                         ),
+                        if (widget.onToggleAgentPanel != null)
+                          IconButton(
+                            key: const Key('agent-panel-toggle'),
+                            icon: PhosphorIcon(
+                              widget.agentPanelOpen
+                                  ? PhosphorIconsFill.sidebarSimple
+                                  : PhosphorIconsLight.sidebarSimple,
+                            ),
+                            tooltip: 'Reader',
+                            onPressed: widget.onToggleAgentPanel,
+                          ),
+                      ],
                     ],
                   ),
                 ),

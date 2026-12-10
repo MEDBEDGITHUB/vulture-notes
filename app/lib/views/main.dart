@@ -22,6 +22,8 @@ import 'package:butterfly/services/export.dart';
 import 'package:butterfly/services/font.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/network.dart';
+import 'package:butterfly/views/agent_panel/agent_panel.dart';
+import 'package:butterfly/views/agent_panel/agent_panel_source.dart';
 import 'package:butterfly/views/app_bar.dart';
 import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly/views/toolbar/view.dart';
@@ -67,6 +69,7 @@ class ProjectPage extends StatefulWidget {
   final Object? data;
   final String? uri;
   final CollaborationSettings? collaborationSettings;
+  final AgentPanelSource? agentPanelSource;
 
   const ProjectPage({
     super.key,
@@ -79,6 +82,7 @@ class ProjectPage extends StatefulWidget {
     this.collaborationSettings,
     this.absolute = false,
     this.isNewDocument = false,
+    this.agentPanelSource,
   });
 
   @override
@@ -132,12 +136,17 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   final SearchController _searchController = .new();
   late final CloseSubscription _closeSubscription;
   final GlobalKey<MainViewViewportState> _viewportKey = GlobalKey();
+  late final AgentPanelSource _agentPanelSource;
+  late final bool _ownsAgentPanelSource;
+  bool _agentPanelOpen = false;
   int _loadGeneration = 0;
   int _calibrationGeneration = 0;
 
   @override
   void initState() {
     super.initState();
+    _ownsAgentPanelSource = widget.agentPanelSource == null;
+    _agentPanelSource = widget.agentPanelSource ?? StubAgentPanelSource();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
     _closeSubscription = onPreventClose(context, _preventClose);
@@ -752,6 +761,9 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
     }
     _closeSubscription.dispose();
     unawaited(_disposeDocumentState());
+    if (_ownsAgentPanelSource) {
+      _agentPanelSource.dispose();
+    }
     _searchController.dispose();
     super.dispose();
   }
@@ -843,6 +855,11 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                             LeapBreakpoints.expanded;
                                     final body = _MainBody(
                                       viewportKey: _viewportKey,
+                                      agentPanelOpen: _agentPanelOpen,
+                                      agentPanelSource: _agentPanelSource,
+                                      onCloseAgentPanel: () => setState(
+                                        () => _agentPanelOpen = false,
+                                      ),
                                     );
 
                                     return ListenableBuilder(
@@ -890,6 +907,13 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                                         settings.isInline &&
                                                         saveState.editable,
                                                     floating: floatingEditor,
+                                                    agentPanelOpen:
+                                                        _agentPanelOpen,
+                                                    onToggleAgentPanel: () =>
+                                                        setState(
+                                                          () => _agentPanelOpen =
+                                                              !_agentPanelOpen,
+                                                        ),
                                                   ),
                                             body: floatingEditor
                                                 ? MenuTheme(
@@ -1065,9 +1089,17 @@ class _EditorShortcutActivator extends ShortcutActivator {
 }
 
 class _MainBody extends StatelessWidget {
-  const _MainBody({required this.viewportKey});
+  const _MainBody({
+    required this.viewportKey,
+    required this.agentPanelOpen,
+    required this.agentPanelSource,
+    required this.onCloseAgentPanel,
+  });
 
   final GlobalKey<MainViewViewportState> viewportKey;
+  final bool agentPanelOpen;
+  final AgentPanelSource agentPanelSource;
+  final VoidCallback onCloseAgentPanel;
 
   @override
   Widget build(BuildContext context) {
@@ -1185,40 +1217,50 @@ class _MainBody extends StatelessWidget {
         state is DocumentLoadSuccess &&
         inputState.hideUi == .visible;
 
-    return Stack(
-      children: [
-        MainViewViewport(
-          key: viewportKey,
-          reserveBottomSystemGestures: windowState.fullScreen,
-        ),
-        _buildSelectionListener(context, toolState),
-        SafeArea(
-          child: Row(
-            textDirection: .ltr,
-            children: [
-              if (showNavigator && settings.navigatorPosition == .left)
-                NavigatorView(floating: floatingEditor),
-              if (settings.toolbarPosition == .left &&
-                  !isMobile &&
-                  inputState.hideUi == .visible)
-                spacedToolbar,
-              _buildCenterColumn(
-                context,
-                settings,
-                fullScreen,
-                inputState,
-                isMobile,
-                spacedToolbar,
-              ),
-              if (settings.toolbarPosition == .right &&
-                  inputState.hideUi == .visible)
-                spacedToolbar,
-              if (showNavigator && settings.navigatorPosition == .right)
-                NavigatorView(floating: floatingEditor),
-            ],
+    final showAgentPanel =
+        agentPanelOpen &&
+        state is DocumentLoadSuccess &&
+        inputState.hideUi == .visible;
+
+    return AgentPanelHost(
+      isOpen: showAgentPanel,
+      source: agentPanelSource,
+      onCollapse: onCloseAgentPanel,
+      child: Stack(
+        children: [
+          MainViewViewport(
+            key: viewportKey,
+            reserveBottomSystemGestures: windowState.fullScreen,
           ),
-        ),
-      ],
+          _buildSelectionListener(context, toolState),
+          SafeArea(
+            child: Row(
+              textDirection: .ltr,
+              children: [
+                if (showNavigator && settings.navigatorPosition == .left)
+                  NavigatorView(floating: floatingEditor),
+                if (settings.toolbarPosition == .left &&
+                    !isMobile &&
+                    inputState.hideUi == .visible)
+                  spacedToolbar,
+                _buildCenterColumn(
+                  context,
+                  settings,
+                  fullScreen,
+                  inputState,
+                  isMobile,
+                  spacedToolbar,
+                ),
+                if (settings.toolbarPosition == .right &&
+                    inputState.hideUi == .visible)
+                  spacedToolbar,
+                if (showNavigator && settings.navigatorPosition == .right)
+                  NavigatorView(floating: floatingEditor),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
