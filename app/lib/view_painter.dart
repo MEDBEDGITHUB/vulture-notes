@@ -1,9 +1,12 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/helpers/rect.dart';
+import 'package:butterfly/models/paper_settings.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/renderers/textures/texture.dart';
 import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/views/navigator/constants.dart';
@@ -14,6 +17,90 @@ import 'package:material_leap/material_leap.dart';
 
 import 'cubits/transform.dart';
 import 'selections/selection.dart';
+
+export 'package:butterfly/helpers/rect.dart';
+export 'package:butterfly/models/paper_settings.dart';
+export 'package:butterfly/theme_design.dart';
+export 'package:butterfly_api/butterfly_api.dart'
+    show Area, AreaPreset, AreasCreated;
+
+/// Pull-up overscroll distance (in logical pixels) before showing the
+/// "pull up to add page" hint pill in paged mode.
+const double kPullUpAddPageHintThreshold = 24.0;
+
+/// Pull-up overscroll distance (in logical pixels) past the bottom edge of the
+/// last A4 page required to auto-append the next page on release.
+const double kPullUpAddPageTriggerThreshold = 96.0;
+
+/// Computes how many logical pixels the bottom edge of [lastPageRect] has been
+/// pulled above the bottom edge of the viewport.
+double computePagedBottomOverscroll({
+  required Rect lastPageRect,
+  required CameraTransform transform,
+  required Size viewportSize,
+}) {
+  final bottomLocal = transform.globalToLocal(
+    Offset(lastPageRect.center.dx, lastPageRect.bottom),
+  );
+  return viewportSize.height - bottomLocal.dy;
+}
+
+/// Computes effective pull-up overscroll relative to [startOverscroll] so
+/// zoomed-out views still require a deliberate upward drag past threshold.
+double computeEffectivePullUpOverscroll({
+  required double rawOverscroll,
+  required double startOverscroll,
+}) {
+  if (rawOverscroll <= 0) return 0;
+  if (startOverscroll > 0) {
+    return math.max(0.0, rawOverscroll - startOverscroll);
+  }
+  return rawOverscroll;
+}
+
+/// Returns the 1-based index of the page area closest to the vertical center
+/// of the viewport.
+int computeCurrentPagedIndex({
+  required List<Area> pagedAreas,
+  required CameraTransform transform,
+  required Size viewportSize,
+}) {
+  if (pagedAreas.isEmpty) return 1;
+  final centerGlobalY = transform
+      .localToGlobal(viewportSize.center(Offset.zero))
+      .dy;
+  var bestIndex = 0;
+  var bestDistance = double.infinity;
+  for (var i = 0; i < pagedAreas.length; i++) {
+    final rect = pagedAreas[i].rect;
+    if (centerGlobalY >= rect.top && centerGlobalY <= rect.bottom) {
+      return i + 1;
+    }
+    final distance = (rect.center.dy - centerGlobalY).abs();
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestIndex = i;
+    }
+  }
+  return bestIndex + 1;
+}
+
+/// Computes the target camera position (preserving current zoom) to smoothly
+/// display [targetArea] centered horizontally with a clean top margin.
+Offset computePagedTargetCameraPosition({
+  required Area targetArea,
+  required CameraTransform transform,
+  required Size viewportSize,
+  double topMarginLogical = 72.0,
+}) {
+  final scale = transform.size > 0 ? transform.size : 1.0;
+  final rect = targetArea.rect;
+  final targetX = viewportSize.width > 0
+      ? rect.center.dx - (viewportSize.width / 2) / scale
+      : rect.left;
+  final targetY = rect.top - (topMarginLogical / scale);
+  return Offset(targetX, targetY);
+}
 
 void _paintRenderer(
   Canvas canvas,
@@ -319,19 +406,155 @@ class ViewPainter extends CustomPainter {
     );
   }
 
+  void _drawPagedSheet(
+    Canvas canvas,
+    Size size,
+    Rect rect, {
+    required int pageNumber,
+    required int totalPages,
+    required PaperSettings paperSettings,
+    Color? borderOverride,
+  }) {
+    final scale = transform.size > 0 ? transform.size : 1.0;
+    final radius = Radius.circular(kRadiusCard / scale);
+    final rrect = RRect.fromRectAndRadius(rect, radius);
+
+    // Subtle soft shadow around each discrete A4 sheet.
+    final shadows = noteColors != null
+        ? notewisePillShadow(noteColors!)
+        : [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              offset: const Offset(0, 4),
+              blurRadius: 16,
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              offset: const Offset(0, 1),
+              blurRadius: 3,
+            ),
+          ];
+    for (final shadow in shadows) {
+      final shadowPaint = Paint()
+        ..color = shadow.color
+        ..maskFilter = MaskFilter.blur(
+          BlurStyle.normal,
+          shadow.blurSigma / scale,
+        );
+      canvas.drawRRect(rrect.shift(shadow.offset / scale), shadowPaint);
+    }
+
+    // Base paper fill.
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..color = paperSettings.paperColor,
+    );
+
+    // Clip backgrounds (paperColor + PatternTexture grid/dots/ruled) cleanly
+    // inside the rounded page sheet.
+    canvas.save();
+    canvas.clipRRect(rrect);
+    if (cameraViewport.backgrounds.isNotEmpty) {
+      for (final bg in cameraViewport.backgrounds) {
+        bg.build(canvas, size, document, page, info, transform, colorScheme);
+      }
+    } else if (page.backgrounds.isNotEmpty) {
+      for (final bg in page.backgrounds) {
+        if (bg is TextureBackground) {
+          drawSurfaceTextureOnCanvas(
+            bg.texture,
+            canvas,
+            1,
+            rect.topLeft,
+            rect.size,
+            rect.topLeft,
+            true,
+          );
+        }
+      }
+    }
+    canvas.restore();
+
+    // 1 px hairline border around the page sheet.
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color =
+            borderOverride ??
+            noteColors?.border ??
+            colorScheme?.outlineVariant ??
+            Colors.grey
+        ..strokeWidth = 1.0 / scale,
+    );
+
+    // Subtle page index label (1 / N) just below the bottom-right margin.
+    final labelColor =
+        noteColors?.textTertiary ??
+        noteColors?.textSecondary ??
+        colorScheme?.onSurfaceVariant ??
+        Colors.grey;
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: '$pageNumber / $totalPages',
+        style: TextStyle(
+          color: labelColor,
+          fontSize: 12.0 / scale,
+          fontWeight: FontWeight.w500,
+          height: 1.2,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final labelOffset = Offset(
+      rect.right - textPainter.width - (kSpace1 / scale),
+      rect.bottom + (kSpace2 / scale),
+    );
+    textPainter.paint(canvas, labelOffset);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
+    final pagedAreas = PaperSettings.isPagedMode(page)
+        ? PaperSettings.pagedAreasOf(page)
+        : const <Area>[];
+    final isPagedMode = pagedAreas.isNotEmpty;
+
     if (renderBackground) {
       canvas.drawColor(noteColors?.canvasBg ?? Colors.white, BlendMode.src);
-      if (noteColors != null) {
+      if (!isPagedMode && noteColors != null) {
         _drawCanvasDotGrid(canvas, size, noteColors!);
       }
     }
     canvas.save();
     transform.applyToCanvas(canvas);
     if (renderBackground) {
-      for (final e in cameraViewport.backgrounds) {
-        e.build(canvas, size, document, page, info, transform, colorScheme);
+      if (isPagedMode) {
+        final scale = transform.size > 0 ? transform.size : 1.0;
+        final cullRect = transform
+            .localToGlobalRect(Offset.zero & size)
+            .inflate(64.0 / scale);
+        final paperSettings = PaperSettings.fromPage(page);
+        for (var i = 0; i < pagedAreas.length; i++) {
+          final area = pagedAreas[i];
+          final rect = area.rect;
+          if (!rect.overlaps(cullRect)) continue;
+          _drawPagedSheet(
+            canvas,
+            size,
+            rect,
+            pageNumber: i + 1,
+            totalPages: pagedAreas.length,
+            paperSettings: paperSettings,
+            borderOverride: area.color?.toColor(),
+          );
+        }
+      } else {
+        for (final e in cameraViewport.backgrounds) {
+          e.build(canvas, size, document, page, info, transform, colorScheme);
+        }
       }
     }
     final belowLayerImage = cameraViewport.belowLayerImage;
@@ -351,7 +574,7 @@ class ViewPainter extends CustomPainter {
         imagePaint,
       );
     }
-    final areaRect = currentArea?.rect;
+    final areaRect = isPagedMode ? null : currentArea?.rect;
     final areaSelectionWidth = 5 / transform.size;
     if (areaRect != null) {
       final visibleRect = transform.localToGlobalRect(Offset.zero & size);
@@ -366,10 +589,7 @@ class ViewPainter extends CustomPainter {
       } else {
         final paint = Paint()
           ..style = PaintingStyle.stroke
-          ..color =
-              currentAreaColor ??
-              colorScheme?.primary ??
-              Colors.green
+          ..color = currentAreaColor ?? colorScheme?.primary ?? Colors.green
           ..strokeWidth = areaSelectionWidth;
         canvas.drawRect(areaRect.inflate(areaSelectionWidth / 2), paint);
       }
@@ -387,9 +607,7 @@ class ViewPainter extends CustomPainter {
           final areaPaint = Paint()
             ..style = PaintingStyle.stroke
             ..color =
-                area.color?.toColor() ??
-                colorScheme?.secondary ??
-                Colors.grey
+                area.color?.toColor() ?? colorScheme?.secondary ?? Colors.grey
             ..strokeWidth = areaSelectionWidth;
           canvas.drawRect(area.rect.inflate(areaSelectionWidth / 2), areaPaint);
         }

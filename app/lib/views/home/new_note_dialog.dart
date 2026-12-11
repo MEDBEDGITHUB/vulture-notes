@@ -4,10 +4,12 @@ import 'package:butterfly/api/open.dart';
 import 'package:butterfly/api/save.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/models/paper_settings.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
+import 'package:butterfly/views/home/paper_settings_sheet.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lw_file_system/lw_file_system.dart';
@@ -17,39 +19,81 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 /// User selection in the compact Notewise paper-style / PDF import dialog.
 enum NewNoteChoice { blank, dots, grid, ruled, importPdf }
 
-/// Opens the compact Notewise paper-chooser / PDF-import dialog and returns
-/// the selected [NewNoteChoice], or `null` if dismissed.
-Future<NewNoteChoice?> showNewNoteDialog(BuildContext context) {
+/// Stores the most recent [PaperSettings] confirmed in [NewNoteDialog] so
+/// callers using the backward-compatible `showNewNoteDialog` ->
+/// `handleNewNoteChoice` flow automatically apply the chosen layout mode,
+/// cell size, paper color, and grid color.
+PaperSettings? _pendingPaperSettings;
+
+/// Maps a [PaperPattern] to its corresponding [NewNoteChoice].
+NewNoteChoice _choiceForPattern(PaperPattern pattern) => switch (pattern) {
+  PaperPattern.blank => NewNoteChoice.blank,
+  PaperPattern.dots => NewNoteChoice.dots,
+  PaperPattern.grid => NewNoteChoice.grid,
+  PaperPattern.ruled => NewNoteChoice.ruled,
+};
+
+/// Maps a [NewNoteChoice] to its corresponding [PaperPattern].
+PaperPattern _patternForChoice(NewNoteChoice choice) => switch (choice) {
+  NewNoteChoice.blank => PaperPattern.blank,
+  NewNoteChoice.dots => PaperPattern.dots,
+  NewNoteChoice.grid => PaperPattern.grid,
+  NewNoteChoice.ruled => PaperPattern.ruled,
+  NewNoteChoice.importPdf => PaperPattern.blank,
+};
+
+/// Opens the Notewise paper-chooser / PDF-import dialog and returns the
+/// selected [NewNoteChoice], or `null` if dismissed.
+Future<NewNoteChoice?> showNewNoteDialog(
+  BuildContext context, {
+  PaperSettings initialSettings = const PaperSettings(),
+}) {
   return showDialog<NewNoteChoice>(
     context: context,
-    builder: (context) => const NewNoteDialog(),
+    builder: (context) => NewNoteDialog(initialSettings: initialSettings),
   );
 }
 
-/// Builds a [NoteData] template for the given paper [choice].
-Future<NoteData> createPaperTemplate(NewNoteChoice choice) async {
-  final pattern = switch (choice) {
-    NewNoteChoice.blank => PatternTemplate.plain,
-    NewNoteChoice.dots => PatternTemplate.dotted,
-    NewNoteChoice.grid => PatternTemplate.quadSimple,
-    NewNoteChoice.ruled => PatternTemplate.ruledSimple,
-    NewNoteChoice.importPdf => PatternTemplate.plain,
-  };
-  return DocumentDefaults.createTemplate(
-    backgrounds: [Background.texture(texture: pattern.create())],
+/// Builds a [NoteData] template for the given paper [choice] and optional
+/// [settings].
+Future<NoteData> createPaperTemplate(
+  NewNoteChoice choice, {
+  PaperSettings? settings,
+}) async {
+  final effective =
+      settings ?? PaperSettings(pattern: _patternForChoice(choice));
+  final background = effective.toBackground();
+  var template = await DocumentDefaults.createTemplate(
+    backgrounds: [background],
   );
+  final page = template.getPage();
+  if (page != null) {
+    final updatedPage = page.copyWith(
+      backgrounds: [background],
+      extra: effective.applyToExtra(page.extra),
+      areas: effective.layoutMode == CanvasLayoutMode.paged
+          ? PaperSettings.ensureInitialPagedAreas(page.areas)
+          : const [],
+    );
+    template = template.setPage(updatedPage).$1;
+  }
+  return template;
 }
 
 /// Handles a [NewNoteChoice]: either creates & immediately opens a new note
-/// with the chosen paper background, or launches the existing PDF/file import
+/// with the chosen paper settings, or launches the existing PDF/file import
 /// flow into [directory] on [remote].
 Future<void> handleNewNoteChoice(
   BuildContext context,
   NewNoteChoice choice, {
+  PaperSettings? settings,
   ExternalStorage? remote,
   String directory = '',
   VoidCallback? onCompleted,
 }) async {
+  final pending = _pendingPaperSettings;
+  _pendingPaperSettings = null;
+
   if (choice == NewNoteChoice.importPdf) {
     await _importPdfOrFile(
       context,
@@ -60,7 +104,15 @@ Future<void> handleNewNoteChoice(
     return;
   }
 
-  final template = await createPaperTemplate(choice);
+  final effectiveSettings =
+      settings ??
+      (pending != null && _choiceForPattern(pending.pattern) == choice
+          ? pending
+          : null);
+  final template = await createPaperTemplate(
+    choice,
+    settings: effectiveSettings,
+  );
   if (!context.mounted) return;
   await openNewDocument(
     context,
@@ -147,40 +199,38 @@ Future<void> _importPdfOrFile(
   onCompleted?.call();
 }
 
-class NewNoteDialog extends StatelessWidget {
-  const NewNoteDialog({super.key});
+class NewNoteDialog extends StatefulWidget {
+  final PaperSettings initialSettings;
+
+  const NewNoteDialog({
+    super.key,
+    this.initialSettings = const PaperSettings(),
+  });
+
+  /// Returns the most recently confirmed [PaperSettings] from [NewNoteDialog],
+  /// useful for inspection in tests.
+  static PaperSettings? get lastConfirmedSettings => _pendingPaperSettings;
+
+  @override
+  State<NewNoteDialog> createState() => _NewNoteDialogState();
+}
+
+class _NewNoteDialogState extends State<NewNoteDialog> {
+  late PaperSettings _settings = widget.initialSettings;
 
   bool _isRussian(BuildContext context) =>
       Localizations.maybeLocaleOf(context)?.languageCode == 'ru';
+
+  void _confirmCreate() {
+    _pendingPaperSettings = _settings;
+    Navigator.of(context).pop(_choiceForPattern(_settings.pattern));
+  }
 
   @override
   Widget build(BuildContext context) {
     final noteColors = NoteColors.of(context);
     final isRu = _isRussian(context);
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
-
-    final options = [
-      (
-        choice: NewNoteChoice.blank,
-        key: const Key('new-note-blank'),
-        label: isRu ? 'Чистая' : 'Blank',
-      ),
-      (
-        choice: NewNoteChoice.dots,
-        key: const Key('new-note-dots'),
-        label: isRu ? 'Точки' : 'Dots',
-      ),
-      (
-        choice: NewNoteChoice.grid,
-        key: const Key('new-note-grid'),
-        label: isRu ? 'Клетка' : 'Grid',
-      ),
-      (
-        choice: NewNoteChoice.ruled,
-        key: const Key('new-note-ruled'),
-        label: isRu ? 'Линейка' : 'Ruled',
-      ),
-    ];
 
     return Dialog(
       backgroundColor: noteColors.surface,
@@ -190,8 +240,8 @@ class NewNoteDialog extends StatelessWidget {
         side: BorderSide(color: noteColors.border),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(kSpace4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -219,23 +269,38 @@ class NewNoteDialog extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: kSpace3),
-              Row(
-                children: [
-                  for (var i = 0; i < options.length; i++) ...[
-                    if (i > 0) const SizedBox(width: kSpace2),
-                    Expanded(
-                      child: _PaperOptionTile(
-                        key: options[i].key,
-                        choice: options[i].choice,
-                        label: options[i].label,
-                        onTap: () =>
-                            Navigator.of(context).pop(options[i].choice),
-                      ),
-                    ),
-                  ],
-                ],
+              PaperSettingsControls(
+                value: _settings,
+                onChanged: (next) => setState(() => _settings = next),
+                patternItemKeys: const {
+                  PaperPattern.blank: Key('new-note-blank'),
+                  PaperPattern.dots: Key('new-note-dots'),
+                  PaperPattern.grid: Key('new-note-grid'),
+                  PaperPattern.ruled: Key('new-note-ruled'),
+                },
               ),
               const SizedBox(height: kSpace4),
+              FilledButton.icon(
+                key: const Key('new-note-create'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: noteColors.accent,
+                  foregroundColor: NoteColors.dark.textPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: kSpace3),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(kRadiusCard),
+                  ),
+                ),
+                onPressed: _confirmCreate,
+                icon: const PhosphorIcon(PhosphorIconsLight.plus, size: 18),
+                label: Text(
+                  isRu ? 'Создать заметку' : 'Create note',
+                  style: TextTheme.of(context).labelLarge?.copyWith(
+                    color: NoteColors.dark.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(height: kSpace3),
               Divider(height: 1, color: noteColors.border),
               const SizedBox(height: kSpace3),
               Material(
@@ -288,117 +353,4 @@ class NewNoteDialog extends StatelessWidget {
       ),
     );
   }
-}
-
-class _PaperOptionTile extends StatelessWidget {
-  final NewNoteChoice choice;
-  final String label;
-  final VoidCallback onTap;
-
-  const _PaperOptionTile({
-    super.key,
-    required this.choice,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final noteColors = NoteColors.of(context);
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(kRadiusCard),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        highlightColor: noteColors.accentSoft,
-        child: Padding(
-          padding: const EdgeInsets.all(kSpace1),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AspectRatio(
-                aspectRatio: 3 / 4,
-                child: DecoratedBox(
-                  decoration: notePageDecoration(noteColors),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(kRadiusCard),
-                    child: CustomPaint(
-                      painter: _PaperPatternPainter(
-                        choice: choice,
-                        lineColor: noteColors.border,
-                        dotColor: noteColors.textTertiary,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: kSpace2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextTheme.of(context).labelMedium?.copyWith(
-                  color: noteColors.textPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PaperPatternPainter extends CustomPainter {
-  final NewNoteChoice choice;
-  final Color lineColor;
-  final Color dotColor;
-
-  const _PaperPatternPainter({
-    required this.choice,
-    required this.lineColor,
-    required this.dotColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const step = 12.0;
-    switch (choice) {
-      case NewNoteChoice.blank:
-      case NewNoteChoice.importPdf:
-        return;
-      case NewNoteChoice.dots:
-        final paint = Paint()..color = dotColor.withValues(alpha: 0.55);
-        for (var x = step; x < size.width - 4; x += step) {
-          for (var y = step; y < size.height - 4; y += step) {
-            canvas.drawCircle(Offset(x, y), 1.1, paint);
-          }
-        }
-      case NewNoteChoice.grid:
-        final paint = Paint()
-          ..color = lineColor
-          ..strokeWidth = 0.75;
-        for (var x = step; x < size.width; x += step) {
-          canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-        }
-        for (var y = step; y < size.height; y += step) {
-          canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-        }
-      case NewNoteChoice.ruled:
-        final paint = Paint()
-          ..color = lineColor
-          ..strokeWidth = 0.85;
-        for (var y = step + 4; y < size.height - 4; y += step) {
-          canvas.drawLine(Offset(8, y), Offset(size.width - 8, y), paint);
-        }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _PaperPatternPainter oldDelegate) =>
-      oldDelegate.choice != choice ||
-      oldDelegate.lineColor != lineColor ||
-      oldDelegate.dotColor != dotColor;
 }

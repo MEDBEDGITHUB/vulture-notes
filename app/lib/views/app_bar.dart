@@ -10,10 +10,12 @@ import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/dialogs/collaboration/dialog.dart';
 import 'package:butterfly/dialogs/import/add.dart';
+import 'package:butterfly/models/paper_settings.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/network.dart';
 import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
+import 'package:butterfly/views/home/paper_settings_sheet.dart';
 import 'package:butterfly/views/pen_only_toggle.dart';
 import 'package:butterfly/widgets/search.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -839,6 +841,36 @@ class MainPopupMenu extends StatelessWidget {
                                 }
                               },
                             ),
+                          MenuItemButton(
+                            key: const Key('overflow-paper-settings'),
+                            leadingIcon: const PhosphorIcon(
+                              PhosphorIconsLight.slidersHorizontal,
+                            ),
+                            onPressed: () {
+                              final bloc = context.read<DocumentBloc>();
+                              final state = bloc.state;
+                              if (state is! DocumentLoadSuccess) return;
+                              final initial = PaperSettings.fromPage(
+                                state.page,
+                              );
+                              showPaperSettingsSheet(
+                                context,
+                                initial: initial,
+                                onChanged: (next) =>
+                                    applyPaperSettingsToDocumentBloc(
+                                      bloc,
+                                      next,
+                                    ),
+                              );
+                            },
+                            child: Text(
+                              Localizations.maybeLocaleOf(context)
+                                          ?.languageCode ==
+                                      'ru'
+                                  ? 'Настройки бумаги'
+                                  : 'Paper settings',
+                            ),
+                          ),
                           MenuItemButton(
                             leadingIcon: const PhosphorIcon(
                               PhosphorIconsLight.image,

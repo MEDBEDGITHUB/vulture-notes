@@ -46,7 +46,7 @@ Handler _getViewportHandler(DocumentLoaded state, EditorController cubit) =>
         editable: cubit.saveCubit.state.embedding?.editable != false,
       );
 
-class _LoadedViewport extends StatelessWidget {
+class _LoadedViewport extends StatefulWidget {
   const _LoadedViewport({
     required this.bloc,
     required this.state,
@@ -67,6 +67,213 @@ class _LoadedViewport extends StatelessWidget {
   final VoidCallback bake;
   final VoidCallback delayBake;
 
+  @override
+  State<_LoadedViewport> createState() => _LoadedViewportState();
+}
+
+class _LoadedViewportState extends State<_LoadedViewport>
+    with SingleTickerProviderStateMixin {
+  bool _pullGestureActive = false;
+  double _pullStartOverscroll = 0;
+  double _pullOverscroll = 0;
+  bool _pullReadyToAdd = false;
+
+  late final AnimationController _panAnimationController;
+  Animation<Offset>? _panAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _panAnimationController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 260),
+        )..addListener(() {
+          final animation = _panAnimation;
+          if (animation == null || widget.bloc.transformCubit.isClosed) return;
+          widget.bloc.transformCubit.teleport(animation.value);
+        });
+  }
+
+  @override
+  void dispose() {
+    _panAnimationController.dispose();
+    super.dispose();
+  }
+
+  void _stopPanAnimation() {
+    if (_panAnimationController.isAnimating) {
+      _panAnimationController.stop();
+    }
+    _panAnimation = null;
+  }
+
+  void _beginPullUpTracking(EditorController cubit) {
+    _stopPanAnimation();
+    final state = widget.state;
+    if (state is! DocumentLoadSuccess ||
+        cubit.saveCubit.state.embedding?.editable == false ||
+        !PaperSettings.isPagedMode(state.page)) {
+      _resetPullUpState();
+      return;
+    }
+    final pagedAreas = PaperSettings.pagedAreasOf(state.page);
+    if (pagedAreas.isEmpty) {
+      _resetPullUpState();
+      return;
+    }
+    _pullGestureActive = true;
+    _pullStartOverscroll = computePagedBottomOverscroll(
+      lastPageRect: pagedAreas.last.rect,
+      transform: widget.bloc.transformCubit.state,
+      viewportSize: widget.viewportSize,
+    );
+    if (_pullOverscroll != 0 || _pullReadyToAdd) {
+      setState(() {
+        _pullOverscroll = 0;
+        _pullReadyToAdd = false;
+      });
+    }
+  }
+
+  void _updatePullUpOverscroll() {
+    if (!mounted || !_pullGestureActive) return;
+    final docState = widget.bloc.state;
+    if (docState is! DocumentLoadSuccess ||
+        !PaperSettings.isPagedMode(docState.page)) {
+      _resetPullUpState();
+      return;
+    }
+    final pagedAreas = PaperSettings.pagedAreasOf(docState.page);
+    if (pagedAreas.isEmpty) {
+      _resetPullUpState();
+      return;
+    }
+    final rawOverscroll = computePagedBottomOverscroll(
+      lastPageRect: pagedAreas.last.rect,
+      transform: widget.bloc.transformCubit.state,
+      viewportSize: widget.viewportSize,
+    );
+    final effectiveOverscroll = computeEffectivePullUpOverscroll(
+      rawOverscroll: rawOverscroll,
+      startOverscroll: _pullStartOverscroll,
+    );
+    final ready = effectiveOverscroll >= kPullUpAddPageTriggerThreshold;
+    final wasVisible = _pullOverscroll >= kPullUpAddPageHintThreshold;
+    final isVisible = effectiveOverscroll >= kPullUpAddPageHintThreshold;
+    if (wasVisible != isVisible ||
+        _pullReadyToAdd != ready ||
+        (isVisible && (_pullOverscroll - effectiveOverscroll).abs() >= 2.0)) {
+      setState(() {
+        _pullOverscroll = effectiveOverscroll;
+        _pullReadyToAdd = ready;
+      });
+    } else {
+      _pullOverscroll = effectiveOverscroll;
+      _pullReadyToAdd = ready;
+    }
+  }
+
+  void _resetPullUpState() {
+    final needsRebuild =
+        _pullOverscroll >= kPullUpAddPageHintThreshold || _pullReadyToAdd;
+    _pullGestureActive = false;
+    _pullStartOverscroll = 0;
+    if (needsRebuild && mounted) {
+      setState(() {
+        _pullOverscroll = 0;
+        _pullReadyToAdd = false;
+      });
+    } else {
+      _pullOverscroll = 0;
+      _pullReadyToAdd = false;
+    }
+  }
+
+  void _appendNextPagedAreaAndScroll() {
+    final docState = widget.bloc.state;
+    if (docState is! DocumentLoadSuccess ||
+        !PaperSettings.isPagedMode(docState.page)) {
+      return;
+    }
+    final nextArea = PaperSettings.createNextPagedArea(docState.page.areas);
+    widget.bloc.add(
+      AreasCreated([AreaPreset(page: docState.pageName, area: nextArea)]),
+    );
+    final transformCubit = widget.bloc.transformCubit;
+    widget.canvasKey.currentState?.settleSlide(transformCubit);
+    final startPos = transformCubit.state.position;
+    final targetPos = computePagedTargetCameraPosition(
+      targetArea: nextArea,
+      transform: transformCubit.state,
+      viewportSize: widget.viewportSize,
+    );
+    _panAnimation = Tween<Offset>(begin: startPos, end: targetPos).animate(
+      CurvedAnimation(
+        parent: _panAnimationController,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    unawaited(
+      _panAnimationController.forward(from: 0).then((_) {
+        if (!mounted) return;
+        widget.delayBake();
+      }),
+    );
+  }
+
+  Widget _buildPullUpIndicator(BuildContext context) {
+    final noteColors = NoteColors.of(context);
+    final accentColor = _pullReadyToAdd
+        ? noteColors.accent
+        : noteColors.textSecondary;
+    final decoration = notewisePillDecoration(noteColors).copyWith(
+      border: Border.all(
+        color: _pullReadyToAdd ? noteColors.accent : noteColors.border,
+      ),
+    );
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: kSpace6),
+        child: IgnorePointer(
+          child: DecoratedBox(
+            key: const Key('paged-pull-up-indicator'),
+            decoration: decoration,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: kSpace4,
+                vertical: kSpace2,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _pullReadyToAdd
+                        ? Icons.add_circle_outline
+                        : Icons.arrow_upward_rounded,
+                    size: 16,
+                    color: accentColor,
+                  ),
+                  const SizedBox(width: kSpace2),
+                  Text(
+                    _pullReadyToAdd
+                        ? 'Отпустите для новой страницы'
+                        : 'Потяните вверх, чтобы добавить страницу',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: accentColor,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildInputSurface(
     BuildContext context,
     EditorController cubit,
@@ -74,19 +281,22 @@ class _LoadedViewport extends StatelessWidget {
     _HandlerGetter getHandler,
   ) {
     EventContext getEventContext() =>
-        input.createEventContext(context, viewportSize);
+        widget.input.createEventContext(context, widget.viewportSize);
     final pointerInput = (
       context: context,
       cubit: cubit,
-      state: state,
-      bloc: bloc,
+      state: widget.state,
+      bloc: widget.bloc,
       getHandler: getHandler,
       getEventContext: getEventContext,
-      delayBake: delayBake,
+      delayBake: widget.delayBake,
     );
 
-    bool handlePointer(PointerEvent event) =>
-        input.handlePointer(event, pointerInput, touchBottom: touchBottom);
+    bool handlePointer(PointerEvent event) => widget.input.handlePointer(
+      event,
+      pointerInput,
+      touchBottom: widget.touchBottom,
+    );
 
     final gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
     final recognizers = <GestureRecognizer>[];
@@ -104,48 +314,66 @@ class _LoadedViewport extends StatelessWidget {
       behavior: .deferToChild,
       gestures: {
         TapGestureRecognizer: bind(TapGestureRecognizer.new, (recognizer) {
-          recognizer.onTapDown = (details) => input.handleGesture(() {
+          recognizer.onTapDown = (details) => widget.input.handleGesture(() {
             getHandler().onTapDown(details, getEventContext());
           });
-          recognizer.onTapUp = (details) => input.handleGesture(() {
+          recognizer.onTapUp = (details) => widget.input.handleGesture(() {
             getHandler().onTapUp(details, getEventContext());
             cubit.inputCubit.removeButtons();
           });
-          recognizer.onSecondaryTapUp = (details) => input.handleGesture(() {
-            getHandler().onSecondaryTapUp(details, getEventContext());
-          });
+          recognizer.onSecondaryTapUp = (details) =>
+              widget.input.handleGesture(() {
+                getHandler().onSecondaryTapUp(details, getEventContext());
+              });
         }),
         LongPressGestureRecognizer: bind(LongPressGestureRecognizer.new, (
           recognizer,
         ) {
-          recognizer.onLongPressDown = (details) => input.handleGesture(() {
-            getHandler().onLongPressDown(details, getEventContext());
-          });
-          recognizer.onLongPressStart = (details) => input.handleGesture(() {
-            getHandler().onLongPressStart(details, getEventContext());
-          });
-          recognizer.onLongPressEnd = (details) => input.handleGesture(() {
-            getHandler().onLongPressEnd(details, getEventContext());
-          });
+          recognizer.onLongPressDown = (details) =>
+              widget.input.handleGesture(() {
+                getHandler().onLongPressDown(details, getEventContext());
+              });
+          recognizer.onLongPressStart = (details) =>
+              widget.input.handleGesture(() {
+                getHandler().onLongPressStart(details, getEventContext());
+              });
+          recognizer.onLongPressEnd = (details) =>
+              widget.input.handleGesture(() {
+                getHandler().onLongPressEnd(details, getEventContext());
+              });
         }),
         ScaleGestureRecognizer: bind(ScaleGestureRecognizer.new, (recognizer) {
           recognizer.dragStartBehavior = .start;
-          recognizer.onStart = (details) =>
-              input.handleScaleStart(details, pointerInput);
-          recognizer.onUpdate = (details) =>
-              input.handleScaleUpdate(details, pointerInput);
-          recognizer.onEnd = (details) =>
-              input.handleScaleEnd(details, pointerInput);
+          recognizer.onStart = (details) {
+            _beginPullUpTracking(cubit);
+            widget.input.handleScaleStart(details, pointerInput);
+          };
+          recognizer.onUpdate = (details) {
+            widget.input
+                .handleScaleUpdate(details, pointerInput)
+                .whenComplete(_updatePullUpOverscroll);
+          };
+          recognizer.onEnd = (details) {
+            final shouldAddPage = _pullGestureActive && _pullReadyToAdd;
+            _resetPullUpState();
+            widget.input.handleScaleEnd(details, pointerInput).whenComplete(() {
+              if (!mounted || !shouldAddPage) return;
+              _appendNextPagedAreaAndScroll();
+            });
+          };
         }),
       },
     );
 
+    final showPullUpIndicator =
+        _pullGestureActive && _pullOverscroll >= kPullUpAddPageHintThreshold;
+
     return Listener(
       behavior: .translucent,
       onPointerSignal: (event) =>
-          input.handlePointerSignal(event, pointerInput),
+          widget.input.handlePointerSignal(event, pointerInput),
       onPointerPanZoomStart: (event) {
-        input.beginTrackpadGesture();
+        widget.input.beginTrackpadGesture();
         for (final recognizer in recognizers) {
           recognizer.addPointerPanZoom(event);
         }
@@ -158,7 +386,10 @@ class _LoadedViewport extends StatelessWidget {
       },
       onPointerMove: handlePointer,
       onPointerUp: handlePointer,
-      onPointerCancel: handlePointer,
+      onPointerCancel: (event) {
+        _resetPullUpState();
+        handlePointer(event);
+      },
       onPointerHover: (event) {
         StylusButtonService.instance.handlePointerHover(event);
         cubit.inputCubit.updateLastPosition(event.localPosition);
@@ -168,12 +399,13 @@ class _LoadedViewport extends StatelessWidget {
         fit: .expand,
         children: [
           _ViewportCanvas(
-            key: canvasKey,
+            key: widget.canvasKey,
             rendererState: rendererState,
-            documentState: state,
-            delayBake: delayBake,
+            documentState: widget.state,
+            delayBake: widget.delayBake,
           ),
           gestures,
+          if (showPullUpIndicator) _buildPullUpIndicator(context),
         ],
       ),
     );
@@ -182,7 +414,7 @@ class _LoadedViewport extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<EditorController>();
-    Handler getHandler() => _getViewportHandler(state, cubit);
+    Handler getHandler() => _getViewportHandler(widget.state, cubit);
 
     return BlocBuilder<RendererCubit, RendererRuntimeState>(
       buildWhen: (previous, current) =>
@@ -203,10 +435,10 @@ class _LoadedViewport extends StatelessWidget {
                   rendererState.cameraViewport.viewportSize ??
                   rendererState.cameraViewport.toRealSize();
               final viewportMatches =
-                  (realSize.width - viewportSize.width).abs() < 2 &&
-                  (realSize.height - viewportSize.height).abs() < 2;
-              if (state is DocumentLoadSuccess && !viewportMatches) {
-                bake();
+                  (realSize.width - widget.viewportSize.width).abs() < 2 &&
+                  (realSize.height - widget.viewportSize.height).abs() < 2;
+              if (widget.state is DocumentLoadSuccess && !viewportMatches) {
+                widget.bake();
               }
 
               final actions = getHandler().getActions(context);
@@ -221,7 +453,10 @@ class _LoadedViewport extends StatelessWidget {
                         StylusButtonService.instance.resetHoverState();
                         getHandler().onPointerExit(
                           event,
-                          input.createEventContext(context, viewportSize),
+                          widget.input.createEventContext(
+                            context,
+                            widget.viewportSize,
+                          ),
                         );
                       },
                       child: SystemDropTarget(
@@ -237,7 +472,7 @@ class _LoadedViewport extends StatelessWidget {
                         onError: (error, stack) =>
                             _reportDropError(context, error, stack),
                         enabled:
-                            state is DocumentLoadSuccess &&
+                            widget.state is DocumentLoadSuccess &&
                             cubit.saveCubit.state.embedding?.editable != false,
                         child: Builder(
                           builder: (context) => _buildInputSurface(

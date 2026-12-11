@@ -212,6 +212,14 @@ void main() {
           await tester.tap(find.byKey(optionKey));
           await tester.pumpAndSettle();
 
+          if (expectedChoice != NewNoteChoice.importPdf) {
+            await tester.ensureVisible(
+              find.byKey(const Key('new-note-create')),
+            );
+            await tester.tap(find.byKey(const Key('new-note-create')));
+            await tester.pumpAndSettle();
+          }
+
           expect(find.byType(NewNoteDialog), findsNothing);
           expect(result, expectedChoice);
         }

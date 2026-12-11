@@ -32,7 +32,8 @@ import 'package:butterfly/views/toolbar/components.dart';
 import 'package:butterfly/views/edit.dart';
 import 'package:butterfly/views/error.dart';
 import 'package:butterfly/views/property.dart';
-import 'package:butterfly/theme_design.dart';
+import 'package:butterfly/theme_tokens.dart';
+import 'package:butterfly/view_painter.dart';
 import 'package:butterfly/widgets/document_page_preview.dart';
 import 'package:butterfly/widgets/global_shortcuts.dart';
 import 'package:flutter/foundation.dart';
@@ -1425,6 +1426,14 @@ class _MainBody extends StatelessWidget {
                     edgeAttached: edgeAttached,
                   ),
                 ),
+                if (inputState.hideUi == .visible)
+                  const Align(
+                    alignment: Alignment.bottomRight,
+                    child: Padding(
+                      padding: EdgeInsets.all(kSpace4),
+                      child: PagedModePageCounterPill(),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1500,6 +1509,165 @@ class _MainBody extends StatelessWidget {
       mainAxisAlignment: isLeft ? MainAxisAlignment.start : .end,
       spacing: 8,
       children: isLeft ? children.reversed.toList() : children,
+    );
+  }
+}
+
+/// Compact Notewise floating page-counter pill (`1 / 3  +`) shown in the
+/// bottom-right corner when the open page uses Paged A4 layout mode.
+class PagedModePageCounterPill extends StatefulWidget {
+  const PagedModePageCounterPill({super.key});
+
+  @override
+  State<PagedModePageCounterPill> createState() =>
+      _PagedModePageCounterPillState();
+}
+
+class _PagedModePageCounterPillState extends State<PagedModePageCounterPill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _panController;
+  Animation<Offset>? _panAnimation;
+  TransformCubit? _activeTransformCubit;
+
+  @override
+  void initState() {
+    super.initState();
+    _panController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 260),
+        )..addListener(() {
+          final animation = _panAnimation;
+          final cubit = _activeTransformCubit;
+          if (animation == null || cubit == null || cubit.isClosed) return;
+          cubit.teleport(animation.value);
+        });
+  }
+
+  @override
+  void dispose() {
+    _panController.dispose();
+    super.dispose();
+  }
+
+  void _addPageAndPan(BuildContext context, DocumentLoadSuccess docState) {
+    final bloc = context.read<DocumentBloc>();
+    final transformCubit = context.read<TransformCubit>();
+    final controller = context.read<EditorController>();
+    final viewportSize =
+        controller.rendererCubit.state.cameraViewport.viewportSize ??
+        MediaQuery.sizeOf(context);
+    final nextArea = PaperSettings.createNextPagedArea(docState.page.areas);
+    bloc.add(
+      AreasCreated([AreaPreset(page: docState.pageName, area: nextArea)]),
+    );
+
+    final startPos = transformCubit.state.position;
+    final targetPos = computePagedTargetCameraPosition(
+      targetArea: nextArea,
+      transform: transformCubit.state,
+      viewportSize: viewportSize,
+    );
+    _activeTransformCubit = transformCubit;
+    _panAnimation = Tween<Offset>(begin: startPos, end: targetPos).animate(
+      CurvedAnimation(parent: _panController, curve: Curves.easeOutCubic),
+    );
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    unawaited(
+      _panController.forward(from: 0).then((_) {
+        if (!mounted || bloc.isClosed) return;
+        bloc.delayedBake(
+          viewportSize: viewportSize,
+          pixelRatio: pixelRatio,
+          testTransform: false,
+        );
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<DocumentBloc, DocumentState>(
+      builder: (context, docState) {
+        if (docState is! DocumentLoadSuccess) {
+          return const SizedBox.shrink();
+        }
+        if (!PaperSettings.isPagedMode(docState.page)) {
+          return const SizedBox.shrink();
+        }
+        final pagedAreas = PaperSettings.pagedAreasOf(docState.page);
+        if (pagedAreas.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final editable =
+            context.read<DocumentSaveCubit>().state.embedding?.editable !=
+            false;
+        final noteColors = NoteColors.of(context);
+        final controller = context.read<EditorController>();
+        return BlocBuilder<TransformCubit, CameraTransform>(
+          builder: (context, transform) {
+            final viewportSize =
+                controller.rendererCubit.state.cameraViewport.viewportSize ??
+                MediaQuery.sizeOf(context);
+            final currentPage = computeCurrentPagedIndex(
+              pagedAreas: pagedAreas,
+              transform: transform,
+              viewportSize: viewportSize,
+            );
+            return DecoratedBox(
+              key: const Key('paged-page-counter-pill'),
+              decoration: notewisePillDecoration(noteColors),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: kSpace3,
+                  vertical: kSpace1,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$currentPage / ${pagedAreas.length}',
+                      key: const Key('paged-page-counter-label'),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: noteColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (editable) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kSpace2,
+                        ),
+                        child: SizedBox(
+                          width: 1,
+                          height: 18,
+                          child: ColoredBox(color: noteColors.border),
+                        ),
+                      ),
+                      Tooltip(
+                        message: 'Добавить страницу',
+                        child: InkWell(
+                          key: const Key('paged-add-page-button'),
+                          borderRadius: BorderRadius.circular(kRadiusChip),
+                          onTap: () => _addPageAndPan(context, docState),
+                          child: Padding(
+                            padding: const EdgeInsets.all(kSpace1),
+                            child: Icon(
+                              PhosphorIconsLight.plus,
+                              size: 16,
+                              color: noteColors.accent,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
