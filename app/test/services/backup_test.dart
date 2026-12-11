@@ -67,7 +67,7 @@ void main() {
       );
       final fileName = await service.backupNow();
 
-      expect(fileName, 'Butterfly-2026-08-12_14-05-09.zip');
+      expect(fileName, 'VultureNotes-2026-08-12_14-05-09.zip');
       final backup = await fileSystem
           .buildBackupSystem(storage)
           .getAsset(fileName, listLevel: noListLevel);

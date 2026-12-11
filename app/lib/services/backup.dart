@@ -22,7 +22,7 @@ String backupFileName(DateTime date) {
   final hour = localDate.hour.toString().padLeft(2, '0');
   final minute = localDate.minute.toString().padLeft(2, '0');
   final second = localDate.second.toString().padLeft(2, '0');
-  return 'Butterfly-${localDate.year}-$month-${day}_$hour-$minute-$second.zip';
+  return 'VultureNotes-${localDate.year}-$month-${day}_$hour-$minute-$second.zip';
 }
 
 Future<Uint8List> createButterflyDataArchive(

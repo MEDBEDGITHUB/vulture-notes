@@ -234,7 +234,7 @@
   },
   "backupConnection": "Back-up verbinding",
   "automaticBackups": "Automatische back-ups",
-  "automaticBackupsDescription": "Maakt backups terwijl Vlinder wordt uitgevoerd.",
+  "automaticBackupsDescription": "Maakt backups terwijl Vulture Notes wordt uitgevoerd.",
   "backupInterval": "Back-up interval",
   "backupNow": "Nu een back-up maken",
   "lastBackup": "Laatste back-up",
@@ -474,7 +474,7 @@
   "@text": {
     "description": "Text tool"
   },
-  "welcome": "Hé, dit is Linwood Vlinder {codeName}",
+  "welcome": "Hé, dit is Vulture Notes {codeName}",
   "@welcome": {
     "placeholders": {
       "codeName": {
@@ -611,10 +611,10 @@
   },
   "webDavUrlDescription": "Kopieer het volledige WebDAV adres van uw opslagprovider. Voor Nextcloud open de bestandsinstellingen en kopieer de WebDAV URL.\n\nVoorbeeld: https://cloud.example.com/remote.php/dav/files/USERNAME/",
   "connectionUsernameDescription": "Voer de inlognaam in voor uw WebDAV account. Gebruik voor een Nextcloud URL eindigend op /files/USERNAME/, de waarde getoond op plaats van USERNAME.",
-  "connectionPasswordDescription": "Gebruik uw WebDAV wachtwoord of een app wachtwoord van uw provider. Voor Nextcloud open je persoonlijke instellingen → Beveiliging, maak een app-wachtwoord met de naam Butterfly, en plak het hier.",
+  "connectionPasswordDescription": "Gebruik uw WebDAV wachtwoord of een app wachtwoord van uw provider. Voor Nextcloud open je persoonlijke instellingen → Beveiliging, maak een app-wachtwoord met de naam Vulture Notes, en plak het hier.",
   "connectionSyncRootDescription": "De volledige documentenmap offline houden, inclusief de bijbehorende submappen. Schakel dit bijvoorbeeld in om al je notities te openen zonder internetverbinding.",
   "deleteConnection": "Contact verwijderen",
-  "deleteConnectionDescription": "Verwijder de verbinding \"{name}\" van Butterfly? Bestanden die in deze verbinding zijn opgeslagen worden niet verwijderd.",
+  "deleteConnectionDescription": "Verwijder de verbinding \"{name}\" van Vulture Notes? Bestanden die in deze verbinding zijn opgeslagen worden niet verwijderd.",
   "@deleteConnectionDescription": {
     "placeholders": {
       "name": {
@@ -637,8 +637,8 @@
   "symmetric": "Symmetrisch",
   "perSide": "Per zijde",
   "directory": "Catalogus",
-  "connectionNameDescription": "Kies een naam om deze verbinding te herkennen in Butterfly. Het hernoemt geen mappen op uw apparaat of server.\n\nVoorbeeld: Nextcloud.",
-  "connectionDirectoryDescription": "Kies een basismap in je WebDAV-opslag, bijvoorbeeld Butterfly. Notities worden standaard opgeslagen in de Documenten submap. Verander de namen van de submap onder Advanced.",
+  "connectionNameDescription": "Kies een naam om deze verbinding te herkennen in Vulture Notes. Het hernoemt geen mappen op uw apparaat of server.\n\nVoorbeeld: Nextcloud.",
+  "connectionDirectoryDescription": "Kies een basismap in je WebDAV-opslag, bijvoorbeeld Vulture Notes. Notities worden standaard opgeslagen in de Documenten submap. Verander de namen van de submap onder Advanced.",
   "localConnectionDirectoryDescription": "Kies een basismap op dit apparaat met de mappenknop, of voer het volledige pad in, bijvoorbeeld /path/to/map of C:\\path\\to\\map. Notities worden standaard opgeslagen in de Documenten submap. Verander de namen van de submap onder Advanced.",
   "connectionPathDescription": "Kies waar dit type inhoud opgeslagen moet worden. Documenten gebruiken bijvoorbeeld een submap van de basismap, . gebruikt de basismap zelf en een lege waarde schakelt dit type uit. U kunt ook een volledig pad invoeren. Voor een lokale verbinding zonder basismap is voor elk ingeschakeld type een volledig pad vereist.",
   "connectionPathRequired": "Kies een absolute basismap, of gebruik absolute paden voor ingeschakelde maptypes.",
@@ -669,7 +669,7 @@
     "description": "Release channel"
   },
   "checkForUpdates": "Op updates controleren",
-  "checkForUpdatesWarning": "Bij het uitvoeren van een controle op updates wordt verbinding gemaakt met de website Butterfly om de informatie te krijgen.",
+  "checkForUpdatesWarning": "Bij het uitvoeren van een controle op updates wordt verbinding gemaakt met de website Vulture Notes om de informatie te krijgen.",
   "usingLatestStable": "U gebruikt de laatste stabiele versie",
   "usingLatestNightly": "U gebruikt de laatste nightly versie",
   "currentVersion": "Huidige versie",
@@ -883,7 +883,7 @@
   },
   "shortcuts": "Snelkoppelingen",
   "repeatedTapShortcuts": "Dubbele en drievoudige tikken",
-  "repeatedTapShortcutsDescription": "Het toewijzen van een snelkoppeling in deze sectie kan de normale tikken vertragen en het begin van het tekenen van de overeenkomende invoer vertragen terwijl Butterfly controles voor meer tikken. Verplaatsen ver genoeg hervatten normale invoer zonder te wachten op de kraantime-out. Stel zowel dubbel- als drieledige sneltoetsen in voor die invoer op Geen om deze vertraging te verwijderen.",
+  "repeatedTapShortcutsDescription": "Het toewijzen van een snelkoppeling in deze sectie kan de normale tikken vertragen en het begin van het tekenen van de overeenkomende invoer vertragen terwijl Vulture Notes controles voor meer tikken. Verplaatsen ver genoeg hervatten normale invoer zonder te wachten op de kraantime-out. Stel zowel dubbel- als drieledige sneltoetsen in voor die invoer op Geen om deze vertraging te verwijderen.",
   "middle": "Midden",
   "@middle": {
     "description": "Mouse button"
@@ -1708,9 +1708,9 @@
   "autosaveShowButtonDescription": "Opslaat automatisch en houdt ook de opslagknop zichtbaar.",
   "autosaveDisabledDescription": "Bespaart alleen wanneer je de opslagopdracht gebruikt.",
   "hideCursorWhileDrawingDescription": "Verbergt de muisaanwijzer terwijl je tekent, dus dekt deze niet je beroerte.",
-  "onStartupHomeScreenDescription": "Opent het startscherm wanneer Vlinder start.",
-  "onStartupLastNoteDescription": "Herstart je laatst gebruikte notitie wanneer Vlinder start.",
-  "onStartupNewNoteDescription": "Maakt een nieuwe notitie wanneer Vlinder start.",
+  "onStartupHomeScreenDescription": "Opent het startscherm wanneer Vulture Notes start.",
+  "onStartupLastNoteDescription": "Herstart je laatst gebruikte notitie wanneer Vulture Notes start.",
+  "onStartupNewNoteDescription": "Maakt een nieuwe notitie wanneer Vulture Notes start.",
   "floatingEditor": "Zwevende editor",
   "floatingEditorDescription": "Zweeft de bewerker bediening over het canvas op brede schermen.",
   "smoothNavigationDescription": "Maakt het gieten en zoomen soepeler door het doek te vereenvoudigen terwijl het beweegt.",
@@ -1734,18 +1734,18 @@
   "persistentStateDeleteOlderThanDaysDescription": "Verwijder opgeslagen staten ouder dan dit aantal dagen",
   "contentViewportDescription": "Beperkt hoe ver je de inhoud van je notitie kunt verwijderen.",
   "limitViewportPositiveDescription": "Houdt het canvas binnen het gebied naar rechts en onder het beginpunt.",
-  "startInFullScreenDescription": "Opent Butterfly in full-screen modus wanneer ondersteund.",
-  "designDescription": "Verandert de algehele visuele stijl van Vlinder zonder aan te geven of de app lichte of donkere kleuren gebruikt.",
-  "platformThemeDescription": "Laat je de desktop of mobiele lay-out gebruiken in plaats van de lay-out Butterfly die normaal wordt gekozen voor je apparaat.",
+  "startInFullScreenDescription": "Opent Vulture Notes in full-screen modus wanneer ondersteund.",
+  "designDescription": "Verandert de algehele visuele stijl van Vulture Notes zonder aan te geven of de app lichte of donkere kleuren gebruikt.",
+  "platformThemeDescription": "Laat je de desktop of mobiele lay-out gebruiken in plaats van de lay-out Vulture Notes die normaal wordt gekozen voor je apparaat.",
   "densityDescription": "Verandert de afstand en grootte van de interface elementen. Het verandert niet de grootte van uw notitie inhoud.",
   "highContrastDescription": "Gebruikt sterkere kleurverschillen om controle en tekst gemakkelijker te onderscheiden.",
-  "nativeTitleBarDescription": "Gebruikt uw besturingssysteem de standaard venstertitelbalk in plaats van de aangepaste titelbalk van Butterfly.",
+  "nativeTitleBarDescription": "Gebruikt uw besturingssysteem de standaard venstertitelbalk in plaats van de aangepaste titelbalk van Vulture Notes.",
   "propertiesDescription": "Kiest waar het paneel voor het bewerken van de geselecteerde tool of element verschijnt.",
   "navigationRailDescription": "Toont een permanente navigatiebalk op brede schermen voor snellere toegang tot app secties.",
   "optionsPanelPositionDescription": "Kiest of hulpopties boven of onder het canvas verschijnen.",
   "simpleToolbarVisibilityDescription": "Bepaalt wanneer de kleinere, vereenvoudigde werkbalk verschijnt tijdens het bewerken van een notitie.",
   "penOnlyInputDescription": "Voorkomt onbedoelde markeringen van je hand of muis door te kiezen wanneer alleen een stylus invoer kan tekenen.",
-  "showPenOnlyToggleDescription": "Toont een snelle stylus-only schakelaar in de editor nadat Butterfly een stijl detecteert.",
+  "showPenOnlyToggleDescription": "Toont een snelle stylus-only schakelaar in de editor nadat Vulture Notes een stijl detecteert.",
   "ignorePressureDescription": "Bepaalt of de stylus druk de beroerte verandert en werkt rond onnauwkeurige drukmetingen van sommige stijlen.",
   "moveOnGestureDescription": "Laat multi-touch gebaren het canvas verplaatsen in plaats van interactie met notitie-inhoud.",
   "spreadPagesDescription": "Splitst meervoudige pagina's door aparte notitiepagina's in plaats van alles op één pagina te plaatsen.",

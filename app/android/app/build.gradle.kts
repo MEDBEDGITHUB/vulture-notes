@@ -15,7 +15,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "dev.linwood.butterfly"
+    namespace = "ru.tgrk.vulturenotes"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -38,17 +38,17 @@ android {
         create("production") {
             dimension = "default"
             applicationIdSuffix = ""
-            manifestPlaceholders["appName"] = "Butterfly"
+            manifestPlaceholders["appName"] = "Vulture Notes"
         }
         create("development") {
             dimension = "default"
             applicationIdSuffix = ""
-            manifestPlaceholders["appName"] = "Butterfly Nightly"
+            manifestPlaceholders["appName"] = "Vulture Notes Nightly"
         }
         create("nightly") {
             dimension = "default"
-            applicationIdSuffix = ".nightly"
-            manifestPlaceholders["appName"] = "Butterfly Nightly"
+            applicationIdSuffix = ""
+            manifestPlaceholders["appName"] = "Vulture Notes Nightly"
         }
     }
 
@@ -59,7 +59,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.linwood.butterfly"
+        applicationId = "ru.tgrk.vulturenotes"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

@@ -27,7 +27,7 @@ NoteData decodeNoteData(Uint8List data) => .fromData(data);
 Uint8List encodeNoteFile(NoteFile file) => file.data;
 NoteFile decodeNoteFile(Uint8List data) => NoteFile(data);
 
-const butterflySubDirectory = '/Linwood/Butterfly';
+const butterflySubDirectory = '/VultureNotes';
 
 String? overrideButterflyDirectory;
 

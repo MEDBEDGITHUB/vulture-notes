@@ -1,11 +1,11 @@
-name: butterfly
+name: vulture-notes
 grade: stable
-adopt-info: butterfly
-icon: linux/debian/usr/share/icons/hicolor/256x256/apps/dev.linwood.butterfly.png
+adopt-info: vulture-notes
+icon: linux/debian/usr/share/icons/hicolor/256x256/apps/ru.tgrk.vulturenotes.png
 base: core26
 confinement: strict
 compression: lzo
-title: 'Linwood Butterfly' #For future, if changes needed, it can be easily done from here
+title: 'Vulture Notes' #For future, if changes needed, it can be easily done from here
 issues: https://github.com/LinwoodDev/Butterfly/issues #for metadata
 website: https://github.com/LinwoodDev/Butterfly #for metadata in gnome-software, kde-discover
 license: AGPL-3.0 #for metadata
@@ -13,16 +13,16 @@ platforms:
   amd64:
   arm64:
 apps:
-  butterfly:
-    command: butterfly
+  vulture-notes:
+    command: vulture-notes
     extensions: [gnome]
     plugs:
       - home
       - network
       - optical-drive
       - removable-media
-    common-id: dev.linwood.butterfly
-    desktop: meta/gui/butterfly.desktop
+    common-id: ru.tgrk.vulturenotes
+    desktop: meta/gui/vulture-notes.desktop
 
 parts:
   flutter-git:
@@ -49,7 +49,7 @@ parts:
       - ninja-build
       - unzip
     override-prime: ''
-  butterfly:
+  vulture-notes:
     after: [ flutter-git ]
     plugin: nil
     #plugin: flutter
@@ -74,19 +74,19 @@ parts:
       craftctl set version="${version%%+*}"
       flutter pub get
       flutter build linux --release --verbose --target lib/main.dart
-      bundle_dir=$(find build/linux -type f -path '*/release/bundle/butterfly' -printf '%h\n' -quit)
+      bundle_dir=$(find build/linux -type f -path '*/release/bundle/vulture-notes' -printf '%h\n' -quit)
       if [ -z "$bundle_dir" ]; then
         echo "Flutter Linux bundle was not found under $(pwd)/build/linux" >&2
         exit 1
       fi
       cp -a "$bundle_dir"/. "$CRAFT_PART_INSTALL/"
       mkdir -p "$CRAFT_PART_INSTALL/metainfo"
-      cp -a linux/debian/usr/share/metainfo/dev.linwood.butterfly.appdata.xml "$CRAFT_PART_INSTALL/metainfo/"
+      cp -a linux/debian/usr/share/metainfo/ru.tgrk.vulturenotes.appdata.xml "$CRAFT_PART_INSTALL/metainfo/"
       mkdir -p "$CRAFT_PART_INSTALL/meta/gui"
-      cp -a linux/debian/usr/share/applications/dev.linwood.butterfly.desktop "$CRAFT_PART_INSTALL/meta/gui/butterfly.desktop"
+      cp -a linux/debian/usr/share/applications/vulture-notes.desktop "$CRAFT_PART_INSTALL/meta/gui/vulture-notes.desktop"
       mkdir -p "$CRAFT_PART_INSTALL/usr/share/icons"
       cp -a linux/debian/usr/share/icons/hicolor "$CRAFT_PART_INSTALL/usr/share/icons/"
     stage-packages:
       - libsecret-1-0
       - libjsoncpp26
-    parse-info: [ metainfo/dev.linwood.butterfly.appdata.xml ]
+    parse-info: [ metainfo/ru.tgrk.vulturenotes.appdata.xml ]

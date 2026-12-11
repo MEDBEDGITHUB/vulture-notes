@@ -162,6 +162,7 @@ dev_dependencies:
 # following page: https://dart.dev/tools/pub/pubspec
 # The following section is specific to Flutter.
 flutter:
+  default-flavor: production
   generate: true
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -223,9 +224,9 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/custom-fonts/#from-packages
 msix_config:
-  display_name: Linwood Butterfly
-  publisher_display_name: Linwood Development
-  identity_name: LinwoodDevelopment.linwood-butterfly
+  display_name: Vulture Notes
+  publisher_display_name: Tgrk
+  identity_name: Tgrk.VultureNotes
   logo_path: images/logo.png
   capabilities: internetClientServer, webcam, documentsLibrary
   languages: en-us, af, ar, ca, cs, da, de, el, es, fi, fr, he, hi, hu, id, it, ja, ko, nl, no, pl, pt-br, pt, ro, ru, sr-Latn, sv, th, tr, uk, vi, zh-Hans, zh-Hant

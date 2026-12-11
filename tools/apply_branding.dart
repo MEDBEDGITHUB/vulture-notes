@@ -27,10 +27,7 @@ void main(List<String> arguments) {
   switch (platform) {
     case 'windows':
       _replaceAll(_file(appRoot, 'pubspec.yaml'), {
-        'display_name: Linwood Butterfly':
-            'display_name: Linwood Butterfly Nightly',
-        'identity_name: LinwoodDevelopment.linwood-butterfly':
-            'identity_name: LinwoodDevelopment.linwood-butterfly-nightly',
+        'display_name: Vulture Notes': 'display_name: Vulture Notes Nightly',
         'logo_path: images/logo.png': 'logo_path: images/nightly.png',
       });
     case 'linux':
@@ -40,29 +37,26 @@ void main(List<String> arguments) {
           _file(
             appRoot,
             'linux/debian/usr/share/icons/hicolor/$size'
-            'x$size/apps/dev.linwood.butterfly.png',
+            'x$size/apps/ru.tgrk.vulturenotes.png',
           ),
         );
       }
       _replaceAll(
         _file(
           appRoot,
-          'linux/debian/usr/share/applications/dev.linwood.butterfly.desktop',
+          'linux/debian/usr/share/applications/vulture-notes.desktop',
         ),
-        {'Name=Linwood Butterfly': 'Name=Linwood Butterfly Nightly'},
+        {'Name=Vulture Notes': 'Name=Vulture Notes Nightly'},
       );
       _replaceAll(
         _file(
           appRoot,
-          'linux/debian/usr/share/metainfo/dev.linwood.butterfly.appdata.xml',
+          'linux/debian/usr/share/metainfo/ru.tgrk.vulturenotes.appdata.xml',
         ),
-        {
-          '<name>Linwood Butterfly</name>':
-              '<name>Linwood Butterfly Nightly</name>',
-        },
+        {'<name>Vulture Notes</name>': '<name>Vulture Notes Nightly</name>'},
       );
-      _replaceAll(_file(appRoot, 'linux/rpm/linwood-butterfly.desktop'), {
-        'Name=Linwood Butterfly': 'Name=Linwood Butterfly Nightly',
+      _replaceAll(_file(appRoot, 'linux/rpm/vulture-notes.desktop'), {
+        'Name=Vulture Notes': 'Name=Vulture Notes Nightly',
         'images/logo.svg': 'images/nightly.svg',
       });
     case 'macos':
@@ -77,10 +71,8 @@ void main(List<String> arguments) {
         );
       }
       _replaceAll(_file(appRoot, 'macos/Runner/Configs/AppInfo.xcconfig'), {
-        'PRODUCT_BUNDLE_IDENTIFIER = dev.linwood.butterfly':
-            'PRODUCT_BUNDLE_IDENTIFIER = dev.linwood.butterfly.nightly',
-        'APP_DISPLAY_NAME = Linwood Butterfly':
-            'APP_DISPLAY_NAME = Linwood Butterfly Nightly',
+        'APP_DISPLAY_NAME = Vulture Notes':
+            'APP_DISPLAY_NAME = Vulture Notes Nightly',
       });
     case 'ios':
       _copy(
@@ -91,18 +83,15 @@ void main(List<String> arguments) {
         ),
       );
       _replaceAll(_file(appRoot, 'ios/Runner/Info.plist'), {
-        '<string>Butterfly</string>': '<string>Butterfly Nightly</string>',
-      });
-      _replaceAll(_file(appRoot, 'ios/Runner.xcodeproj/project.pbxproj'), {
-        'PRODUCT_BUNDLE_IDENTIFIER = dev.linwood.butterfly;':
-            'PRODUCT_BUNDLE_IDENTIFIER = dev.linwood.butterfly.nightly;',
+        '<string>Vulture Notes</string>':
+            '<string>Vulture Notes Nightly</string>',
       });
     default:
       stderr.writeln('Unsupported branding platform: $platform');
       exitCode = 64;
       return;
   }
-  stdout.writeln('Applied Butterfly Nightly branding for $platform.');
+  stdout.writeln('Applied Vulture Notes Nightly branding for $platform.');
 }
 
 File _file(Directory root, String relativePath) =>

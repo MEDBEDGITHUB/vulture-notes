@@ -234,7 +234,7 @@
   },
   "backupConnection": "Zálohovat připojení",
   "automaticBackups": "Automatické zálohy",
-  "automaticBackupsDescription": "Vytváří zálohování při běhu Butterfly",
+  "automaticBackupsDescription": "Vytváří zálohování při běhu Vulture Notes",
   "backupInterval": "Interval zálohování",
   "backupNow": "Zálohovat nyní",
   "lastBackup": "Poslední záloha",
@@ -474,7 +474,7 @@
   "@text": {
     "description": "Text tool"
   },
-  "welcome": "Vítej v Linwood Butterfly {codeName}",
+  "welcome": "Vítej v Vulture Notes {codeName}",
   "@welcome": {
     "placeholders": {
       "codeName": {
@@ -611,10 +611,10 @@
   },
   "webDavUrlDescription": "Zkopírujte úplnou webDAV adresu od poskytovatele úložiště. Pro Nextcloud otevřete nastavení souborů a zkopírujte URL WebDAV.\n\nPříklad: https://cloud.example.com/remote.php/dav/files/USERNAME/",
   "connectionUsernameDescription": "Zadejte přihlašovací jméno pro váš webDAV účet. Pro Nextcloud URL končící v /files/USERNAME/, použijte hodnotu zobrazenou místo USERNAME.",
-  "connectionPasswordDescription": "Použijte své WebDAV heslo nebo heslo aplikace od poskytovatele. Pro Nextcloud, otevřete osobní nastavení → Bezpečnost, vytvořte heslo aplikace s názvem Butterfly a vložte jej zde.",
+  "connectionPasswordDescription": "Použijte své WebDAV heslo nebo heslo aplikace od poskytovatele. Pro Nextcloud, otevřete osobní nastavení → Bezpečnost, vytvořte heslo aplikace s názvem Vulture Notes a vložte jej zde.",
   "connectionSyncRootDescription": "Ponechte celý adresář dokumentů k dispozici offline, včetně jeho podsložek. Povolte například přístup ke všem poznámkám bez připojení k internetu.",
   "deleteConnection": "Odstranit připojení",
-  "deleteConnectionDescription": "Odstranit připojení \"{name}\" z Butterfly? Soubory uložené v tomto připojení nebudou smazány.",
+  "deleteConnectionDescription": "Odstranit připojení \"{name}\" z Vulture Notes? Soubory uložené v tomto připojení nebudou smazány.",
   "@deleteConnectionDescription": {
     "placeholders": {
       "name": {
@@ -637,8 +637,8 @@
   "symmetric": "Symetrický",
   "perSide": "Na straně",
   "directory": "Adresář",
-  "connectionNameDescription": "Vyberte název pro rozpoznání tohoto připojení v Butterfly. Nepřejmenuje žádné složky na vašem zařízení nebo serveru.\n\nPříklad: Nextcloud.",
-  "connectionDirectoryDescription": "Vyberte základní složku v úložišti WebDAV, například Butterfly. Poznámky jsou ve výchozím nastavení uloženy v podsložce Dokumenty. Změňte názvy podsložek v pokročilých složkách.",
+  "connectionNameDescription": "Vyberte název pro rozpoznání tohoto připojení v Vulture Notes. Nepřejmenuje žádné složky na vašem zařízení nebo serveru.\n\nPříklad: Nextcloud.",
+  "connectionDirectoryDescription": "Vyberte základní složku v úložišti WebDAV, například Vulture Notes. Poznámky jsou ve výchozím nastavení uloženy v podsložce Dokumenty. Změňte názvy podsložek v pokročilých složkách.",
   "localConnectionDirectoryDescription": "Vyberte základní složku na tomto zařízení pomocí tlačítka složky, nebo zadejte celou cestu, například /path/to/folder nebo C:\\path\\to\\folder. Poznámky jsou ve výchozím nastavení uloženy v podsložce Dokumenty. Změňte názvy podsložek v pokročilých složkách.",
   "connectionPathDescription": "Zvolte, kde chcete uložit tento typ obsahu. Například dokumenty používají podsložku základní složky, . používá základní složku a zakázá prázdnou hodnotu tohoto typu. Můžete také zadat celou cestu. Pro lokální připojení bez základní složky každý povolený typ potřebuje úplnou cestu.",
   "connectionPathRequired": "Vyberte absolutní základní složku nebo použijte absolutní cesty pro povolené typy adresářů",
@@ -669,7 +669,7 @@
     "description": "Release channel"
   },
   "checkForUpdates": "Zkontrolovat aktualizace",
-  "checkForUpdatesWarning": "Při kontrole aktualizací proběhne spojení s webem Butterfly.",
+  "checkForUpdatesWarning": "Při kontrole aktualizací proběhne spojení s webem Vulture Notes.",
   "usingLatestStable": "Používáte nejnovější stabilní verzi",
   "usingLatestNightly": "Používáte nejnovější nightly verzi",
   "currentVersion": "Aktuální verze",
@@ -883,7 +883,7 @@
   },
   "shortcuts": "Zkratky",
   "repeatedTapShortcuts": "Dvojité a trojité kohoutky",
-  "repeatedTapShortcutsDescription": "Přiřazení jakéhokoliv zástupce v této sekci může zpozdit normální kohoutky a začátek kreslení pro odpovídající vstup během kontroly Butterfly pro více klepnutí. Pohyb dostatečně dalece obnoví normální vstup bez čekání na časový limit klepnutí. Nastavte zkratky dvojitého a trojitého klepnutí pro tento vstup na NE pro odstranění tohoto zpoždění.",
+  "repeatedTapShortcutsDescription": "Přiřazení jakéhokoliv zástupce v této sekci může zpozdit normální kohoutky a začátek kreslení pro odpovídající vstup během kontroly Vulture Notes pro více klepnutí. Pohyb dostatečně dalece obnoví normální vstup bez čekání na časový limit klepnutí. Nastavte zkratky dvojitého a trojitého klepnutí pro tento vstup na NE pro odstranění tohoto zpoždění.",
   "middle": "Uprostřed",
   "@middle": {
     "description": "Mouse button"
@@ -1708,9 +1708,9 @@
   "autosaveShowButtonDescription": "Uloží automaticky a zobrazí se také tlačítko uložení.",
   "autosaveDisabledDescription": "Uloží pouze pokud používáte uložený příkaz.",
   "hideCursorWhileDrawingDescription": "Při kreslení skryje kurzor myši, takže nepokrývá tvůj tah.",
-  "onStartupHomeScreenDescription": "Otevře domovskou obrazovku při startu Butterfly",
-  "onStartupLastNoteDescription": "Znovu otevře vaši naposledy použitou poznámku při startu Butterfly",
-  "onStartupNewNoteDescription": "Vytvoří novou poznámku, když začne Butterfly",
+  "onStartupHomeScreenDescription": "Otevře domovskou obrazovku při startu Vulture Notes",
+  "onStartupLastNoteDescription": "Znovu otevře vaši naposledy použitou poznámku při startu Vulture Notes",
+  "onStartupNewNoteDescription": "Vytvoří novou poznámku, když začne Vulture Notes",
   "floatingEditor": "Plovoucí editor",
   "floatingEditorDescription": "Plovoucí editor ovládá plátno na širokých obrazovkách.",
   "smoothNavigationDescription": "Zjednodušením plátna během pohybu panování a přiblížění se cítí plynulé.",
@@ -1719,7 +1719,7 @@
   "verbose": "Verbose",
   "showVerboseLogsDescription": "Obsahuje podrobné diagnostické zprávy v zobrazení logu a konzoli. Tyto zprávy mohou pomoci při řešení problému.",
   "bringMovedElementsToFrontDescription": "Umístí prvek nad překrývající se prvky po přesunutí prvku.",
-  "persistenceDocumentStatesDescription": "Určuje, které části vašeho pracovního prostoru Butterfly si pamatují na každou poznámku, jako je aktuální stránka, zoom a vybraný nástroj.",
+  "persistenceDocumentStatesDescription": "Určuje, které části vašeho pracovního prostoru Vulture Notes si pamatují na každou poznámku, jako je aktuální stránka, zoom a vybraný nástroj.",
   "persistentStatesEnabledDescription": "Ukládat informace o stavu dokumentu mezi relacemi aplikací",
   "persistentStateCurrentPageDescription": "Zapamatovat si aktuální stránku při opětovném otevření souboru",
   "persistentStateViewportDescription": "Pamatovat si pozici zobrazení, přiblížení a otočení pro každou stránku",
@@ -1735,8 +1735,8 @@
   "contentViewportDescription": "Omezuje, jak daleko se dostanete od obsahu poznámky.",
   "limitViewportPositiveDescription": "Udržuje plátno v oblasti vpravo a pod výchozím bodem.",
   "startInFullScreenDescription": "Otevře tlačítko v režimu celé obrazovky, pokud je podporováno.",
-  "designDescription": "Změní celkový vizuální styl Butterfly bez změny, zda aplikace používá světlé nebo tmavé barvy.",
-  "platformThemeDescription": "Umožňuje používat stolní nebo mobilní rozvržení místo rozvržení Butterfly obvykle volí vaše zařízení.",
+  "designDescription": "Změní celkový vizuální styl Vulture Notes bez změny, zda aplikace používá světlé nebo tmavé barvy.",
+  "platformThemeDescription": "Umožňuje používat stolní nebo mobilní rozvržení místo rozvržení Vulture Notes obvykle volí vaše zařízení.",
   "densityDescription": "Změní mezery a velikost prvků rozhraní. Nemění to velikost obsahu poznámek.",
   "highContrastDescription": "Používá silnější rozdíly v barvách pro snadnější rozlišení ovládacích prvků a textu.",
   "nativeTitleBarDescription": "Používá hlavní lištu standardního operačního systému místo motocyklového titulkového řádku.",
@@ -1745,7 +1745,7 @@
   "optionsPanelPositionDescription": "Zvolte, zda se možnosti nástroje zobrazí nad nebo pod plátno.",
   "simpleToolbarVisibilityDescription": "Určuje, kdy se při úpravách poznámky objeví menší, zjednodušený nástrojový řádek.",
   "penOnlyInputDescription": "Zabraňuje náhodným značkám z vaší ruky nebo myši výběrem, kdy může kreslit pouze perus.",
-  "showPenOnlyToggleDescription": "Zobrazí rychlý přepínač v editoru po rozpoznání stylu Butterfly .",
+  "showPenOnlyToggleDescription": "Zobrazí rychlý přepínač v editoru po rozpoznání stylu Vulture Notes .",
   "ignorePressureDescription": "Určuje, zda tlak stylusu mění a funguje kolem nepřesných hodnot tlaku z některých stylů.",
   "moveOnGestureDescription": "Umožňuje vícenásobné dotykové gesta přesunout plátno místo interakce s obsahem poznámek.",
   "spreadPagesDescription": "Rozdělí vícestránkové importy na samostatné stránky poznámek namísto umístění vše na jednu stránku.",
