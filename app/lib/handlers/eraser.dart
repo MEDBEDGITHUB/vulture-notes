@@ -102,9 +102,11 @@ class EraserHandler extends Handler<EraserTool> {
   Offset? _currentPos;
   final Map<String, List<PadElement>> _pendingChanges = {};
   final Set<String> _erased = {};
+  final EraserFilterController _filterController;
   DocumentBloc? _bloc;
 
-  EraserHandler(super.data);
+  EraserHandler(super.data, {EraserFilterController? filterController})
+    : _filterController = filterController ?? EraserFilterController.instance;
 
   @override
   Future<void> onPointerDown(
@@ -230,8 +232,10 @@ class EraserHandler extends Handler<EraserTool> {
     );
     // Resetting input or switching tools invalidates an in-flight ray cast.
     if (gesture.cancelled) return;
-    var elements = ray.map((e) => e.element);
-    if (!data.eraseElements) elements = elements.where((e) => e.isStroke());
+    final filter = _filterController.value;
+    final elements = ray
+        .map((e) => e.element)
+        .where((e) => filter.matches(e, eraseElements: data.eraseElements));
 
     switch (data.mode) {
       case .stroke:

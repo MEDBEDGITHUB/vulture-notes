@@ -12,12 +12,14 @@ import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/theme.dart';
 import 'package:butterfly/view_painter.dart';
+import 'package:butterfly/views/home/paper_settings_sheet.dart';
 import 'package:butterfly/views/main.dart';
 import 'package:butterfly/views/view.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -138,6 +140,24 @@ void main() {
         2,
       );
     });
+
+    test(
+      'combinedPagedBounds covers all paged areas including vertical gaps',
+      () {
+        expect(PaperSettings.combinedPagedBounds(const []), isNull);
+
+        final page1 = PaperSettings.ensureInitialPagedAreas(const []).single;
+        final page2 = PaperSettings.createNextPagedArea([page1]);
+        final page3 = PaperSettings.createNextPagedArea([page1, page2]);
+
+        final bounds = PaperSettings.combinedPagedBounds([page1, page2, page3]);
+        expect(bounds, isNotNull);
+        expect(bounds!.left, 0.0);
+        expect(bounds.top, 0.0);
+        expect(bounds.right, kPagedA4Width);
+        expect(bounds.bottom, page3.position.y + kPagedA4Height);
+      },
+    );
   });
 
   group('Paged Mode — ViewPainter, Page Counter Pill, Pull-Up & Mode Switch', () {
@@ -510,5 +530,225 @@ void main() {
         );
       },
     );
+
+    test('DocumentBloc.isInBounds allows Page 1, Page 2, Page 3 and rejects gaps and desk', () async {
+      final page1 = PaperSettings.ensureInitialPagedAreas(const []).single;
+      final page2 = PaperSettings.createNextPagedArea([page1]);
+      final page3 = PaperSettings.createNextPagedArea([page1, page2]);
+      final pagedPage = createPagedDocumentPage(areas: [page1, page2, page3]);
+      final doc = DocumentDefaults.createDocument(name: 'Multi Page');
+      final realTransform = TransformCubit(1.0);
+      final realController = EditorController(
+        settingsCubit,
+        realTransform,
+        const CameraViewport.unbaked(),
+      );
+      final realBloc = DocumentBloc(
+        fileSystem,
+        realController,
+        windowCubit,
+        doc,
+        AssetLocation.local(''),
+        null,
+        pagedPage,
+        'Page 1',
+      );
+      addTearDown(() async {
+        await realBloc.close();
+        await realController.close();
+        await realTransform.close();
+      });
+
+      // Inside Page 1, Page 2, and Page 3.
+      expect(realBloc.isInBounds(const Offset(100, 100)), isTrue);
+      expect(realBloc.isInBounds(Offset(400, page2.position.y + 200)), isTrue);
+      expect(realBloc.isInBounds(Offset(400, page3.position.y + 500)), isTrue);
+
+      // In the vertical 48px gap between Page 1 and Page 2, and between Page 2 and Page 3.
+      expect(
+        realBloc.isInBounds(const Offset(400, kPagedA4Height + 24)),
+        isFalse,
+      );
+      expect(
+        realBloc.isInBounds(
+          Offset(400, page2.position.y + kPagedA4Height + 24),
+        ),
+        isFalse,
+      );
+
+      // On the desk outside horizontal page bounds and below Page 3.
+      expect(realBloc.isInBounds(const Offset(-20, 200)), isFalse);
+      expect(
+        realBloc.isInBounds(const Offset(kPagedA4Width + 20, 200)),
+        isFalse,
+      );
+      expect(
+        realBloc.isInBounds(
+          Offset(400, page3.position.y + kPagedA4Height + 100),
+        ),
+        isFalse,
+      );
+    });
+
+    testWidgets(
+      '1-finger panning across Page 1 -> Page 2 -> Page 3 stays on Page 2/3 without snapping back',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final page1 = PaperSettings.ensureInitialPagedAreas(const []).single;
+        final page2 = PaperSettings.createNextPagedArea([page1]);
+        final page3 = PaperSettings.createNextPagedArea([page1, page2]);
+        emitPage(createPagedDocumentPage(areas: [page1, page2, page3]));
+
+        // Start near Page 2 with Page 1 pinned as currentArea (saved doc case).
+        expect(currentState.currentArea?.name, 'Page 1');
+        transformCubit.teleport(Offset(0, page2.position.y), 1.0);
+
+        await tester.pumpWidget(buildPagedHarness());
+        await tester.pumpAndSettle();
+
+        // 1-finger touch drag upward by 400 lp to pan further down toward Page 3.
+        final gesture = await tester.startGesture(
+          const Offset(640, 600),
+          kind: PointerDeviceKind.touch,
+        );
+        await tester.pump();
+        await gesture.moveBy(const Offset(0, -200));
+        await tester.pump();
+        await gesture.moveBy(const Offset(0, -200));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        // Camera must remain down in Page 2/3 range — never snapped back to Page 1!
+        expect(transformCubit.state.position.dy, greaterThan(page2.position.y));
+      },
+    );
+
+    testWidgets(
+      'pinch-zoom-out near bottom does NOT trigger pull-up indicator or page creation',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        // Start right at the bottom edge of Page 1 (overscroll == 0).
+        transformCubit.teleport(const Offset(0, 323), 1.0);
+
+        await tester.pumpWidget(buildPagedHarness());
+        await tester.pumpAndSettle();
+
+        // Two-finger pinch-zoom-out near the bottom of Page 1.
+        final finger1 = await tester.startGesture(
+          const Offset(440, 400),
+          kind: PointerDeviceKind.touch,
+        );
+        final finger2 = await tester.startGesture(
+          const Offset(840, 400),
+          kind: PointerDeviceKind.touch,
+        );
+        await tester.pump();
+
+        // Pinch fingers inward (scale < 1.0) while also drifting slightly up.
+        await finger1.moveBy(const Offset(120, -60));
+        await finger2.moveBy(const Offset(-120, -60));
+        await tester.pump();
+        await finger1.moveBy(const Offset(60, -60));
+        await finger2.moveBy(const Offset(-60, -60));
+        await tester.pump();
+
+        expect(find.byKey(const Key('paged-pull-up-indicator')), findsNothing);
+
+        await finger1.up();
+        await finger2.up();
+        await tester.pumpAndSettle();
+
+        expect(dispatchedEvents.whereType<AreasCreated>(), isEmpty);
+        expect(currentState.page.areas, hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'pull-up on Page 2 appends exactly one Page 3 at y = maxBottom + 48',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final page1 = PaperSettings.ensureInitialPagedAreas(const []).single;
+        final page2 = PaperSettings.createNextPagedArea([page1]);
+        emitPage(createPagedDocumentPage(areas: [page1, page2]));
+
+        // Position camera at exact bottom edge of Page 2:
+        // page2 bottom = 1171 + 1123 = 2294; viewport height = 800 -> y = 1494.
+        final page2Bottom = page2.position.y + kPagedA4Height;
+        transformCubit.teleport(Offset(0, page2Bottom - 800), 1.0);
+
+        await tester.pumpWidget(buildPagedHarness());
+        await tester.pumpAndSettle();
+
+        final gesture = await tester.startGesture(
+          const Offset(640, 600),
+          kind: PointerDeviceKind.touch,
+        );
+        await tester.pump();
+        await gesture.moveBy(const Offset(0, -60));
+        await tester.pump();
+        await gesture.moveBy(const Offset(0, -80));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        final areaEvents = dispatchedEvents.whereType<AreasCreated>().toList();
+        expect(areaEvents, hasLength(1));
+        final addedArea = areaEvents.single.areas.single.area!;
+        expect(addedArea.name, 'Page 3');
+        expect(addedArea.position.y, page2Bottom + kPagedVerticalGap);
+        expect(currentState.page.areas, hasLength(3));
+      },
+    );
+
+    test('rapid applyPaperSettingsToDocumentBloc calls do not dispatch duplicate Page 1 AreasCreated', () {
+      // Simulate an infinite page with no areas yet and a bloc whose
+      // sequential AreasCreated has not updated state.page.areas yet.
+      final emptyBloc = _MockDocumentBloc();
+      final emptyDispatched = <DocumentEvent>[];
+      final emptyPage = const DocumentPage(areas: []);
+      final emptyState = DocumentLoadSuccess(
+        DocumentDefaults.createDocument(name: 'Rapid Settings'),
+        page: emptyPage,
+        pageName: 'Page 1',
+        fileSystem: fileSystem,
+        windowCubit: windowCubit,
+      );
+      when(() => emptyBloc.state).thenReturn(emptyState);
+      when(() => emptyBloc.add(any())).thenAnswer((invocation) {
+        emptyDispatched.add(
+          invocation.positionalArguments.first as DocumentEvent,
+        );
+      });
+
+      // Simulate rapid slider & swatch updates while AreasCreated is still in flight.
+      for (final cellSize in [24.0, 32.0, 40.0, 48.0, 56.0]) {
+        applyPaperSettingsToDocumentBloc(
+          emptyBloc,
+          PaperSettings(
+            layoutMode: CanvasLayoutMode.paged,
+            pattern: PaperPattern.grid,
+            cellSize: cellSize,
+          ),
+        );
+      }
+
+      final createdEvents = emptyDispatched.whereType<AreasCreated>().toList();
+      expect(createdEvents, hasLength(1));
+      expect(createdEvents.single.areas, hasLength(1));
+      expect(createdEvents.single.areas.single.area?.name, 'Page 1');
+    });
   });
 }

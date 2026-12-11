@@ -8,6 +8,13 @@ import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+/// Tracks pages with an in-flight initial paged `AreasCreated` event per
+/// [DocumentBloc] so rapid slider/swatch updates never dispatch duplicate
+/// `Page 1` creations before the first sequential event completes.
+final Expando<Set<String>> _pendingInitialPagedAreaPages = Expando<Set<String>>(
+  'pendingInitialPagedAreaPages',
+);
+
 /// Applies [settings] live to the currently loaded page in [bloc]:
 /// - Replaces (or prepends) the primary [TextureBackground] with
 ///   `settings.toBackground()`, preserving any other backgrounds (e.g. PDF/image).
@@ -36,8 +43,14 @@ void applyPaperSettingsToDocumentBloc(
     DocumentBackgroundsChanged(nextBackgrounds, pageName: state.pageName),
   );
 
+  final pendingPages = _pendingInitialPagedAreaPages[bloc] ??= <String>{};
+  if (state.page.areas.isNotEmpty) {
+    pendingPages.remove(state.pageName);
+    return;
+  }
+
   if (settings.layoutMode == CanvasLayoutMode.paged &&
-      state.page.areas.isEmpty) {
+      pendingPages.add(state.pageName)) {
     final initialAreas = PaperSettings.ensureInitialPagedAreas(
       state.page.areas,
     );

@@ -77,6 +77,7 @@ class _LoadedViewportState extends State<_LoadedViewport>
   double _pullStartOverscroll = 0;
   double _pullOverscroll = 0;
   bool _pullReadyToAdd = false;
+  bool _pullPageAdded = false;
 
   late final AnimationController _panAnimationController;
   Animation<Offset>? _panAnimation;
@@ -108,10 +109,12 @@ class _LoadedViewportState extends State<_LoadedViewport>
     _panAnimation = null;
   }
 
-  void _beginPullUpTracking(EditorController cubit) {
+  void _beginPullUpTracking(EditorController cubit, ScaleStartDetails details) {
     _stopPanAnimation();
-    final state = widget.state;
+    _pullPageAdded = false;
+    final state = widget.bloc.state;
     if (state is! DocumentLoadSuccess ||
+        details.pointerCount != 1 ||
         cubit.saveCubit.state.embedding?.editable == false ||
         !PaperSettings.isPagedMode(state.page)) {
       _resetPullUpState();
@@ -136,8 +139,16 @@ class _LoadedViewportState extends State<_LoadedViewport>
     }
   }
 
-  void _updatePullUpOverscroll() {
-    if (!mounted || !_pullGestureActive) return;
+  void _updatePullUpOverscroll(ScaleUpdateDetails details) {
+    if (!mounted || !_pullGestureActive || _pullPageAdded) return;
+    // Never track pull-up page creation during multi-touch, pinch-zoom, or
+    // tool-handled drawing gestures.
+    if (details.pointerCount != 1 ||
+        (details.scale - 1.0).abs() >= 0.01 ||
+        widget.input._isHandlerGesture) {
+      _resetPullUpState();
+      return;
+    }
     final docState = widget.bloc.state;
     if (docState is! DocumentLoadSuccess ||
         !PaperSettings.isPagedMode(docState.page)) {
@@ -345,21 +356,31 @@ class _LoadedViewportState extends State<_LoadedViewport>
         ScaleGestureRecognizer: bind(ScaleGestureRecognizer.new, (recognizer) {
           recognizer.dragStartBehavior = .start;
           recognizer.onStart = (details) {
-            _beginPullUpTracking(cubit);
+            _beginPullUpTracking(cubit, details);
             widget.input.handleScaleStart(details, pointerInput);
           };
           recognizer.onUpdate = (details) {
             widget.input
                 .handleScaleUpdate(details, pointerInput)
-                .whenComplete(_updatePullUpOverscroll);
+                .whenComplete(() => _updatePullUpOverscroll(details));
           };
           recognizer.onEnd = (details) {
-            final shouldAddPage = _pullGestureActive && _pullReadyToAdd;
+            final shouldAddPage =
+                _pullGestureActive && _pullReadyToAdd && !_pullPageAdded;
+            if (shouldAddPage) {
+              _pullPageAdded = true;
+            }
             _resetPullUpState();
-            widget.input.handleScaleEnd(details, pointerInput).whenComplete(() {
-              if (!mounted || !shouldAddPage) return;
-              _appendNextPagedAreaAndScroll();
-            });
+            widget.input
+                .handleScaleEnd(
+                  details,
+                  pointerInput,
+                  suppressSlide: shouldAddPage,
+                )
+                .whenComplete(() {
+                  if (!mounted || !shouldAddPage) return;
+                  _appendNextPagedAreaAndScroll();
+                });
           };
         }),
       },

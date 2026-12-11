@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:butterfly/api/file_system.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ComponentsToolbarView extends StatefulWidget
     implements PreferredSizeWidget {
@@ -275,9 +277,89 @@ Future<StampTool?> showStampPickerPopover(
   );
 }
 
+/// Stable persistence key for a single stamp inside a pack.
+String stampPinKey(PackItem<ButterflyComponent> item) =>
+    '${item.namespace}/${item.key}';
+
+/// Persists pinned/favorite stamp keys in [SharedPreferences] under
+/// `'vulture_pinned_stamps'` with a safe in-memory fallback for tests.
+class PinnedStampsStore {
+  static const String prefsKey = 'vulture_pinned_stamps';
+
+  static final ValueNotifier<List<String>> pinnedKeys =
+      ValueNotifier<List<String>>(const []);
+  static bool _loaded = false;
+
+  static Future<void> ensureLoaded() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(prefsKey);
+      if (saved != null && pinnedKeys.value.isEmpty) {
+        pinnedKeys.value = List<String>.unmodifiable(saved);
+      }
+    } catch (_) {
+      // Safe in-memory fallback when SharedPreferences is unavailable.
+    }
+  }
+
+  static bool isPinned(String key) => pinnedKeys.value.contains(key);
+
+  static Future<void> toggle(String key) async {
+    final next = List<String>.from(pinnedKeys.value);
+    if (next.contains(key)) {
+      next.remove(key);
+    } else {
+      next.add(key);
+    }
+    pinnedKeys.value = List<String>.unmodifiable(next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(prefsKey, next);
+    } catch (_) {
+      // Safe in-memory fallback when SharedPreferences is unavailable.
+    }
+  }
+
+  @visibleForTesting
+  static void resetForTest({List<String> initial = const []}) {
+    _loaded = false;
+    pinnedKeys.value = List<String>.unmodifiable(initial);
+  }
+}
+
+Future<List<PackItem<ButterflyComponent>>> _loadStampComponents({
+  required Brightness brightness,
+  required PackFileSystem? packSystem,
+}) async {
+  final packComponents = <PackItem<ButterflyComponent>>[];
+  final bundled = await loadBundledPacks(brightness: brightness);
+  for (final (namespace, pack) in bundled) {
+    final components = pack
+        .getNamedComponents()
+        .map((e) => e.toPack(pack, namespace))
+        .toList();
+    packComponents.addAll(components);
+  }
+  if (packSystem != null) {
+    final files = await packSystem.getFiles();
+    for (final file in files) {
+      final pack = file.data;
+      if (pack == null) continue;
+      final components = pack
+          .getNamedComponents()
+          .map((e) => e.toPack(pack, file.pathWithoutLeadingSlash))
+          .toList();
+      packComponents.addAll(components);
+    }
+  }
+  return packComponents;
+}
+
 /// Reusable Notewise-styled stamp picker popover with pack tabs, compact
-/// search, optional pin/detach action, and a 4-column grid of SVG thumbnails
-/// with readable 1-line labels.
+/// search, optional pin/detach action, pinned favorites strip, and a 4-column
+/// grid of SVG thumbnails with readable 1-line labels.
 class StampPickerPopover extends StatelessWidget {
   final StampTool currentTool;
   final ValueChanged<StampTool> onSelected;
@@ -298,29 +380,29 @@ class StampPickerPopover extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 440, maxHeight: 500),
+      constraints: const BoxConstraints(maxWidth: 340, maxHeight: 380),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.surface,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: colors.border),
           boxShadow: notewisePillShadow(colors),
         ),
         child: Material(
           type: MaterialType.transparency,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
+                padding: const EdgeInsets.fromLTRB(12, 7, 6, 5),
                 child: Row(
                   children: [
                     PhosphorIcon(
                       PhosphorIconsLight.stamp,
-                      size: 16,
+                      size: 15,
                       color: colors.textSecondary,
                     ),
                     const SizedBox(width: kSpace2),
@@ -328,7 +410,7 @@ class StampPickerPopover extends StatelessWidget {
                       child: Text(
                         l10n.stamp,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: colors.textPrimary,
                         ),
@@ -339,13 +421,13 @@ class StampPickerPopover extends StatelessWidget {
                         key: const Key('stamp-picker-pin-button'),
                         tooltip: l10n.pin,
                         constraints: const BoxConstraints.tightFor(
-                          width: 30,
-                          height: 30,
+                          width: 28,
+                          height: 28,
                         ),
                         padding: EdgeInsets.zero,
                         icon: PhosphorIcon(
                           PhosphorIconsLight.pushPin,
-                          size: 17,
+                          size: 16,
                           color: colors.textSecondary,
                         ),
                         onPressed: onPin,
@@ -356,13 +438,13 @@ class StampPickerPopover extends StatelessWidget {
                         tooltip: MaterialLocalizations.of(context)
                             .closeButtonTooltip,
                         constraints: const BoxConstraints.tightFor(
-                          width: 30,
-                          height: 30,
+                          width: 28,
+                          height: 28,
                         ),
                         padding: EdgeInsets.zero,
                         icon: PhosphorIcon(
                           PhosphorIconsLight.x,
-                          size: 16,
+                          size: 15,
                           color: colors.textSecondary,
                         ),
                         onPressed: () => Navigator.of(context).pop(),
@@ -377,8 +459,9 @@ class StampPickerPopover extends StatelessWidget {
                   onSelected: onSelected,
                   fileSystem: fileSystem,
                   crossAxisCount: 4,
-                  gridPadding: 12,
-                  tileIconSize: 40,
+                  gridPadding: 8,
+                  tileIconSize: 28,
+                  compact: true,
                   searchFieldKey: const Key('stamp-picker-search'),
                 ),
               ),
@@ -390,14 +473,19 @@ class StampPickerPopover extends StatelessWidget {
   }
 }
 
-/// Compact detachable, draggable floating stamps panel positioned over the
-/// editor canvas.
+/// Compact detachable, draggable, resizable floating stamps panel positioned
+/// over the editor canvas, with an optional icon-only Mini-Strip mode.
 ///
 /// Stays open when stamps are tapped so users can rapidly place multiple
 /// different stamps (e.g. Chemistry elements) in 1 tap each.
 class FloatingStampsPanel extends StatefulWidget {
-  static const double panelWidth = 260.0;
-  static const double panelMaxHeight = 380.0;
+  static const double panelWidth = 200.0;
+  static const double panelMaxHeight = 280.0;
+  static const double minWidth = 170.0;
+  static const double maxWidth = 360.0;
+  static const double minHeight = 200.0;
+  static const double maxHeight = 480.0;
+  static const double miniStripWidth = 48.0;
 
   final StampTool currentTool;
   final ValueChanged<StampTool> onSelected;
@@ -422,11 +510,47 @@ class FloatingStampsPanel extends StatefulWidget {
 
 class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
   late Offset _position;
+  Size _size = const Size(
+    FloatingStampsPanel.panelWidth,
+    FloatingStampsPanel.panelMaxHeight,
+  );
+  bool _miniStrip = false;
+  String? _selectedPack;
+  PackFileSystem? _packSystem;
+  Brightness? _brightness;
+  Future<List<PackItem<ButterflyComponent>>>? _componentsFuture;
 
   @override
   void initState() {
     super.initState();
     _position = widget.initialPosition;
+    _selectedPack = widget.initialPack;
+    unawaited(PinnedStampsStore.ensureLoaded());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_packSystem == null) {
+      final fs = widget.fileSystem ?? _maybeReadFileSystem(context);
+      _packSystem = fs?.buildPackSystem();
+    }
+    final brightness = Theme.of(context).brightness;
+    if (_brightness != brightness) {
+      _brightness = brightness;
+      _componentsFuture = _loadStampComponents(
+        brightness: brightness,
+        packSystem: _packSystem,
+      );
+    }
+  }
+
+  ButterflyFileSystem? _maybeReadFileSystem(BuildContext context) {
+    try {
+      return context.read<ButterflyFileSystem>();
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -442,15 +566,36 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
         final maxHeight = constraints.maxHeight.isFinite
             ? constraints.maxHeight
             : MediaQuery.sizeOf(context).height;
-        final panelWidth = math
-            .min(FloatingStampsPanel.panelWidth, maxWidth - 16.0)
-            .clamp(180.0, FloatingStampsPanel.panelWidth);
-        final panelHeight = math
-            .min(FloatingStampsPanel.panelMaxHeight, maxHeight - 16.0)
-            .clamp(200.0, FloatingStampsPanel.panelMaxHeight);
-        final minLeft = 8.0;
+
+        if (_miniStrip) {
+          return _buildMiniStrip(
+            context: context,
+            colors: colors,
+            l10n: l10n,
+            maxWidth: maxWidth,
+            maxHeight: maxHeight,
+          );
+        }
+
+        final effectiveMaxWidth = math.max(
+          FloatingStampsPanel.minWidth,
+          math.min(FloatingStampsPanel.maxWidth, maxWidth - 16.0),
+        );
+        final effectiveMaxHeight = math.max(
+          FloatingStampsPanel.minHeight,
+          math.min(FloatingStampsPanel.maxHeight, maxHeight - 16.0),
+        );
+        final panelWidth = _size.width.clamp(
+          FloatingStampsPanel.minWidth,
+          effectiveMaxWidth,
+        );
+        final panelHeight = _size.height.clamp(
+          FloatingStampsPanel.minHeight,
+          effectiveMaxHeight,
+        );
+        const minLeft = 8.0;
         final maxLeft = math.max(minLeft, maxWidth - panelWidth - 8.0);
-        final minTop = 8.0;
+        const minTop = 8.0;
         final maxTop = math.max(minTop, maxHeight - panelHeight - 8.0);
         final clampedLeft = _position.dx.clamp(minLeft, maxLeft);
         final clampedTop = _position.dy.clamp(minTop, maxTop);
@@ -467,92 +612,180 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
                   key: const Key('floating-stamps-panel'),
                   decoration: BoxDecoration(
                     color: colors.surface,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: colors.border),
                     boxShadow: notewisePillShadow(colors),
                   ),
                   child: Material(
                     type: MaterialType.transparency,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(14),
                     clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: Stack(
                       children: [
-                        MouseRegion(
-                          cursor: SystemMouseCursors.grab,
-                          child: GestureDetector(
-                            key: const Key('floating-stamps-drag-handle'),
-                            behavior: HitTestBehavior.opaque,
-                            onPanUpdate: (details) {
-                              setState(() {
-                                _position = Offset(
-                                  (clampedLeft + details.delta.dx).clamp(
-                                    minLeft,
-                                    maxLeft,
-                                  ),
-                                  (clampedTop + details.delta.dy).clamp(
-                                    minTop,
-                                    maxTop,
-                                  ),
-                                );
-                              });
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-                              color: colors.surfaceSunken,
-                              child: Row(
-                                children: [
-                                  PhosphorIcon(
-                                    PhosphorIconsLight.dotsSixVertical,
-                                    size: 16,
-                                    color: colors.textTertiary,
-                                  ),
-                                  const SizedBox(width: kSpace1),
-                                  Expanded(
-                                    child: Text(
-                                      l10n.stamp,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: colors.textPrimary,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            MouseRegion(
+                              cursor: SystemMouseCursors.grab,
+                              child: GestureDetector(
+                                key: const Key('floating-stamps-drag-handle'),
+                                behavior: HitTestBehavior.opaque,
+                                onPanUpdate: (details) {
+                                  setState(() {
+                                    _position = Offset(
+                                      (clampedLeft + details.delta.dx).clamp(
+                                        minLeft,
+                                        maxLeft,
                                       ),
-                                    ),
+                                      (clampedTop + details.delta.dy).clamp(
+                                        minTop,
+                                        maxTop,
+                                      ),
+                                    );
+                                  });
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    8,
+                                    3,
+                                    2,
+                                    3,
                                   ),
-                                  IconButton(
-                                    key: const Key(
-                                      'floating-stamps-close-button',
-                                    ),
-                                    tooltip: l10n.unpin,
-                                    constraints: const BoxConstraints.tightFor(
-                                      width: 28,
-                                      height: 28,
-                                    ),
-                                    padding: EdgeInsets.zero,
-                                    icon: PhosphorIcon(
-                                      PhosphorIconsLight.x,
-                                      size: 15,
-                                      color: colors.textSecondary,
-                                    ),
-                                    onPressed: widget.onClose,
+                                  color: colors.surfaceSunken,
+                                  child: Row(
+                                    children: [
+                                      PhosphorIcon(
+                                        PhosphorIconsLight.dotsSixVertical,
+                                        size: 14,
+                                        color: colors.textTertiary,
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Expanded(
+                                        child: Text(
+                                          l10n.stamp,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        key: const Key(
+                                          'floating-stamps-ministrip-toggle',
+                                        ),
+                                        tooltip: 'Мини-панель',
+                                        constraints:
+                                            const BoxConstraints.tightFor(
+                                              width: 24,
+                                              height: 24,
+                                            ),
+                                        padding: EdgeInsets.zero,
+                                        icon: PhosphorIcon(
+                                          PhosphorIconsLight.arrowsInSimple,
+                                          size: 14,
+                                          color: colors.textSecondary,
+                                        ),
+                                        onPressed: () =>
+                                            setState(() => _miniStrip = true),
+                                      ),
+                                      IconButton(
+                                        key: const Key(
+                                          'floating-stamps-close-button',
+                                        ),
+                                        tooltip: l10n.unpin,
+                                        constraints:
+                                            const BoxConstraints.tightFor(
+                                              width: 24,
+                                              height: 24,
+                                            ),
+                                        padding: EdgeInsets.zero,
+                                        icon: PhosphorIcon(
+                                          PhosphorIconsLight.x,
+                                          size: 14,
+                                          color: colors.textSecondary,
+                                        ),
+                                        onPressed: widget.onClose,
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
-                          ),
+                            Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: colors.border,
+                            ),
+                            Expanded(
+                              child: _StampPickerBody(
+                                currentTool: widget.currentTool,
+                                onSelected: widget.onSelected,
+                                fileSystem: widget.fileSystem,
+                                componentsFuture: _componentsFuture,
+                                selectedPack: _selectedPack,
+                                onPackChanged: (pack) =>
+                                    setState(() => _selectedPack = pack),
+                                crossAxisCount: panelWidth >= 280 ? 4 : 3,
+                                gridPadding: 6,
+                                tileIconSize: 24,
+                                compact: true,
+                                searchFieldKey: const Key(
+                                  'floating-stamps-search',
+                                ),
+                                initialPack: widget.initialPack,
+                              ),
+                            ),
+                          ],
                         ),
-                        Divider(height: 1, thickness: 1, color: colors.border),
-                        Expanded(
-                          child: _StampPickerBody(
-                            currentTool: widget.currentTool,
-                            onSelected: widget.onSelected,
-                            fileSystem: widget.fileSystem,
-                            crossAxisCount: 3,
-                            gridPadding: 8,
-                            tileIconSize: 32,
-                            searchFieldKey: const Key('floating-stamps-search'),
-                            initialPack: widget.initialPack,
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.resizeUpLeftDownRight,
+                            child: GestureDetector(
+                              key: const Key('floating-stamps-resize-handle'),
+                              behavior: HitTestBehavior.opaque,
+                              onPanUpdate: (details) {
+                                final maxAllowedWidth = math.max(
+                                  FloatingStampsPanel.minWidth,
+                                  math.min(
+                                    FloatingStampsPanel.maxWidth,
+                                    maxWidth - clampedLeft - 8.0,
+                                  ),
+                                );
+                                final maxAllowedHeight = math.max(
+                                  FloatingStampsPanel.minHeight,
+                                  math.min(
+                                    FloatingStampsPanel.maxHeight,
+                                    maxHeight - clampedTop - 8.0,
+                                  ),
+                                );
+                                setState(() {
+                                  _size = Size(
+                                    (panelWidth + details.delta.dx).clamp(
+                                      FloatingStampsPanel.minWidth,
+                                      maxAllowedWidth,
+                                    ),
+                                    (panelHeight + details.delta.dy).clamp(
+                                      FloatingStampsPanel.minHeight,
+                                      maxAllowedHeight,
+                                    ),
+                                  );
+                                });
+                              },
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CustomPaint(
+                                  painter: _ResizeHandlePainter(
+                                    colors.textTertiary,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -566,15 +799,282 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
       },
     );
   }
+
+  Widget _buildMiniStrip({
+    required BuildContext context,
+    required NoteColors colors,
+    required AppLocalizations l10n,
+    required double maxWidth,
+    required double maxHeight,
+  }) {
+    const stripWidth = FloatingStampsPanel.miniStripWidth;
+    final maxStripHeight = math.max(120.0, math.min(340.0, maxHeight - 16.0));
+    const minLeft = 8.0;
+    final maxLeft = math.max(minLeft, maxWidth - stripWidth - 8.0);
+    const minTop = 8.0;
+    final maxTop = math.max(minTop, maxHeight - maxStripHeight - 8.0);
+    final clampedLeft = _position.dx.clamp(minLeft, maxLeft);
+    final clampedTop = _position.dy.clamp(minTop, maxTop);
+    final selectedComponent = widget.currentTool.component;
+
+    return Stack(
+      children: [
+        Positioned(
+          left: clampedLeft,
+          top: clampedTop,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: stripWidth,
+              maxWidth: stripWidth,
+              maxHeight: maxStripHeight,
+            ),
+            child: DecoratedBox(
+              key: const Key('floating-stamps-panel'),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: colors.border),
+                boxShadow: notewisePillShadow(colors),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      child: GestureDetector(
+                        key: const Key('floating-stamps-drag-handle'),
+                        behavior: HitTestBehavior.opaque,
+                        onPanUpdate: (details) {
+                          setState(() {
+                            _position = Offset(
+                              (clampedLeft + details.delta.dx).clamp(
+                                minLeft,
+                                maxLeft,
+                              ),
+                              (clampedTop + details.delta.dy).clamp(
+                                minTop,
+                                maxTop,
+                              ),
+                            );
+                          });
+                        },
+                        child: Container(
+                          width: stripWidth,
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          color: colors.surfaceSunken,
+                          child: Center(
+                            child: PhosphorIcon(
+                              PhosphorIconsLight.dotsSixVertical,
+                              size: 14,
+                              color: colors.textTertiary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Divider(height: 1, thickness: 1, color: colors.border),
+                    Flexible(
+                      child: FutureBuilder<List<PackItem<ButterflyComponent>>>(
+                        future: _componentsFuture,
+                        builder: (context, snapshot) {
+                          final allComponents = snapshot.data ?? const [];
+                          return ValueListenableBuilder<List<String>>(
+                            valueListenable: PinnedStampsStore.pinnedKeys,
+                            builder: (context, pinnedKeys, _) {
+                              final byPinKey = {
+                                for (final item in allComponents)
+                                  stampPinKey(item): item,
+                              };
+                              final pinnedItems = [
+                                for (final key in pinnedKeys)
+                                  if (byPinKey[key] != null) byPinKey[key]!,
+                              ];
+                              final List<PackItem<ButterflyComponent>> items;
+                              if (pinnedItems.isNotEmpty) {
+                                items = pinnedItems;
+                              } else {
+                                final packs = <String>{
+                                  for (final item in allComponents)
+                                    item.namespace,
+                                };
+                                var activePack = _selectedPack;
+                                if (activePack == null ||
+                                    !packs.contains(activePack)) {
+                                  if (selectedComponent != null) {
+                                    activePack = allComponents
+                                        .firstWhereOrNull(
+                                          (e) =>
+                                              e.toNamed() == selectedComponent,
+                                        )
+                                        ?.namespace;
+                                  }
+                                  activePack ??= packs.firstOrNull;
+                                }
+                                items = allComponents
+                                    .where((e) => e.namespace == activePack)
+                                    .toList();
+                              }
+
+                              if (items.isEmpty) {
+                                return const SizedBox(height: 24);
+                              }
+
+                              return ListView.separated(
+                                shrinkWrap: true,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 5,
+                                ),
+                                itemCount: items.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 4),
+                                itemBuilder: (context, index) {
+                                  final item = items[index];
+                                  final named = item.toNamed();
+                                  final isSelected = selectedComponent == named;
+                                  return Tooltip(
+                                    message: formatStampLabel(item.key),
+                                    child: DecoratedBox(
+                                      key: Key('mini-strip-stamp-${item.key}'),
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? colors.accentSoft
+                                            : colors.surfaceSunken,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: isSelected
+                                              ? colors.accent
+                                              : colors.border,
+                                          width: isSelected ? 1.5 : 1,
+                                        ),
+                                      ),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: () => widget.onSelected(
+                                          widget.currentTool.copyWith(
+                                            component: named,
+                                          ),
+                                        ),
+                                        child: SizedBox(
+                                          width: 34,
+                                          height: 34,
+                                          child: Center(
+                                            child: ComponentThumbnail(
+                                              component: item.item,
+                                              size: 22,
+                                              fallback: Icon(
+                                                PhosphorIconsLight.selection,
+                                                size: 16,
+                                                color: colors.textSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                    Divider(height: 1, thickness: 1, color: colors.border),
+                    Container(
+                      width: stripWidth,
+                      color: colors.surfaceSunken,
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: const Key('floating-stamps-ministrip-toggle'),
+                            tooltip: 'Развернуть',
+                            constraints: const BoxConstraints.tightFor(
+                              width: 28,
+                              height: 24,
+                            ),
+                            padding: EdgeInsets.zero,
+                            icon: PhosphorIcon(
+                              PhosphorIconsLight.arrowsOutSimple,
+                              size: 14,
+                              color: colors.textSecondary,
+                            ),
+                            onPressed: () => setState(() => _miniStrip = false),
+                          ),
+                          IconButton(
+                            key: const Key('floating-stamps-close-button'),
+                            tooltip: l10n.unpin,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 28,
+                              height: 24,
+                            ),
+                            padding: EdgeInsets.zero,
+                            icon: PhosphorIcon(
+                              PhosphorIconsLight.x,
+                              size: 14,
+                              color: colors.textSecondary,
+                            ),
+                            onPressed: widget.onClose,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ResizeHandlePainter extends CustomPainter {
+  final Color color;
+
+  const _ResizeHandlePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(size.width - 10, size.height - 4),
+      Offset(size.width - 4, size.height - 10),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width - 6, size.height - 4),
+      Offset(size.width - 4, size.height - 6),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ResizeHandlePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _StampPickerBody extends StatefulWidget {
   final StampTool currentTool;
   final ValueChanged<StampTool> onSelected;
   final ButterflyFileSystem? fileSystem;
+  final Future<List<PackItem<ButterflyComponent>>>? componentsFuture;
+  final String? selectedPack;
+  final ValueChanged<String>? onPackChanged;
   final int crossAxisCount;
   final double gridPadding;
   final double tileIconSize;
+  final bool compact;
   final Key? searchFieldKey;
   final String? initialPack;
 
@@ -582,9 +1082,13 @@ class _StampPickerBody extends StatefulWidget {
     required this.currentTool,
     required this.onSelected,
     this.fileSystem,
+    this.componentsFuture,
+    this.selectedPack,
+    this.onPackChanged,
     this.crossAxisCount = 4,
-    this.gridPadding = 12,
-    this.tileIconSize = 40,
+    this.gridPadding = 8,
+    this.tileIconSize = 28,
+    this.compact = false,
     this.searchFieldKey,
     this.initialPack,
   });
@@ -596,15 +1100,16 @@ class _StampPickerBody extends StatefulWidget {
 class _StampPickerBodyState extends State<_StampPickerBody> {
   final TextEditingController _searchController = TextEditingController();
   PackFileSystem? _packSystem;
-  String? _selectedPack;
+  String? _localSelectedPack;
   Brightness? _brightness;
-  Future<List<PackItem<ButterflyComponent>>>? _componentsFuture;
+  Future<List<PackItem<ButterflyComponent>>>? _localComponentsFuture;
 
   @override
   void initState() {
     super.initState();
-    _selectedPack = widget.initialPack;
+    _localSelectedPack = widget.selectedPack ?? widget.initialPack;
     _searchController.addListener(_onSearchChanged);
+    unawaited(PinnedStampsStore.ensureLoaded());
   }
 
   void _onSearchChanged() {
@@ -614,6 +1119,7 @@ class _StampPickerBodyState extends State<_StampPickerBody> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (widget.componentsFuture != null) return;
     if (_packSystem == null) {
       final fs = widget.fileSystem ?? _maybeReadFileSystem(context);
       _packSystem = fs?.buildPackSystem();
@@ -621,7 +1127,10 @@ class _StampPickerBodyState extends State<_StampPickerBody> {
     final brightness = Theme.of(context).brightness;
     if (_brightness != brightness) {
       _brightness = brightness;
-      _componentsFuture = _loadComponents(brightness);
+      _localComponentsFuture = _loadStampComponents(
+        brightness: brightness,
+        packSystem: _packSystem,
+      );
     }
   }
 
@@ -631,34 +1140,6 @@ class _StampPickerBodyState extends State<_StampPickerBody> {
     } catch (_) {
       return null;
     }
-  }
-
-  Future<List<PackItem<ButterflyComponent>>> _loadComponents(
-    Brightness brightness,
-  ) async {
-    final packComponents = <PackItem<ButterflyComponent>>[];
-    final bundled = await loadBundledPacks(brightness: brightness);
-    for (final (namespace, pack) in bundled) {
-      final components = pack
-          .getNamedComponents()
-          .map((e) => e.toPack(pack, namespace))
-          .toList();
-      packComponents.addAll(components);
-    }
-    final packSystem = _packSystem;
-    if (packSystem != null) {
-      final files = await packSystem.getFiles();
-      for (final file in files) {
-        final pack = file.data;
-        if (pack == null) continue;
-        final components = pack
-            .getNamedComponents()
-            .map((e) => e.toPack(pack, file.pathWithoutLeadingSlash))
-            .toList();
-        packComponents.addAll(components);
-      }
-    }
-    return packComponents;
   }
 
   @override
@@ -674,16 +1155,17 @@ class _StampPickerBodyState extends State<_StampPickerBody> {
     final colors = NoteColors.of(context);
     final selectedComponent = widget.currentTool.component;
     final query = _searchController.text.trim().toLowerCase();
+    final future = widget.componentsFuture ?? _localComponentsFuture;
 
     return FutureBuilder<List<PackItem<ButterflyComponent>>>(
-      future: _componentsFuture,
+      future: future,
       builder: (context, snapshot) {
         final allComponents = snapshot.data ?? [];
         final packs = <String, String>{
           for (final item in allComponents)
             item.namespace: getPackDisplayName(item.pack, item.namespace),
         };
-        String? activePack = _selectedPack;
+        String? activePack = widget.selectedPack ?? _localSelectedPack;
         if (activePack == null || !packs.containsKey(activePack)) {
           if (selectedComponent != null) {
             activePack = allComponents
@@ -703,159 +1185,300 @@ class _StampPickerBodyState extends State<_StampPickerBody> {
           return rawKey.contains(query) || label.contains(query);
         }).toList();
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (packs.isNotEmpty)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  widget.gridPadding,
-                  widget.gridPadding * 0.75,
-                  widget.gridPadding,
-                  0,
-                ),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: packs.entries.map((entry) {
-                      final isActive = entry.key == activePack;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: () =>
-                              setState(() => _selectedPack = entry.key),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: isActive
-                                  ? colors.accentSoft
-                                  : colors.surfaceSunken,
+        final byPinKey = {
+          for (final item in allComponents) stampPinKey(item): item,
+        };
+
+        return ValueListenableBuilder<List<String>>(
+          valueListenable: PinnedStampsStore.pinnedKeys,
+          builder: (context, pinnedKeys, _) {
+            final pinnedSet = pinnedKeys.toSet();
+            final pinnedItems = [
+              for (final key in pinnedKeys)
+                if (byPinKey[key] != null) byPinKey[key]!,
+            ];
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (packs.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      widget.gridPadding,
+                      widget.compact ? 4 : widget.gridPadding * 0.75,
+                      widget.gridPadding,
+                      0,
+                    ),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: packs.entries.map((entry) {
+                          final isActive = entry.key == activePack;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: InkWell(
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: isActive ? colors.accent : colors.border,
-                              ),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              child: Text(
-                                entry.value,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: isActive
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
+                              onTap: () {
+                                setState(() => _localSelectedPack = entry.key);
+                                widget.onPackChanged?.call(entry.key);
+                              },
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
                                   color: isActive
-                                      ? colors.accent
-                                      : colors.textSecondary,
+                                      ? colors.accentSoft
+                                      : colors.surfaceSunken,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: isActive
+                                        ? colors.accent
+                                        : colors.border,
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: widget.compact ? 8 : 10,
+                                    vertical: widget.compact ? 3 : 5,
+                                  ),
+                                  child: Text(
+                                    entry.value,
+                                    style: TextStyle(
+                                      fontSize: widget.compact ? 11 : 12,
+                                      fontWeight: isActive
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                      color: isActive
+                                          ? colors.accent
+                                          : colors.textSecondary,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                widget.gridPadding,
-                8,
-                widget.gridPadding,
-                8,
-              ),
-              child: TextField(
-                key: widget.searchFieldKey,
-                controller: _searchController,
-                style: TextStyle(fontSize: 12, color: colors.textPrimary),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: AppLocalizations.of(context).search,
-                  hintStyle: TextStyle(
-                    fontSize: 12,
-                    color: colors.textTertiary,
-                  ),
-                  prefixIcon: Icon(
-                    PhosphorIconsLight.magnifyingGlass,
-                    size: 15,
-                    color: colors.textSecondary,
-                  ),
-                  suffixIcon: _searchController.text.isEmpty
-                      ? null
-                      : IconButton(
-                          iconSize: 15,
-                          padding: EdgeInsets.zero,
-                          onPressed: _searchController.clear,
-                          icon: Icon(
-                            PhosphorIconsLight.x,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                  filled: true,
-                  fillColor: colors.surfaceSunken,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 7,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: colors.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: colors.accent),
-                  ),
-                ),
-              ),
-            ),
-            Divider(height: 1, thickness: 1, color: colors.border),
-            Expanded(
-              child:
-                  snapshot.connectionState == ConnectionState.waiting &&
-                      allComponents.isEmpty
-                  ? Center(
-                      child: CircularProgressIndicator(color: colors.accent),
-                    )
-                  : filteredComponents.isEmpty
-                  ? Center(
-                      child: Text(
-                        AppLocalizations.of(context).noElements,
-                        style: TextStyle(color: colors.textSecondary),
+                          );
+                        }).toList(),
                       ),
-                    )
-                  : GridView.builder(
-                      padding: EdgeInsets.all(widget.gridPadding),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: widget.crossAxisCount,
-                        mainAxisSpacing: widget.gridPadding * 0.65,
-                        crossAxisSpacing: widget.gridPadding * 0.65,
-                        childAspectRatio: 0.85,
-                      ),
-                      itemCount: filteredComponents.length,
-                      itemBuilder: (context, index) {
-                        final current = filteredComponents[index];
-                        final named = current.toNamed();
-                        final isSelected = selectedComponent == named;
-                        final label = formatStampLabel(current.key);
-                        return _StampGridTile(
-                          component: current.item,
-                          rawName: current.key,
-                          label: label,
-                          iconSize: widget.tileIconSize,
-                          selected: isSelected,
-                          colors: colors,
-                          onTap: () => widget.onSelected(
-                            widget.currentTool.copyWith(component: named),
-                          ),
-                        );
-                      },
                     ),
-            ),
-          ],
+                  ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    widget.gridPadding,
+                    widget.compact ? 5 : 8,
+                    widget.gridPadding,
+                    widget.compact ? 5 : 8,
+                  ),
+                  child: TextField(
+                    key: widget.searchFieldKey,
+                    controller: _searchController,
+                    style: TextStyle(
+                      fontSize: widget.compact ? 11 : 12,
+                      color: colors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: AppLocalizations.of(context).search,
+                      hintStyle: TextStyle(
+                        fontSize: widget.compact ? 11 : 12,
+                        color: colors.textTertiary,
+                      ),
+                      prefixIcon: Icon(
+                        PhosphorIconsLight.magnifyingGlass,
+                        size: widget.compact ? 13 : 15,
+                        color: colors.textSecondary,
+                      ),
+                      prefixIconConstraints: widget.compact
+                          ? const BoxConstraints(minWidth: 26, minHeight: 26)
+                          : null,
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              iconSize: widget.compact ? 13 : 15,
+                              padding: EdgeInsets.zero,
+                              constraints: widget.compact
+                                  ? const BoxConstraints.tightFor(
+                                      width: 24,
+                                      height: 24,
+                                    )
+                                  : null,
+                              onPressed: _searchController.clear,
+                              icon: Icon(
+                                PhosphorIconsLight.x,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                      filled: true,
+                      fillColor: colors.surfaceSunken,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: widget.compact ? 6 : 8,
+                        vertical: widget.compact ? 5 : 7,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: colors.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: colors.accent),
+                      ),
+                    ),
+                  ),
+                ),
+                Divider(height: 1, thickness: 1, color: colors.border),
+                if (pinnedItems.isNotEmpty)
+                  Container(
+                    key: const Key('pinned-stamps-strip'),
+                    padding: EdgeInsets.fromLTRB(
+                      widget.gridPadding,
+                      4,
+                      widget.gridPadding,
+                      5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceSunken,
+                      border: Border(bottom: BorderSide(color: colors.border)),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            PhosphorIcon(
+                              PhosphorIconsFill.star,
+                              size: 10,
+                              color: colors.accent,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Закреплённые',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          height: 30,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: pinnedItems.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 4),
+                            itemBuilder: (context, index) {
+                              final item = pinnedItems[index];
+                              final named = item.toNamed();
+                              final isSelected = selectedComponent == named;
+                              final pinKey = stampPinKey(item);
+                              return Tooltip(
+                                message: formatStampLabel(item.key),
+                                child: DecoratedBox(
+                                  key: Key('pinned-stamp-chip-${item.key}'),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? colors.accentSoft
+                                        : colors.surface,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? colors.accent
+                                          : colors.border,
+                                      width: isSelected ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => widget.onSelected(
+                                      widget.currentTool.copyWith(
+                                        component: named,
+                                      ),
+                                    ),
+                                    onLongPress: () =>
+                                        PinnedStampsStore.toggle(pinKey),
+                                    child: SizedBox(
+                                      width: 30,
+                                      height: 30,
+                                      child: Center(
+                                        child: ComponentThumbnail(
+                                          component: item.item,
+                                          size: 20,
+                                          fallback: Icon(
+                                            PhosphorIconsLight.selection,
+                                            size: 14,
+                                            color: colors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  child:
+                      snapshot.connectionState == ConnectionState.waiting &&
+                          allComponents.isEmpty
+                      ? Center(
+                          child: CircularProgressIndicator(
+                            color: colors.accent,
+                          ),
+                        )
+                      : filteredComponents.isEmpty
+                      ? Center(
+                          child: Text(
+                            AppLocalizations.of(context).noElements,
+                            style: TextStyle(color: colors.textSecondary),
+                          ),
+                        )
+                      : GridView.builder(
+                          padding: EdgeInsets.all(widget.gridPadding),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: widget.crossAxisCount,
+                                mainAxisSpacing: widget.compact
+                                    ? 4
+                                    : widget.gridPadding * 0.65,
+                                crossAxisSpacing: widget.compact
+                                    ? 4
+                                    : widget.gridPadding * 0.65,
+                                childAspectRatio: widget.compact ? 0.88 : 0.85,
+                              ),
+                          itemCount: filteredComponents.length,
+                          itemBuilder: (context, index) {
+                            final current = filteredComponents[index];
+                            final named = current.toNamed();
+                            final isSelected = selectedComponent == named;
+                            final label = formatStampLabel(current.key);
+                            final pinKey = stampPinKey(current);
+                            final isPinned = pinnedSet.contains(pinKey);
+                            return _StampGridTile(
+                              component: current.item,
+                              rawName: current.key,
+                              label: label,
+                              iconSize: widget.tileIconSize,
+                              compact: widget.compact,
+                              selected: isSelected,
+                              pinned: isPinned,
+                              colors: colors,
+                              onTap: () => widget.onSelected(
+                                widget.currentTool.copyWith(component: named),
+                              ),
+                              onTogglePin: () =>
+                                  PinnedStampsStore.toggle(pinKey),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            );
+          },
         );
       },
     );
@@ -867,18 +1490,24 @@ class _StampGridTile extends StatelessWidget {
   final String rawName;
   final String label;
   final double iconSize;
+  final bool compact;
   final bool selected;
+  final bool pinned;
   final NoteColors colors;
   final VoidCallback onTap;
+  final VoidCallback onTogglePin;
 
   const _StampGridTile({
     required this.component,
     required this.rawName,
     required this.label,
-    this.iconSize = 40,
+    this.iconSize = 28,
+    this.compact = false,
     required this.selected,
+    required this.pinned,
     required this.colors,
     required this.onTap,
+    required this.onTogglePin,
   });
 
   @override
@@ -893,44 +1522,75 @@ class _StampGridTile extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: selected ? colors.accentSoft : colors.surfaceSunken,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(compact ? 9 : 12),
           border: Border.all(
             color: selected ? colors.accent : colors.border,
             width: selected ? 1.5 : 1,
           ),
         ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Center(
-                    child: ComponentThumbnail(
-                      component: component,
-                      size: iconSize,
-                      fallback: fallbackWidget,
-                    ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(compact ? 9 : 12),
+                onTap: onTap,
+                onLongPress: onTogglePin,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    compact ? 3 : 6,
+                    compact ? 5 : 8,
+                    compact ? 3 : 6,
+                    compact ? 3 : 6,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Center(
+                          child: ComponentThumbnail(
+                            component: component,
+                            size: iconSize,
+                            fallback: fallbackWidget,
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: compact ? 2 : 4),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 9.5 : 11,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: selected ? colors.accent : colors.textPrimary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? colors.accent : colors.textPrimary,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+            Positioned(
+              top: 2,
+              right: 2,
+              child: GestureDetector(
+                key: Key('stamp-pin-toggle-$rawName'),
+                behavior: HitTestBehavior.opaque,
+                onTap: onTogglePin,
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: PhosphorIcon(
+                    pinned ? PhosphorIconsFill.star : PhosphorIconsLight.star,
+                    size: compact ? 11 : 13,
+                    color: pinned ? colors.accent : colors.textTertiary,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

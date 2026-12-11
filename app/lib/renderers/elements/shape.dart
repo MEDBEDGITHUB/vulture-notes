@@ -1,24 +1,74 @@
 part of '../renderer.dart';
 
-({Offset tip, Offset left, Offset right}) _trianglePoints(
+/// Parses custom 3-vertex triangle coordinates from `element.extra['vertices']`
+/// (stored as a list of three `[x, y]` numeric pairs). Returns `null` when
+/// absent or invalid so legacy `.bfly` triangles fall back to the default
+/// isosceles triangle derived from `rect`.
+List<Offset>? parseShapeTriangleVertices(ShapeElement element) {
+  final raw = element.extra['vertices'];
+  if (raw is! List || raw.length != 3) return null;
+  final result = <Offset>[];
+  for (final item in raw) {
+    if (item is! List || item.length < 2) return null;
+    final x = item[0];
+    final y = item[1];
+    if (x is! num || y is! num) return null;
+    final dx = x.toDouble();
+    final dy = y.toDouble();
+    if (!dx.isFinite || !dy.isFinite) return null;
+    result.add(Offset(dx, dy));
+  }
+  return result;
+}
+
+/// Resolves the three vertices of a [TriangleShape] element, honoring custom
+/// vertices in `element.extra['vertices']` when present.
+({Offset tip, Offset left, Offset right}) shapeTrianglePoints(
   Rect rect,
   ShapeElement element,
 ) {
+  final custom = parseShapeTriangleVertices(element);
+  if (custom != null) {
+    return (tip: custom[0], left: custom[1], right: custom[2]);
+  }
   final flippedVertically = element.secondPosition.y < element.firstPosition.y;
   return flippedVertically
       ? (tip: rect.bottomCenter, left: rect.topLeft, right: rect.topRight)
       : (tip: rect.topCenter, left: rect.bottomLeft, right: rect.bottomRight);
 }
 
+({Offset tip, Offset left, Offset right}) _trianglePoints(
+  Rect rect,
+  ShapeElement element,
+) => shapeTrianglePoints(rect, element);
+
 class ShapeRenderer extends Renderer<ShapeElement> {
   final _strokePaint = ElementPaintRenderer();
   final _fillPaint = ElementPaintRenderer();
 
   @override
-  Rect get rect => Rect.fromPoints(
-    element.firstPosition.toOffset(),
-    element.secondPosition.toOffset(),
-  );
+  Rect get rect {
+    final custom = element.property.shape is TriangleShape
+        ? parseShapeTriangleVertices(element)
+        : null;
+    if (custom != null) {
+      var minX = custom.first.dx;
+      var maxX = custom.first.dx;
+      var minY = custom.first.dy;
+      var maxY = custom.first.dy;
+      for (final point in custom.skip(1)) {
+        if (point.dx < minX) minX = point.dx;
+        if (point.dx > maxX) maxX = point.dx;
+        if (point.dy < minY) minY = point.dy;
+        if (point.dy > maxY) maxY = point.dy;
+      }
+      return Rect.fromLTRB(minX, minY, maxX, maxY);
+    }
+    return Rect.fromPoints(
+      element.firstPosition.toOffset(),
+      element.secondPosition.toOffset(),
+    );
+  }
 
   ShapeRenderer(super.element, [super.layer]);
 
@@ -316,6 +366,21 @@ class ShapeRenderer extends Renderer<ShapeElement> {
     final localFirst = element.firstPosition.toOffset() - previous;
     final localSecond = element.secondPosition.toOffset() - previous;
 
+    final customVertices = element.property.shape is TriangleShape
+        ? parseShapeTriangleVertices(element)
+        : null;
+    Map<String, dynamic>? updatedExtra;
+    if (customVertices != null) {
+      updatedExtra = Map<String, dynamic>.from(element.extra);
+      updatedExtra['vertices'] = [
+        for (final v in customVertices)
+          [
+            (v.dx - previous.dx) * scaleX + position.dx,
+            (v.dy - previous.dy) * scaleY + position.dy,
+          ],
+      ];
+    }
+
     return ShapeRenderer(
       element.copyWith(
         shear: shear,
@@ -326,6 +391,7 @@ class ShapeRenderer extends Renderer<ShapeElement> {
         property: element.property.copyWith(
           strokeWidth: element.property.strokeWidth * strokeWidthFactor,
         ),
+        extra: updatedExtra ?? element.extra,
       ),
       layer,
     );

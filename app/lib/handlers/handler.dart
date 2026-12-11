@@ -46,6 +46,7 @@ import '../actions/full_screen.dart';
 import '../api/save.dart';
 import '../cubits/editor_controller.dart';
 import '../dialogs/import/camera.dart';
+import '../models/eraser_filter.dart';
 import '../models/label.dart';
 import '../models/viewport.dart';
 import '../renderers/cursors/eraser.dart';

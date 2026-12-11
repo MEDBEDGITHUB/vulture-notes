@@ -656,7 +656,20 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
         return;
       }
       if (restoredSession == null) {
-        transformCubit.teleportToWaypoint(page.getOriginWaypoint());
+        final pagedAreas = PaperSettings.isPagedMode(page)
+            ? PaperSettings.pagedAreasOf(page)
+            : const <Area>[];
+        if (pagedAreas.isNotEmpty) {
+          final viewportSize = MediaQuery.maybeSizeOf(context) ?? Size.zero;
+          final targetPos = computePagedTargetCameraPosition(
+            targetArea: pagedAreas.first,
+            transform: transformCubit.state,
+            viewportSize: viewportSize,
+          );
+          transformCubit.teleport(targetPos);
+        } else {
+          transformCubit.teleportToWaypoint(page.getOriginWaypoint());
+        }
       }
       embedData?.viewState?.apply(transformCubit);
       final editorController = EditorController(
@@ -1525,9 +1538,13 @@ class PagedModePageCounterPill extends StatefulWidget {
 
 class _PagedModePageCounterPillState extends State<PagedModePageCounterPill>
     with SingleTickerProviderStateMixin {
+  static const Duration _addPageDebounce = Duration(milliseconds: 250);
+
   late final AnimationController _panController;
   Animation<Offset>? _panAnimation;
   TransformCubit? _activeTransformCubit;
+  Timer? _addPageDebounceTimer;
+  bool _addPageDebouncing = false;
 
   @override
   void initState() {
@@ -1546,20 +1563,32 @@ class _PagedModePageCounterPillState extends State<PagedModePageCounterPill>
 
   @override
   void dispose() {
+    _addPageDebounceTimer?.cancel();
     _panController.dispose();
     super.dispose();
   }
 
-  void _addPageAndPan(BuildContext context, DocumentLoadSuccess docState) {
+  void _addPageAndPan(BuildContext context) {
+    if (_addPageDebouncing) return;
     final bloc = context.read<DocumentBloc>();
+    final liveState = bloc.state;
+    if (liveState is! DocumentLoadSuccess) return;
+    if (!PaperSettings.isPagedMode(liveState.page)) return;
+
+    _addPageDebouncing = true;
+    _addPageDebounceTimer?.cancel();
+    _addPageDebounceTimer = Timer(_addPageDebounce, () {
+      _addPageDebouncing = false;
+    });
+
     final transformCubit = context.read<TransformCubit>();
     final controller = context.read<EditorController>();
     final viewportSize =
         controller.rendererCubit.state.cameraViewport.viewportSize ??
         MediaQuery.sizeOf(context);
-    final nextArea = PaperSettings.createNextPagedArea(docState.page.areas);
+    final nextArea = PaperSettings.createNextPagedArea(liveState.page.areas);
     bloc.add(
-      AreasCreated([AreaPreset(page: docState.pageName, area: nextArea)]),
+      AreasCreated([AreaPreset(page: liveState.pageName, area: nextArea)]),
     );
 
     final startPos = transformCubit.state.position;
@@ -1649,7 +1678,7 @@ class _PagedModePageCounterPillState extends State<PagedModePageCounterPill>
                         child: InkWell(
                           key: const Key('paged-add-page-button'),
                           borderRadius: BorderRadius.circular(kRadiusChip),
-                          onTap: () => _addPageAndPan(context, docState),
+                          onTap: () => _addPageAndPan(context),
                           child: Padding(
                             padding: const EdgeInsets.all(kSpace1),
                             child: Icon(

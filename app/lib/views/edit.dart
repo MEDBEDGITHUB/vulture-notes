@@ -3,6 +3,7 @@ import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/helpers/color.dart';
 import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/models/eraser_filter.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
@@ -42,6 +43,12 @@ class _EditToolbarState extends State<EditToolbar> {
   final ScrollController _scrollController = .new();
   final GlobalKey _fullscreenViewportKey = GlobalKey();
   bool _popoverOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    EraserFilterController.instance.ensureLoaded();
+  }
 
   @override
   void dispose() {
@@ -1123,7 +1130,89 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
           max: 40.0,
           onSlide: (v) => onChanged(eraser.copyWith(strokeWidth: v)),
         ),
+        const SizedBox(height: kSpace2),
+        Divider(height: 1, color: noteColors.border),
+        const SizedBox(height: kSpace2),
+        ValueListenableBuilder<EraserFilter>(
+          valueListenable: EraserFilterController.instance,
+          builder: (context, filter, _) {
+            final controller = EraserFilterController.instance;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildEraserFilterRow(
+                  key: const Key('popover-eraser-filter-ink'),
+                  label: 'Чернила',
+                  value: filter.eraseInk,
+                  onChanged: controller.setEraseInk,
+                ),
+                _buildEraserFilterRow(
+                  key: const Key('popover-eraser-filter-stamps'),
+                  label: 'Штампы',
+                  value: filter.eraseStamps,
+                  onChanged: controller.setEraseStamps,
+                ),
+                _buildEraserFilterRow(
+                  key: const Key('popover-eraser-filter-shapes'),
+                  label: 'Фигуры',
+                  value: filter.eraseShapes,
+                  onChanged: controller.setEraseShapes,
+                ),
+                _buildEraserFilterRow(
+                  key: const Key('popover-eraser-filter-other'),
+                  label: 'Текст и картинки',
+                  value: filter.eraseOther,
+                  onChanged: controller.setEraseOther,
+                ),
+              ],
+            );
+          },
+        ),
       ],
+    );
+  }
+
+  Widget _buildEraserFilterRow({
+    required Key key,
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return InkWell(
+      key: key,
+      onTap: () => onChanged(!value),
+      borderRadius: BorderRadius.circular(kRadiusCard),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 20,
+              height: 20,
+              child: Checkbox(
+                value: value,
+                onChanged: (next) => onChanged(next ?? false),
+                activeColor: noteColors.accent,
+                checkColor: noteColors.surface,
+                side: BorderSide(color: noteColors.border, width: 1.5),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(width: kSpace2),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 13, color: noteColors.textPrimary),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

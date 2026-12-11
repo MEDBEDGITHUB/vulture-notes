@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockDocumentBloc extends Mock implements DocumentBloc {}
 
@@ -46,6 +47,8 @@ void main() {
     late StreamController<DocumentState> stateController;
 
     setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      PinnedStampsStore.resetForTest();
       bloc = _MockDocumentBloc();
       settingsCubit = _MockSettingsCubit();
       windowCubit = _MockWindowCubit();
@@ -262,6 +265,204 @@ void main() {
         await tester.tap(find.byKey(const Key('floating-stamps-close-button')));
         await tester.pumpAndSettle();
         expect(find.byType(FloatingStampsPanel), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'compact default size is 200x280 and dragging resize handle resizes within [170..360] x [200..480]',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(buildHostApp());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('pill-tool-stamp')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('stamp-picker-pin-button')));
+        await tester.pumpAndSettle();
+
+        final panelFinder = find.byKey(const Key('floating-stamps-panel'));
+        final resizeFinder = find.byKey(
+          const Key('floating-stamps-resize-handle'),
+        );
+        expect(panelFinder, findsOneWidget);
+        expect(resizeFinder, findsOneWidget);
+
+        // Compact default size: 200x280.
+        final initialSize = tester.getSize(panelFinder);
+        expect(initialSize.width, closeTo(200.0, 0.5));
+        expect(initialSize.height, closeTo(280.0, 0.5));
+
+        // Grow panel by dragging bottom-right handle.
+        await tester.drag(resizeFinder, const Offset(80, 100));
+        await tester.pumpAndSettle();
+        final grownSize = tester.getSize(panelFinder);
+        expect(grownSize.width, greaterThan(240.0));
+        expect(grownSize.width, lessThanOrEqualTo(360.0));
+        expect(grownSize.height, greaterThan(340.0));
+        expect(grownSize.height, lessThanOrEqualTo(480.0));
+
+        // Drag far beyond max bounds -> clamps to 360x480.
+        await tester.drag(resizeFinder, const Offset(500, 500));
+        await tester.pumpAndSettle();
+        final maxSize = tester.getSize(panelFinder);
+        expect(maxSize.width, closeTo(360.0, 0.5));
+        expect(maxSize.height, closeTo(480.0, 0.5));
+
+        // Drag far below min bounds -> clamps to 170x200.
+        await tester.drag(resizeFinder, const Offset(-500, -500));
+        await tester.pumpAndSettle();
+        final minSize = tester.getSize(panelFinder);
+        expect(minSize.width, closeTo(170.0, 0.5));
+        expect(minSize.height, closeTo(200.0, 0.5));
+      },
+    );
+
+    testWidgets(
+      'pinning and unpinning a Chemistry stamp shows it in Закреплённые strip and persists across rebuilds',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(buildHostApp());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('pill-tool-stamp')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('stamp-picker-pin-button')));
+        await tester.pumpAndSettle();
+
+        // Initially no pinned stamps strip.
+        expect(find.byKey(const Key('pinned-stamps-strip')), findsNothing);
+        expect(find.text('Закреплённые'), findsNothing);
+
+        // Pin "arrow-curved" via its star button.
+        final pinToggle = find.byKey(
+          const Key('stamp-pin-toggle-arrow-curved'),
+        );
+        expect(pinToggle, findsOneWidget);
+        await tester.tap(pinToggle);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('pinned-stamps-strip')), findsOneWidget);
+        expect(find.text('Закреплённые'), findsOneWidget);
+        expect(
+          find.byKey(const Key('pinned-stamp-chip-arrow-curved')),
+          findsOneWidget,
+        );
+
+        // Verify persisted in SharedPreferences.
+        final prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getStringList(PinnedStampsStore.prefsKey),
+          contains(endsWith('/arrow-curved')),
+        );
+
+        // Close and reopen FloatingStampsPanel (simulating rebuild) -> still pinned!
+        await tester.tap(find.byKey(const Key('floating-stamps-close-button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(FloatingStampsPanel), findsNothing);
+
+        await tester.tap(find.byKey(const Key('pill-tool-stamp')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('stamp-picker-pin-button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('pinned-stamps-strip')), findsOneWidget);
+        expect(
+          find.byKey(const Key('pinned-stamp-chip-arrow-curved')),
+          findsOneWidget,
+        );
+
+        // Tapping pinned chip selects that stamp in 1 tap.
+        await tester.tap(
+          find.byKey(const Key('pinned-stamp-chip-arrow-curved')),
+        );
+        await tester.pumpAndSettle();
+        final selectedStamp =
+            dispatchedEvents.whereType<ToolsChanged>().last.tools.single
+                as StampTool;
+        expect(selectedStamp.component?.name, 'arrow-curved');
+
+        // Unpin via star toggle -> strip disappears.
+        await tester.tap(
+          find.byKey(const Key('stamp-pin-toggle-arrow-curved')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('pinned-stamps-strip')), findsNothing);
+        expect(find.text('Закреплённые'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'toggling Mini-Strip mode hides text labels and search bar and renders compact icon-only strip with 1-tap selection',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(buildHostApp());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('pill-tool-stamp')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('stamp-picker-pin-button')));
+        await tester.pumpAndSettle();
+
+        // Pin two Chemistry stamps so Mini-Strip showcases pinned stamps.
+        await tester.tap(
+          find.byKey(const Key('stamp-pin-toggle-arrow-curved')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('stamp-pin-toggle-arrow-equilibrium')),
+        );
+        await tester.pumpAndSettle();
+
+        // Toggle Mini-Strip mode on.
+        await tester.tap(
+          find.byKey(const Key('floating-stamps-ministrip-toggle')),
+        );
+        await tester.pumpAndSettle();
+
+        // Search bar, pack label, and text labels are hidden.
+        expect(find.byKey(const Key('floating-stamps-search')), findsNothing);
+        expect(find.text('Chemistry'), findsNothing);
+        expect(find.text('Arrow Curved'), findsNothing);
+        expect(find.text('Закреплённые'), findsNothing);
+
+        // Panel is now a slim icon-only strip (48px wide).
+        final stripSize = tester.getSize(
+          find.byKey(const Key('floating-stamps-panel')),
+        );
+        expect(stripSize.width, closeTo(FloatingStampsPanel.miniStripWidth, 1));
+
+        // 1-tap selection works directly from Mini-Strip.
+        final miniChip = find.byKey(
+          const Key('mini-strip-stamp-arrow-equilibrium'),
+        );
+        expect(miniChip, findsOneWidget);
+        await tester.tap(miniChip);
+        await tester.pumpAndSettle();
+
+        final selectedStamp =
+            dispatchedEvents.whereType<ToolsChanged>().last.tools.single
+                as StampTool;
+        expect(selectedStamp.component?.name, 'arrow-equilibrium');
+
+        // Toggle Mini-Strip mode off -> restores full panel with search bar.
+        await tester.tap(
+          find.byKey(const Key('floating-stamps-ministrip-toggle')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('floating-stamps-search')), findsOneWidget);
+        expect(find.text('Arrow Curved'), findsOneWidget);
       },
     );
   });

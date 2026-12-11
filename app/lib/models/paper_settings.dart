@@ -285,6 +285,28 @@ class PaperSettings {
     return sorted;
   }
 
+  /// Returns the combined bounding [Rect] covering all [areas] in paged mode
+  /// (including the vertical spacing between pages), or `null` when [areas] is
+  /// empty.
+  static Rect? combinedPagedBounds(List<Area> areas) {
+    if (areas.isEmpty) return null;
+    var minX = double.infinity;
+    var minY = double.infinity;
+    var maxX = double.negativeInfinity;
+    var maxY = double.negativeInfinity;
+    for (final area in areas) {
+      final left = area.position.x;
+      final top = area.position.y;
+      final right = left + area.width;
+      final bottom = top + area.height;
+      if (left < minX) minX = left;
+      if (top < minY) minY = top;
+      if (right > maxX) maxX = right;
+      if (bottom > maxY) maxY = bottom;
+    }
+    return Rect.fromLTRB(minX, minY, maxX, maxY);
+  }
+
   /// Ensures at least one initial A4 [Area] exists when switching to paged mode.
   static List<Area> ensureInitialPagedAreas(List<Area> existing) {
     if (existing.isNotEmpty) {

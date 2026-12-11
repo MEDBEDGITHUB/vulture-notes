@@ -512,6 +512,25 @@ class _ViewportInputCoordinator {
     return total - total.sign * threshold;
   }
 
+  Area? _navigationConstraintArea(_PointerInputContext input) {
+    final liveState = input.bloc.state;
+    final state = liveState is DocumentLoaded ? liveState : input.state;
+    if (state is DocumentLoadSuccess && PaperSettings.isPagedMode(state.page)) {
+      final bounds = PaperSettings.combinedPagedBounds(state.page.areas);
+      if (bounds == null) return null;
+      // Leave extra bottom room below the last page so pull-up overscroll can
+      // reach the add-page threshold smoothly without fighting viewport clamps.
+      const extraBottom = kPullUpAddPageTriggerThreshold * 2;
+      return Area(
+        name: '',
+        width: bounds.width,
+        height: bounds.height + extraBottom,
+        position: Point<double>(bounds.left, bounds.top),
+      );
+    }
+    return state.currentArea;
+  }
+
   Future<void> handleScaleUpdate(
     ScaleUpdateDetails details,
     _PointerInputContext input,
@@ -553,7 +572,7 @@ class _ViewportInputCoordinator {
           panSensitivity,
       runtime: cubit,
       bloc: input.bloc,
-      currentArea: input.state.currentArea,
+      currentArea: _navigationConstraintArea(input),
     );
     if (settings.rotateOnGesture) {
       final delta = _isTouchScaleGesture
@@ -581,8 +600,9 @@ class _ViewportInputCoordinator {
 
   Future<void> handleScaleEnd(
     ScaleEndDetails details,
-    _PointerInputContext input,
-  ) => handleGesture(() {
+    _PointerInputContext input, {
+    bool suppressSlide = false,
+  }) => handleGesture(() {
     final cubit = input.cubit;
     if (_ruler != null) {
       _resetRulerInteraction();
@@ -604,15 +624,17 @@ class _ViewportInputCoordinator {
       final settings = input.context.read<SettingsCubit>().state;
       final sensitivity = settings.panGestureSensitivity;
       cubit.rendererCubit.cancelDelayedBake();
-      cubit.transformCubit.slideConstrained(
-        cubit.transformCubit.state.localToGlobalDelta(
-              details.velocity.pixelsPerSecond,
-            ) *
-            sensitivity,
-        details.scaleVelocity * settings.zoomGestureSensitivity,
-        runtime: cubit,
-        currentArea: input.state.currentArea,
-      );
+      if (!suppressSlide) {
+        cubit.transformCubit.slideConstrained(
+          cubit.transformCubit.state.localToGlobalDelta(
+                details.velocity.pixelsPerSecond,
+              ) *
+              sensitivity,
+          details.scaleVelocity * settings.zoomGestureSensitivity,
+          runtime: cubit,
+          currentArea: _navigationConstraintArea(input),
+        );
+      }
       _delayBakeUnlessSmooth(settings, input.delayBake);
     }
     _resetRulerInteraction();
@@ -650,7 +672,7 @@ class _ViewportInputCoordinator {
         cubit.transformCubit.state.localToGlobalDelta(panDelta),
         runtime: cubit,
         bloc: input.bloc,
-        currentArea: input.state.currentArea,
+        currentArea: _navigationConstraintArea(input),
       );
       cubit.transformCubit.zoomConstrained(
         event.size * settings.zoomGestureSensitivity / -100 + 1,

@@ -23,6 +23,7 @@ import '../cubits/settings.dart';
 import '../cubits/transform.dart';
 import '../embed/embedding.dart';
 import '../models/defaults.dart';
+import '../models/paper_settings.dart';
 import '../models/viewport.dart';
 import '../renderers/renderer.dart';
 import '../selections/selection.dart';
@@ -131,6 +132,7 @@ Selection? _updateSelection(
 }
 
 String getInitialArea(DocumentPage? page) {
+  if (page != null && PaperSettings.isPagedMode(page)) return '';
   return page?.areas.firstWhereOrNull((e) => e.isInitial)?.name ?? '';
 }
 
@@ -2342,6 +2344,11 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
   bool isInBounds(Offset globalPosition) {
     final state = this.state;
     if (state is! DocumentLoadSuccess) return false;
+    if (PaperSettings.isPagedMode(state.page)) {
+      final pagedAreas = PaperSettings.pagedAreasOf(state.page);
+      if (pagedAreas.isEmpty) return true;
+      return pagedAreas.any((area) => area.rect.contains(globalPosition));
+    }
     final area = state.currentArea;
     if (area == null) return true;
     return area.rect.contains(globalPosition);
