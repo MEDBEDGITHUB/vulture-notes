@@ -1,241 +1,383 @@
 part of 'page.dart';
 
-PhosphorIconData _getIconOfBannerVisibility(BannerVisibility visibility) =>
-    switch (visibility) {
-      .always => PhosphorIconsLight.caretDown,
-      .never => PhosphorIconsLight.caretUp,
-      .onlyOnUpdates => PhosphorIconsLight.caretRight,
-    };
+class _NotewiseSidebar extends StatelessWidget {
+  static const double expandedWidth = 220.0;
+  static const double collapsedWidth = 68.0;
 
-String _getLocalizedNameOfBannerVisibility(
-  BuildContext context,
-  BannerVisibility visibility,
-) => switch (visibility) {
-  .always => AppLocalizations.of(context).always,
-  .never => AppLocalizations.of(context).never,
-  .onlyOnUpdates => AppLocalizations.of(context).onlyOnUpdates,
-};
+  final LibrarySection selectedSection;
+  final bool collapsed;
+  final VoidCallback onToggleCollapsed;
+  final ValueChanged<LibrarySection> onSectionSelected;
 
-Widget _getBannerVisibilityWidget(
-  BuildContext context,
-  ButterflySettings settings,
-) {
-  return MenuAnchor(
-    builder: defaultMenuButton(
-      tooltip: AppLocalizations.of(context).visibility,
-      icon: PhosphorIcon(_getIconOfBannerVisibility(settings.bannerVisibility)),
-    ),
-    menuChildren: BannerVisibility.values
-        .map(
-          (e) => MenuItemButton(
-            leadingIcon: Icon(_getIconOfBannerVisibility(e)),
-            onPressed: () {
-              context.read<SettingsCubit>().changeBannerVisibility(e);
-            },
-            child: Text(_getLocalizedNameOfBannerVisibility(context, e)),
-          ),
-        )
-        .toList(),
-  );
-}
-
-class _HeaderHomeView extends StatefulWidget {
-  final bool hasNewerVersion, isDesktop, showBanner;
-  const _HeaderHomeView({
-    this.hasNewerVersion = false,
-    required this.isDesktop,
-    required this.showBanner,
+  const _NotewiseSidebar({
+    required this.selectedSection,
+    required this.collapsed,
+    required this.onToggleCollapsed,
+    required this.onSectionSelected,
   });
 
   @override
-  State<_HeaderHomeView> createState() => _HeaderHomeViewState();
+  Widget build(BuildContext context) {
+    final noteColors = NoteColors.of(context);
+    final isRu = Localizations.maybeLocaleOf(context)?.languageCode == 'ru';
+
+    return AnimatedContainer(
+      key: const Key('notewise-sidebar'),
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      width: collapsed ? collapsedWidth : expandedWidth,
+      decoration: BoxDecoration(
+        color: noteColors.surface,
+        border: Border(right: BorderSide(color: noteColors.border)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showLabels = !collapsed && constraints.maxWidth >= 140;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: showLabels ? kSpace4 : kSpace2,
+                  vertical: kSpace3,
+                ),
+                child: Row(
+                  mainAxisAlignment: showLabels
+                      ? MainAxisAlignment.start
+                      : MainAxisAlignment.center,
+                  children: [
+                    if (showLabels) ...[
+                      Expanded(
+                        child: Text(
+                          shortApplicationName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextTheme.of(context).titleMedium?.copyWith(
+                            color: noteColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: kSpace1),
+                    ],
+                    IconButton(
+                      key: const Key('notewise-sidebar-toggle'),
+                      onPressed: onToggleCollapsed,
+                      tooltip: collapsed ? 'Expand' : 'Collapse',
+                      icon: PhosphorIcon(
+                        PhosphorIconsLight.sidebarSimple,
+                        size: 20,
+                        color: noteColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: noteColors.border),
+              const SizedBox(height: kSpace2),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: kSpace2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SidebarNavItem(
+                      key: const Key('sidebar-nav-all'),
+                      label: isRu ? 'Все заметки' : 'All Notes',
+                      icon: PhosphorIconsLight.note,
+                      selectedIcon: PhosphorIconsFill.note,
+                      selected: selectedSection == LibrarySection.allNotes,
+                      collapsed: !showLabels,
+                      onTap: () => onSectionSelected(LibrarySection.allNotes),
+                    ),
+                    const SizedBox(height: kSpace1),
+                    _SidebarNavItem(
+                      key: const Key('sidebar-nav-recent'),
+                      label: isRu ? 'Недавние' : 'Recent',
+                      icon: PhosphorIconsLight.clock,
+                      selectedIcon: PhosphorIconsFill.clock,
+                      selected: selectedSection == LibrarySection.recent,
+                      collapsed: !showLabels,
+                      onTap: () => onSectionSelected(LibrarySection.recent),
+                    ),
+                    const SizedBox(height: kSpace1),
+                    _SidebarNavItem(
+                      key: const Key('sidebar-nav-folders'),
+                      label: isRu ? 'Папки' : 'Folders',
+                      icon: PhosphorIconsLight.folder,
+                      selectedIcon: PhosphorIconsFill.folder,
+                      selected: selectedSection == LibrarySection.folders,
+                      collapsed: !showLabels,
+                      onTap: () => onSectionSelected(LibrarySection.folders),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Divider(height: 1, color: noteColors.border),
+              Padding(
+                padding: const EdgeInsets.all(kSpace2),
+                child: _SidebarNavItem(
+                  key: const Key('sidebar-nav-settings'),
+                  label: AppLocalizations.of(context).settings,
+                  icon: PhosphorIconsLight.gear,
+                  selectedIcon: PhosphorIconsFill.gear,
+                  selected: selectedSection == LibrarySection.settings,
+                  collapsed: !showLabels,
+                  onTap: () => onSectionSelected(LibrarySection.settings),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
-class _HeaderHomeViewState extends State<_HeaderHomeView>
-    with TickerProviderStateMixin {
-  late final AnimationController _expandController;
-  late final Animation<double> _animation;
-  late final SettingsCubit _settingsCubit;
+class _SidebarNavItem extends StatelessWidget {
+  final String label;
+  final PhosphorIconData icon;
+  final PhosphorIconData selectedIcon;
+  final bool selected;
+  final bool collapsed;
+  final VoidCallback onTap;
 
-  @override
-  void initState() {
-    super.initState();
-    _settingsCubit = context.read<SettingsCubit>();
-    _expandController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-      value: widget.showBanner ? 1 : 0,
-    );
-    _animation = CurvedAnimation(
-      parent: _expandController,
-      curve: Curves.fastOutSlowIn,
-    );
-  }
-
-  @override
-  void didUpdateWidget(_HeaderHomeView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.showBanner) {
-      _expandController.forward(
-        from: oldWidget.isDesktop != widget.isDesktop ? 0 : null,
-      );
-    } else {
-      _expandController.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _expandController.dispose();
-    super.dispose();
-  }
+  const _SidebarNavItem({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+    required this.selected,
+    required this.collapsed,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
-    final actions = Row(
-      mainAxisSize: .min,
-      mainAxisAlignment: .center,
-      children: [
-        TextButton.icon(
-          onPressed: () => openHelp(['intro']),
-          icon: const PhosphorIcon(PhosphorIconsLight.bookOpen),
-          label: Text(AppLocalizations.of(context).documentation),
-        ),
-        IconButton(
-          onPressed: () => openSettings(context),
-          icon: const PhosphorIcon(PhosphorIconsLight.gear),
-          tooltip: AppLocalizations.of(context).settings,
-        ),
-        _getBannerVisibilityWidget(
-          context,
-          context.read<SettingsCubit>().state,
-        ),
-      ],
-    );
-    void openNew() {
-      openReleaseNotes();
-      _settingsCubit.updateLastVersion();
-    }
+    final noteColors = NoteColors.of(context);
+    final foreground = selected ? noteColors.accent : noteColors.textPrimary;
+    final iconColor = selected ? noteColors.accent : noteColors.textSecondary;
 
-    final whatsNew = Column(
-      mainAxisSize: .min,
-      children: [
-        widget.hasNewerVersion
-            ? FilledButton(
-                onPressed: openNew,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 20,
-                  ),
-                  textStyle: const TextStyle(fontSize: 20),
-                  backgroundColor: colorScheme.onPrimary,
-                  foregroundColor: colorScheme.primary,
-                ),
-                child: Text(AppLocalizations.of(context).whatsNew),
-              )
-            : OutlinedButton(
-                onPressed: openNew,
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 20,
-                  ),
-                  textStyle: const TextStyle(fontSize: 20),
-                  foregroundColor: colorScheme.onPrimary,
-                  side: BorderSide(color: colorScheme.onPrimary),
-                ),
-                child: Text(AppLocalizations.of(context).whatsNew),
-              ),
-        if (widget.hasNewerVersion)
-          SizedBox(
-            height: 0,
-            child: PhosphorIcon(
-              PhosphorIconsLight.caretUp,
-              color: colorScheme.onPrimary,
-            ),
+    final item = Material(
+      color: selected ? noteColors.accentSoft : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        highlightColor: noteColors.accentSoft,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: collapsed ? kSpace2 : kSpace3,
+            vertical: 10,
           ),
-      ],
-    );
-    final logo = Row(
-      mainAxisSize: .min,
-      spacing: 16,
-      children: [
-        Image.asset(logoAsset, width: 64),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: .center,
-            crossAxisAlignment: .start,
-            mainAxisSize: .min,
+          child: Row(
+            mainAxisAlignment: collapsed
+                ? MainAxisAlignment.center
+                : MainAxisAlignment.start,
             children: [
-              Text(
-                AppLocalizations.of(context).welcome(applicationVersionName),
-                style: TextTheme.of(context).titleLarge
-                    ?.copyWith(color: colorScheme.onSecondary),
-                overflow: .clip,
+              PhosphorIcon(
+                selected ? selectedIcon : icon,
+                size: 20,
+                color: iconColor,
               ),
-              Text(
-                AppLocalizations.of(context).welcomeContent,
-                style: TextTheme.of(context).bodySmall
-                    ?.copyWith(color: colorScheme.onSecondary),
-              ),
+              if (!collapsed) ...[
+                const SizedBox(width: kSpace3),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextTheme.of(context).labelLarge?.copyWith(
+                      color: foreground,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
-      ],
+      ),
     );
-    final innerCard = LayoutBuilder(
-      builder: (context, constraints) {
-        final isMobile = constraints.maxWidth < LeapBreakpoints.compact;
-        if (isMobile) {
-          return Column(children: [logo, const SizedBox(height: 16), whatsNew]);
-        }
-        return Row(
-          children: [
-            Expanded(child: logo),
-            whatsNew,
-          ],
+
+    if (collapsed) {
+      return Tooltip(message: label, child: item);
+    }
+    return item;
+  }
+}
+
+class _LibraryTopBar extends StatelessWidget {
+  final String title;
+  final bool isMobile;
+  final TextEditingController searchController;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onNewPressed;
+
+  const _LibraryTopBar({
+    required this.title,
+    required this.isMobile,
+    required this.searchController,
+    required this.onSearchChanged,
+    required this.onNewPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final noteColors = NoteColors.of(context);
+    final isRu = Localizations.maybeLocaleOf(context)?.languageCode == 'ru';
+
+    final searchField = Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: noteColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: noteColors.border),
+      ),
+      child: TextField(
+        key: const Key('library-search-input'),
+        controller: searchController,
+        onChanged: onSearchChanged,
+        style: TextTheme.of(context).bodyMedium
+            ?.copyWith(color: noteColors.textPrimary),
+        decoration: InputDecoration(
+          isDense: true,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          filled: false,
+          hintText: AppLocalizations.of(context).search,
+          hintStyle: TextTheme.of(context).bodyMedium
+              ?.copyWith(color: noteColors.textTertiary),
+          prefixIcon: PhosphorIcon(
+            PhosphorIconsLight.magnifyingGlass,
+            size: 18,
+            color: noteColors.textSecondary,
+          ),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 38,
+            minHeight: 38,
+          ),
+          suffixIcon: searchController.text.isNotEmpty
+              ? IconButton(
+                  icon: PhosphorIcon(
+                    PhosphorIconsLight.x,
+                    size: 16,
+                    color: noteColors.textSecondary,
+                  ),
+                  onPressed: () {
+                    searchController.clear();
+                    onSearchChanged('');
+                  },
+                )
+              : null,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: kSpace3,
+            vertical: 10,
+          ),
+        ),
+      ),
+    );
+
+    final viewToggle = BlocBuilder<SettingsCubit, ButterflySettings>(
+      buildWhen: (previous, current) => previous.gridView != current.gridView,
+      builder: (context, settings) {
+        return Container(
+          height: 40,
+          decoration: BoxDecoration(
+            color: noteColors.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: noteColors.border),
+          ),
+          child: IconButton(
+            key: const Key('library-view-toggle'),
+            onPressed: () => context.read<SettingsCubit>().toggleGridView(),
+            tooltip: AppLocalizations.of(context).switchView,
+            icon: PhosphorIcon(
+              settings.gridView
+                  ? PhosphorIconsLight.list
+                  : PhosphorIconsLight.gridFour,
+              size: 18,
+              color: noteColors.textPrimary,
+            ),
+          ),
         );
       },
     );
-    final card = Material(
-      elevation: 10,
-      borderRadius: const BorderRadius.all(Radius.circular(24)),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(Radius.circular(24)),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [colorScheme.secondary, colorScheme.primary],
-            stops: const [0.2, 0.8],
-          ),
-        ),
-        child: innerCard,
+
+    final newButton = FilledButton.icon(
+      key: const Key('library-new-button'),
+      onPressed: onNewPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: noteColors.accent,
+        foregroundColor: noteColors.surface,
+        elevation: 0,
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: kSpace4, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      icon: const PhosphorIcon(PhosphorIconsBold.plus, size: 16),
+      label: Text(
+        isRu ? 'Новая' : 'New',
+        style: TextTheme.of(context).labelLarge
+            ?.copyWith(color: noteColors.surface, fontWeight: FontWeight.w600),
       ),
     );
-    final child = widget.isDesktop
-        ? Row(
-            crossAxisAlignment: .center,
-            children: [
-              Expanded(child: card),
-              const SizedBox(width: 32),
-              actions,
-            ],
-          )
-        : Column(
-            crossAxisAlignment: .stretch,
-            children: [card, const SizedBox(height: 32), actions],
-          );
-    return SizeTransition(
-      sizeFactor: _animation,
-      child: Column(
+
+    if (isMobile) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(kSpace4, kSpace3, kSpace4, kSpace2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextTheme.of(context).titleLarge?.copyWith(
+                      color: noteColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                viewToggle,
+                const SizedBox(width: kSpace2),
+                newButton,
+              ],
+            ),
+            const SizedBox(height: kSpace3),
+            searchField,
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(kSpace6, kSpace4, kSpace6, kSpace3),
+      child: Row(
         children: [
-          const SizedBox(height: 64),
-          child,
-          const SizedBox(height: 48),
+          Text(
+            title,
+            style: TextTheme.of(context).headlineSmall?.copyWith(
+              color: noteColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: kSpace3),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280),
+                child: searchField,
+              ),
+            ),
+          ),
+          const SizedBox(width: kSpace3),
+          viewToggle,
+          const SizedBox(width: kSpace3),
+          newButton,
         ],
       ),
     );

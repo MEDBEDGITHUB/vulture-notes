@@ -6,6 +6,7 @@ import 'package:butterfly/api/save.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/file_system/move.dart';
 import 'package:butterfly/services/sync.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/views/files/grid.dart';
 import 'package:butterfly/views/files/list.dart';
 import 'package:butterfly/visualizer/asset.dart';
@@ -58,9 +59,9 @@ void deleteEntities({
   required ValueChanged<Set<String>> onDelete,
 }) {
   final paths = entities.toSet();
-  final colorScheme = ColorScheme.of(context);
+  final noteColors = NoteColors.of(context);
   showPopover(
-    backgroundColor: colorScheme.surface,
+    backgroundColor: noteColors.surface,
     context: context,
     direction: isMobile ? PopoverDirection.top : PopoverDirection.right,
     radius: 16,
@@ -508,6 +509,41 @@ class ContextFileRegion extends StatelessWidget {
             onPressed: () => onEdit(true),
             leadingIcon: const PhosphorIcon(PhosphorIconsLight.pencil),
             child: Text(AppLocalizations.of(context).rename),
+          ),
+        if (entity is FileSystemFile<NoteFile>)
+          MenuItemButton(
+            onPressed: () async {
+              try {
+                final file = entity as FileSystemFile<NoteFile>;
+                final loaded = file.data != null
+                    ? file
+                    : await documentSystem.readAsset(file.path);
+                if (loaded is! FileSystemFile<NoteFile> ||
+                    loaded.data == null) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(AppLocalizations.of(context).error)),
+                  );
+                  return;
+                }
+                final ext = file.fileExtension;
+                final suffix = ext.isEmpty ? '.bfly' : '.$ext';
+                await documentSystem.createFileWithName(
+                  directory: file.parent,
+                  name: file.fileNameWithoutExtension,
+                  suffix: suffix,
+                  loaded.data!,
+                );
+                onReload();
+              } catch (_) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(AppLocalizations.of(context).error)),
+                );
+              }
+            },
+            leadingIcon: const PhosphorIcon(PhosphorIconsLight.copy),
+            child: Text(AppLocalizations.of(context).duplicate),
           ),
         if (entity is FileSystemFile<NoteFile>)
           MenuItemButton(

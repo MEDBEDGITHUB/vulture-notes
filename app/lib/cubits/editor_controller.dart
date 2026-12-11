@@ -3,6 +3,7 @@ import 'package:butterfly/cubits/editor_session.dart';
 import 'package:butterfly/cubits/editor_runtime.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/cubits/transform.dart';
+import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/renderers/cursors/user.dart';
 import 'package:butterfly/renderers/renderer.dart';
@@ -126,7 +127,9 @@ class EditorController(
     _documentBloc = WeakReference(bloc);
     final blocState = bloc.state;
     final index = blocState is DocumentLoadSuccess
-        ? editorSessionCubit?.resolveToolIndex(blocState.info)
+        ? (editorSessionCubit?.resolveToolIndex(blocState.info) ??
+              toolCubit.state.index ??
+              DocumentDefaults.defaultActiveToolIndex(blocState.info.tools))
         : toolCubit.state.index;
     await toolCubit.changeTool(this, bloc, index: index ?? 0, allowBake: false);
     networkingService.setup(bloc);

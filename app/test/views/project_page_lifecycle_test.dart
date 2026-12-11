@@ -22,7 +22,6 @@ import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/services/font.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/views/app_bar.dart';
-import 'package:butterfly/views/edit.dart';
 import 'package:butterfly/views/main.dart';
 import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly/views/toolbar/color.dart';
@@ -1691,6 +1690,7 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.keyR);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
       expect(editor.inputCubit.state.pointers, isEmpty);
+      await tester.pump(const Duration(seconds: 4));
     },
   );
 
@@ -3045,15 +3045,17 @@ void main() {
 
       final editor = await openEditor(tester);
       final bloc = observer.lastDocumentBloc!;
-      await tester.scrollUntilVisible(
-        find.byKey(const ObjectKey('add-button')),
-        200,
-        scrollable: find.descendant(
-          of: find.byType(EditToolbar),
-          matching: find.byType(Scrollable),
-        ),
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(MainPopupMenu),
+              matching: find.byTooltip('Actions'),
+            )
+            .hitTestable()
+            .first,
       );
-      await tester.tap(find.byTooltip('Add'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('overflow-add-import')));
       final importTile = find.descendant(
         of: find.byType(AddDialog),
         matching: find.widgetWithText(BoxTile, 'Import'),
@@ -3141,6 +3143,15 @@ void main() {
 
     final documentBloc = observer.lastDocumentBloc!;
     final editorController = documentBloc.editorController;
+    final selectIndex = (documentBloc.state as DocumentLoadSuccess).info.tools
+        .indexWhere((t) => t is SelectTool);
+    await editorController.toolCubit.changeTool(
+      editorController,
+      documentBloc,
+      index: selectIndex,
+      allowBake: false,
+    );
+    await tester.pumpAndSettle();
     expect(editorController.toolCubit.state.handler, isA<SelectHandler>());
     documentBloc.add(ToolCreated(RulerTool(id: 'ruler')));
     await tester.pumpAndSettle();
@@ -3193,6 +3204,18 @@ void main() {
       tester,
       () => observer.lastDocumentBloc?.state is DocumentLoadSuccess,
       'document open',
+    );
+    await tester.pumpAndSettle();
+
+    final documentBloc = observer.lastDocumentBloc!;
+    final editorController = documentBloc.editorController;
+    final selectIndex = (documentBloc.state as DocumentLoadSuccess).info.tools
+        .indexWhere((t) => t is SelectTool);
+    await editorController.toolCubit.changeTool(
+      editorController,
+      documentBloc,
+      index: selectIndex,
+      allowBake: false,
     );
     await tester.pumpAndSettle();
 

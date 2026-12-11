@@ -1,20 +1,21 @@
 import 'dart:typed_data';
 
 import 'package:butterfly/api/file_system.dart';
+import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/views/files/list.dart';
-import 'package:butterfly_api/butterfly_api.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:butterfly/src/generated/i18n/app_localizations.dart';
-import 'package:lw_file_system/lw_file_system.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:butterfly/widgets/file_name_display.dart';
+import 'package:butterfly_api/butterfly_api.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lw_file_system/lw_file_system.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class FileEntityGridItem extends StatelessWidget {
-  static const width = 160.0;
-  static const height = 192.0;
+  static const width = 168.0;
+  static const height = 286.0;
+  static const double previewAspectRatio = 3 / 4;
 
   final String? modifiedText, createdText;
   final int? pageCount;
@@ -57,232 +58,173 @@ class FileEntityGridItem extends StatelessWidget {
     final fileSystem = context.read<ButterflyFileSystem>();
     final settingsCubit = fileSystem.settingsCubit;
     final remote = settingsCubit.getRemote(entity.location.remote);
-    final leading = Align(
-      alignment: Alignment.bottomCenter,
-      child: PhosphorIcon(icon, color: noteColors.textTertiary, size: 48),
-    );
-    return DecoratedBox(
-      key: const Key('library-cover-card'),
-      decoration: notePageDecoration(noteColors).copyWith(
-        color: highlighted ? noteColors.accentSoft : noteColors.surface,
-        border: Border.all(
-          color: active ? noteColors.accent : noteColors.border,
-        ),
+    final isDirectory = entity is FileSystemDirectory;
+
+    final placeholder = Center(
+      child: PhosphorIcon(
+        icon,
+        color: isDirectory ? noteColors.accent : noteColors.textTertiary,
+        size: isDirectory ? 44 : 36,
       ),
-      child: Material(
-        type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(kRadiusCard),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          highlightColor: noteColors.accentSoft,
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: Column(
-              crossAxisAlignment: .stretch,
-              children: [
-                Stack(
-                  children: [
-                    Center(
-                      child: Container(
-                        height: 96,
-                        padding: const EdgeInsets.only(
-                          left: kSpace1,
-                          right: kSpace1,
-                          top: kSpace1,
-                          bottom: 2,
-                        ),
-                        child: thumbnail != null
-                            ? AspectRatio(
-                                aspectRatio: kThumbnailRatio,
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    kRadiusCard,
-                                  ),
-                                  child: Image.memory(
-                                    thumbnail!,
-                                    fit: .cover,
-                                    gaplessPlayback: true,
-                                    cacheHeight: kThumbnailHeight,
-                                    cacheWidth: kThumbnailWidth,
-                                    errorBuilder:
-                                        (context, error, stackTrace) => leading,
-                                  ),
-                                ),
-                              )
-                            : leading,
-                      ),
-                    ),
-                    Align(
-                      alignment: AlignmentDirectional.topEnd,
-                      child: actionButton,
-                    ),
-                    if (remote is RemoteStorage)
-                      Align(
-                        alignment: AlignmentDirectional.bottomStart,
-                        child: FileSyncStatusButton(
-                          remote: remote,
-                          location: entity.location,
-                          directory: entity is FileSystemDirectory,
-                        ),
-                      ),
-                    if (selected != null)
-                      Align(
-                        alignment: AlignmentDirectional.topStart,
-                        child: Checkbox(
-                          value: selected,
-                          onChanged: (value) =>
-                              onSelectedChanged(value ?? false),
-                        ),
-                      ),
-                  ],
+    );
+
+    final subtitleParts = <String>[
+      if (pageCount != null)
+        AppLocalizations.of(context).countPages(pageCount!),
+      if (modifiedText != null)
+        modifiedText!
+      else if (pageCount == null && createdText != null)
+        createdText!,
+    ];
+
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            key: const Key('library-card-preview'),
+            aspectRatio: previewAspectRatio,
+            child: DecoratedBox(
+              key: const Key('library-cover-card'),
+              decoration: notePageDecoration(noteColors).copyWith(
+                color: highlighted ? noteColors.accentSoft : noteColors.surface,
+                border: Border.all(
+                  color: highlighted ? noteColors.accent : noteColors.border,
                 ),
-                const SizedBox(height: kSpace2),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: kSpace1,
-                      horizontal: kSpace3,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: .end,
-                      crossAxisAlignment: .stretch,
-                      children: [
-                        if (pageCount != null)
-                          SizedBox(
-                            height: kSpace4,
-                            child: Text(
-                              AppLocalizations.of(
-                                context,
-                              ).countPages(pageCount!),
-                              style: TextTheme.of(context).bodySmall?.copyWith(
-                                color: noteColors.textSecondary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                borderRadius: BorderRadius.circular(kRadiusCard),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onTap,
+                  highlightColor: noteColors.accentSoft,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (thumbnail != null)
+                        Image.memory(
+                          thumbnail!,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          cacheHeight: kThumbnailHeight,
+                          cacheWidth: kThumbnailWidth,
+                          errorBuilder: (context, error, stackTrace) =>
+                              placeholder,
+                        )
+                      else
+                        placeholder,
+                      if (remote is RemoteStorage)
+                        Align(
+                          alignment: AlignmentDirectional.bottomStart,
+                          child: FileSyncStatusButton(
+                            remote: remote,
+                            location: entity.location,
+                            directory: isDirectory,
                           ),
-                        SizedBox(
-                          height: kSpace4,
-                          child: modifiedText != null
-                              ? Tooltip(
-                                  message: AppLocalizations.of(
-                                    context,
-                                  ).modified,
-                                  child: Row(
-                                    children: [
-                                      PhosphorIcon(
-                                        PhosphorIconsLight
-                                            .clockCounterClockwise,
-                                        size: 12,
-                                        color: noteColors.textTertiary,
-                                      ),
-                                      const SizedBox(width: kSpace2),
-                                      Expanded(
-                                        child: Text(
-                                          modifiedText!,
-                                          style: TextTheme.of(context).bodySmall
-                                              ?.copyWith(
-                                                color: noteColors.textTertiary,
-                                              ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : null,
                         ),
-                        if (pageCount == null && createdText != null)
-                          SizedBox(
-                            height: kSpace4,
-                            child: Tooltip(
-                              message: AppLocalizations.of(context).created,
-                              child: Row(
-                                children: [
-                                  PhosphorIcon(
-                                    PhosphorIconsLight.plus,
-                                    size: 12,
-                                    color: noteColors.textTertiary,
-                                  ),
-                                  const SizedBox(width: kSpace2),
-                                  Expanded(
-                                    child: Text(
-                                      createdText!,
-                                      style: TextTheme.of(context).bodySmall
-                                          ?.copyWith(
-                                            color: noteColors.textTertiary,
-                                          ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                      if (selected != null)
+                        Align(
+                          alignment: AlignmentDirectional.topStart,
+                          child: Checkbox(
+                            value: selected,
+                            onChanged: (value) =>
+                                onSelectedChanged(value ?? false),
                           ),
-                        const SizedBox(height: kSpace1),
-                        SizedBox(
-                          height: 32,
-                          child: editable
-                              ? ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 200,
-                                  ),
-                                  child: TextField(
-                                    controller: nameController,
-                                    autofocus: true,
-                                    style: TextTheme.of(context).labelLarge
-                                        ?.copyWith(
-                                          color: noteColors.textPrimary,
-                                        ),
-                                    onSubmitted: onRename,
-                                    decoration: InputDecoration(
-                                      filled: true,
-                                      hintText: AppLocalizations.of(
-                                        context,
-                                      ).enterText,
-                                      suffix: IconButton(
-                                        onPressed: () =>
-                                            onRename(nameController.text),
-                                        icon: const PhosphorIcon(
-                                          PhosphorIconsLight.check,
-                                          textDirection: .ltr,
-                                        ),
-                                        tooltip: AppLocalizations.of(
-                                          context,
-                                        ).save,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              : Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Tooltip(
-                                    message: entity.fileName,
-                                    child: GestureDetector(
-                                      onDoubleTap: () => onEdit(true),
-                                      child: FileNameDisplay(
-                                        entity: entity,
-                                        style: TextTheme.of(context).labelLarge
-                                            ?.copyWith(
-                                              color: noteColors.textPrimary,
-                                            ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: kSpace2),
+          Expanded(
+            key: const Key('library-card-footer'),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: editable
+                      ? SizedBox(
+                          height: 44,
+                          child: TextField(
+                            controller: nameController,
+                            autofocus: true,
+                            style: TextTheme.of(context).labelLarge
+                                ?.copyWith(color: noteColors.textPrimary),
+                            onSubmitted: onRename,
+                            decoration: InputDecoration(
+                              filled: true,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: kSpace2,
+                                vertical: kSpace1,
+                              ),
+                              hintText: AppLocalizations.of(context).enterText,
+                              suffix: IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 28,
+                                  minHeight: 28,
+                                ),
+                                onPressed: () => onRename(nameController.text),
+                                icon: const PhosphorIcon(
+                                  PhosphorIconsLight.check,
+                                  size: 16,
+                                  textDirection: TextDirection.ltr,
+                                ),
+                                tooltip: AppLocalizations.of(context).save,
+                              ),
+                            ),
+                          ),
+                        )
+                      : GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onTap,
+                          onDoubleTap: () => onEdit(true),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Tooltip(
+                                message: entity.fileName,
+                                child: FileNameDisplay(
+                                  entity: entity,
+                                  style: TextTheme.of(context).labelLarge
+                                      ?.copyWith(
+                                        color: noteColors.textPrimary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                ),
+                              ),
+                              if (subtitleParts.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  subtitleParts.join(' · '),
+                                  style: TextTheme.of(context).bodySmall
+                                      ?.copyWith(
+                                        color: noteColors.textSecondary,
+                                      ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                ),
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: Center(child: actionButton),
                 ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }

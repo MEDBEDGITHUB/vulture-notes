@@ -27,44 +27,52 @@ class NoteColors extends ThemeExtension<NoteColors> {
   });
 
   static const NoteColors light = NoteColors(
-    canvasBg: Color(0xFFFAF8F4),
+    canvasBg: Color(0xFFF2F3F7),
     surface: Color(0xFFFFFFFF),
-    surfaceSunken: Color(0xFFF2EEE6),
-    border: Color(0xFFE4DED2),
-    textPrimary: Color(0xFF26221E),
-    textSecondary: Color(0xFF6F675E),
-    textTertiary: Color(0xFFA39A8E),
-    accent: Color(0xFFC4840D),
+    surfaceSunken: Color(0xFFF8F9FB),
+    border: Color(0xFFE5E7EB),
+    textPrimary: Color(0xFF111827),
+    textSecondary: Color(0xFF6B7280),
+    textTertiary: Color(0xFF9CA3AF),
+    accent: Color(0xFF2F6FED),
     accentSoft: Color.from(
       alpha: 0.12,
-      red: 0xC4 / 255,
-      green: 0x84 / 255,
-      blue: 0x0D / 255,
+      red: 0x2F / 255,
+      green: 0x6F / 255,
+      blue: 0xED / 255,
     ),
-    ink: Color(0xFF1F1C18),
+    ink: Color(0xFF111827),
   );
 
   static const NoteColors dark = NoteColors(
-    canvasBg: Color(0xFF17161A),
-    surface: Color(0xFF211F25),
-    surfaceSunken: Color(0xFF1B1A1F),
-    border: Color(0xFF35323A),
-    textPrimary: Color(0xFFE8E4DD),
-    textSecondary: Color(0xFFA49C92),
-    textTertiary: Color(0xFF6F675E),
-    accent: Color(0xFFE0A43A),
+    canvasBg: Color(0xFF121214),
+    surface: Color(0xFF1E1E22),
+    surfaceSunken: Color(0xFF26262B),
+    border: Color(0xFF32323A),
+    textPrimary: Color(0xFFF3F4F6),
+    textSecondary: Color(0xFF9CA3AF),
+    textTertiary: Color(0xFF6B7280),
+    accent: Color(0xFF4C8DFF),
     accentSoft: Color.from(
-      alpha: 0.14,
-      red: 0xE0 / 255,
-      green: 0xA4 / 255,
-      blue: 0x3A / 255,
+      alpha: 0.16,
+      red: 0x4C / 255,
+      green: 0x8D / 255,
+      blue: 0xFF / 255,
     ),
-    ink: Color(0xFFF1EDE6),
+    ink: Color(0xFFF3F4F6),
   );
 
-  /// Slate token (`#7B8F96`) reserved exclusively for inter-page links and
-  /// agent-discovered page link markers. Never used for buttons.
-  static const Color pageLink = Color(0xFF7B8F96);
+  /// Classic Notewise blue token (`#2F6FED` light / `#4C8DFF` dark) for
+  /// inter-page links and agent-discovered page link markers.
+  static const Color pageLink = Color(0xFF2F6FED);
+  static const Color pageLinkDark = Color(0xFF4C8DFF);
+
+  /// Quick ink & highlighter palette tokens for the floating pill toolbar.
+  static const Color inkRedLight = Color(0xFFDC2626);
+  static const Color inkRedDark = Color(0xFFF87171);
+  static const Color highlighterYellow = Color(0x66FACC15);
+  static const Color highlighterBlue = Color(0x553B82F6);
+  static const Color highlighterPink = Color(0x55F472B6);
 
   static NoteColors of(BuildContext context) {
     final theme = Theme.of(context);

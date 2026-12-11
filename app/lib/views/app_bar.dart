@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:butterfly/actions/full_screen.dart';
 import 'package:butterfly/actions/background.dart';
-import 'package:butterfly/actions/change_path.dart';
 import 'package:butterfly/actions/settings.dart';
 import 'package:butterfly/actions/svg_export.dart';
 import 'package:butterfly/api/open.dart';
@@ -10,11 +9,12 @@ import 'package:butterfly/api/save.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/dialogs/collaboration/dialog.dart';
-import 'package:butterfly/main.dart';
+import 'package:butterfly/dialogs/import/add.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/network.dart';
-import 'package:butterfly/views/edit.dart';
-import 'package:butterfly/visualizer/asset.dart';
+import 'package:butterfly/theme_design.dart';
+import 'package:butterfly/theme_tokens.dart';
+import 'package:butterfly/views/pen_only_toggle.dart';
 import 'package:butterfly/widgets/search.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +32,6 @@ import '../actions/image_export.dart';
 import '../actions/new.dart';
 import '../actions/packs.dart';
 import '../actions/pdf_export.dart';
-import '../actions/save.dart';
 import '../bloc/document_bloc.dart';
 import '../cubits/settings.dart';
 import '../embed/action.dart';
@@ -40,6 +39,8 @@ import '../embed/embedding.dart';
 import 'navigator/view.dart';
 
 import 'package:lw_file_system/lw_file_system.dart';
+
+const double kNotewiseTopBarHeight = 52.0;
 
 const _floatingTitleShape = RoundedRectangleBorder(
   borderRadius: BorderRadius.all(Radius.circular(20)),
@@ -88,6 +89,7 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final noteColors = NoteColors.of(context);
     return RepaintBoundary(
       child: Directionality(
         textDirection: .ltr,
@@ -96,7 +98,14 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
                 data: kFloatingEditorMenuTheme,
                 child: _buildFloatingBar(context),
               )
-            : windowTitleBar,
+            : DecoratedBox(
+                key: const Key('notewise-top-bar'),
+                decoration: BoxDecoration(
+                  color: noteColors.surface,
+                  border: Border(bottom: BorderSide(color: noteColors.border)),
+                ),
+                child: windowTitleBar,
+              ),
       ),
     );
   }
@@ -105,6 +114,7 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
     final nativeTitleBar = context.select<SettingsCubit, bool>(
       (cubit) => cubit.state.nativeTitleBar,
     );
+    final noteColors = NoteColors.of(context);
     return SafeArea(
       bottom: false,
       child: SizedBox(
@@ -120,16 +130,16 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: 64,
+                  width: 56,
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: 6),
                     child: _buildLeading(),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: 6),
                     child: MediaQuery.withClampedTextScaling(
                       // Keep the standard app-bar title scaling limit.
                       maxScaleFactor: 1.34,
@@ -143,11 +153,9 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
                     alignment: Alignment.topRight,
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: ColorScheme.of(context).surfaceContainer,
+                        color: noteColors.surface,
                         shape: RoundedRectangleBorder(
-                          side: BorderSide(
-                            color: ColorScheme.of(context).outlineVariant,
-                          ),
+                          side: BorderSide(color: noteColors.border),
                         ),
                       ),
                       child:
@@ -167,8 +175,8 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   WindowTitleBar _buildWindowTitleBar() =>
       WindowTitleBar<SettingsCubit, ButterflySettings>(
-        leadingWidth: 60,
-        height: max(70, showTools ? size.size + 20 : 0),
+        leadingWidth: 40,
+        height: kNotewiseTopBarHeight,
         titleIgnorePointer: false,
         inView: inView,
         leading: _buildLeading(),
@@ -178,28 +186,60 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget _buildLeading() => Directionality(
     textDirection: direction,
     child: Padding(
-      padding: const EdgeInsets.only(left: 8.0),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isLarge =
-              MediaQuery.sizeOf(context).width < LeapBreakpoints.expanded;
-          final menu = MainPopupMenu(
-            viewportKey: viewportKey,
-            isLarge: isLarge,
-            padding: padding,
-            floating: floating,
+      padding: const EdgeInsets.only(left: 4.0),
+      child: BlocSelector<DocumentSaveCubit, DocumentSaveState, Embedding?>(
+        selector: (state) => state.embedding,
+        builder: (context, embedding) {
+          final noteColors = NoteColors.of(context);
+          if (embedding != null) {
+            final isLarge =
+                MediaQuery.sizeOf(context).width < LeapBreakpoints.expanded;
+            return Center(
+              child: MainPopupMenu(
+                key: const Key('notewise-overflow-menu'),
+                viewportKey: viewportKey,
+                isLarge: isLarge,
+                padding: padding,
+                floating: floating,
+                readingMode: readingMode,
+                onToggleReadingMode: onToggleReadingMode,
+              ),
+            );
+          }
+          final backButton = IconButton(
+            key: const Key('notewise-back-button'),
+            tooltip: AppLocalizations.of(context).home,
+            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+            padding: EdgeInsets.zero,
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              minimumSize: const Size(32, 32),
+            ),
+            icon: PhosphorIcon(
+              PhosphorIconsLight.caretLeft,
+              size: 20,
+              color: noteColors.textPrimary,
+            ),
+            onPressed: () async {
+              final router = GoRouter.of(context);
+              final bloc = context.read<DocumentBloc>();
+              await bloc.save();
+              if (router.canPop()) {
+                router.pop();
+              } else {
+                router.go('/');
+              }
+            },
           );
           return floating
               ? SizedBox.square(
-                  dimension: 56,
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    shape: _floatingTitleShape,
-                    elevation: 6,
-                    child: Center(child: menu),
+                  dimension: 48,
+                  child: DecoratedBox(
+                    decoration: notePanelDecoration(noteColors),
+                    child: Center(child: backButton),
                   ),
                 )
-              : menu;
+              : Center(child: backButton);
         },
       ),
     ),
@@ -212,6 +252,8 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
         final isMobile =
             MediaQuery.sizeOf(context).width < LeapBreakpoints.compact;
         return _AppBarTitle(
+          viewportKey: viewportKey,
+          padding: padding,
           isMobile: isMobile,
           searchController: searchController,
           floating: floating,
@@ -227,11 +269,13 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => floating
-      ? Size.fromHeight(max(72, showTools ? size.size + 20 : 0))
-      : windowTitleBar.preferredSize;
+      ? Size.fromHeight(max(64, kNotewiseTopBarHeight + 12))
+      : const Size.fromHeight(kNotewiseTopBarHeight);
 }
 
 class _AppBarTitle extends StatefulWidget {
+  final GlobalKey viewportKey;
+  final EdgeInsets? padding;
   final SearchController searchController;
   final bool floating;
   final bool showTools;
@@ -241,6 +285,8 @@ class _AppBarTitle extends StatefulWidget {
   final VoidCallback? onToggleReadingMode;
 
   const _AppBarTitle({
+    required this.viewportKey,
+    this.padding,
     required this.isMobile,
     required this.searchController,
     this.floating = false,
@@ -362,18 +408,6 @@ class _AppBarTitleState extends State<_AppBarTitle> {
           previous.embedding?.fileName != current.embedding?.fileName,
       builder: (context, currentIndex) =>
           BlocBuilder<DocumentBloc, DocumentState>(
-            buildWhen: (previous, current) {
-              if (previous is! DocumentLoadSuccess &&
-                  current is DocumentLoadSuccess) {
-                return true;
-              }
-              if (previous is! DocumentLoadSuccess ||
-                  current is! DocumentLoadSuccess) {
-                return true;
-              }
-              return previous.currentAreaName != current.currentAreaName ||
-                  previous.metadata != current.metadata;
-            },
             builder: (context, state) {
               final area = state is DocumentLoadSuccess
                   ? state.currentArea
@@ -396,114 +430,150 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                 buildWhen: (previous, current) =>
                     previous.flags != current.flags ||
                     previous.showSaveButton != current.showSaveButton,
-                builder: (context, settings) => LayoutBuilder(
-                  builder: (context, constraints) => Row(
-                    textDirection: .ltr,
-                    mainAxisAlignment: .center,
-                    crossAxisAlignment: widget.floating
-                        ? CrossAxisAlignment.start
-                        : CrossAxisAlignment.center,
-                    children: [
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: (constraints.maxWidth - 16).clamp(
-                            100.0,
-                            300.0,
-                          ),
-                        ),
-                        child: widget.floating
-                            ? SearchButton(
-                                controller: widget.searchController,
-                                viewShape: _floatingTitleShape,
-                                isFullScreen: false,
-                                anchorBuilder: (context, searchButton) => Card(
-                                  margin: EdgeInsets.zero,
-                                  shape: _floatingTitleShape,
-                                  elevation: 6,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 2,
-                                    ),
-                                    child: _buildAppBar(
-                                      state,
-                                      area,
-                                      areaName,
-                                      bloc,
-                                      currentIndex,
-                                      context,
-                                      settings,
-                                      searchButton: searchButton,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : _buildAppBar(
-                                state,
-                                area,
-                                areaName,
-                                bloc,
-                                currentIndex,
-                                context,
-                                settings,
-                              ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (!widget.isMobile) ...[
-                        Flexible(
-                          child: BlocBuilder<SettingsCubit, ButterflySettings>(
-                            buildWhen: (previous, current) =>
-                                previous.toolbarPosition !=
-                                    current.toolbarPosition ||
-                                previous.toolbarRows != current.toolbarRows,
-                            builder: (context, settings) => Stack(
-                              children: [
-                                const WindowFreeSpace<
-                                  SettingsCubit,
-                                  ButterflySettings
-                                >(),
-                                settings.isInline &&
-                                        (!widget.floating || widget.showTools)
-                                    ? Align(
-                                        alignment: widget.floating
-                                            ? Alignment.topRight
-                                            : Alignment.centerRight,
-                                        child: EditToolbar(
-                                          isMobile: false,
-                                          edgeAttached: widget.floating,
+                builder: (context, settings) {
+                  final noteColors = NoteColors.of(context);
+                  final canUndo =
+                      state is DocumentLoadSuccess && bloc.canSendUndo;
+                  final canRedo =
+                      state is DocumentLoadSuccess && bloc.canSendRedo;
+                  final isLarge =
+                      MediaQuery.sizeOf(context).width <
+                      LeapBreakpoints.expanded;
+                  return LayoutBuilder(
+                    builder: (context, constraints) => Row(
+                      textDirection: .ltr,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: widget.floating
+                              ? SearchButton(
+                                  controller: widget.searchController,
+                                  viewShape: _floatingTitleShape,
+                                  isFullScreen: false,
+                                  anchorBuilder: (context, searchButton) =>
+                                      DecoratedBox(
+                                        decoration: notePanelDecoration(
+                                          noteColors,
                                         ),
-                                      )
-                                    : const SizedBox.shrink(),
-                              ],
-                            ),
-                          ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 2,
+                                          ),
+                                          child: _buildAppBar(
+                                            state,
+                                            area,
+                                            areaName,
+                                            bloc,
+                                            currentIndex,
+                                            context,
+                                            settings,
+                                            searchButton: searchButton,
+                                          ),
+                                        ),
+                                      ),
+                                )
+                              : _buildAppBar(
+                                  state,
+                                  area,
+                                  areaName,
+                                  bloc,
+                                  currentIndex,
+                                  context,
+                                  settings,
+                                ),
                         ),
-                        if (widget.onToggleReadingMode != null)
-                          IconButton(
-                            key: const Key('reading-mode-toggle'),
-                            icon: PhosphorIcon(
-                              widget.readingMode
-                                  ? PhosphorIconsFill.bookOpen
-                                  : PhosphorIconsLight.bookOpen,
+                        const SizedBox(width: kSpace1),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              key: const Key('notewise-undo-button'),
+                              tooltip: AppLocalizations.of(context).undo,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 32,
+                                height: 32,
+                              ),
+                              padding: EdgeInsets.zero,
+                              style: IconButton.styleFrom(
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                minimumSize: const Size(32, 32),
+                              ),
+                              icon: PhosphorIcon(
+                                PhosphorIconsLight.arrowArcLeft,
+                                size: 18,
+                                color: canUndo
+                                    ? noteColors.textPrimary
+                                    : noteColors.textTertiary,
+                              ),
+                              onPressed: canUndo ? () => bloc.sendUndo() : null,
                             ),
-                            tooltip: 'Reading mode',
-                            onPressed: widget.onToggleReadingMode,
-                          ),
-                        if (widget.onToggleAgentPanel != null)
-                          IconButton(
-                            key: const Key('agent-panel-toggle'),
-                            icon: PhosphorIcon(
-                              widget.agentPanelOpen
-                                  ? PhosphorIconsFill.sidebarSimple
-                                  : PhosphorIconsLight.sidebarSimple,
+                            IconButton(
+                              key: const Key('notewise-redo-button'),
+                              tooltip: AppLocalizations.of(context).redo,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 32,
+                                height: 32,
+                              ),
+                              padding: EdgeInsets.zero,
+                              style: IconButton.styleFrom(
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                minimumSize: const Size(32, 32),
+                              ),
+                              icon: PhosphorIcon(
+                                PhosphorIconsLight.arrowArcRight,
+                                size: 18,
+                                color: canRedo
+                                    ? noteColors.textPrimary
+                                    : noteColors.textTertiary,
+                              ),
+                              onPressed: canRedo ? () => bloc.sendRedo() : null,
                             ),
-                            tooltip: 'Reader',
-                            onPressed: widget.onToggleAgentPanel,
-                          ),
+                            const PenOnlyToggle(),
+                            if (widget.onToggleAgentPanel != null)
+                              IconButton(
+                                key: const Key('agent-panel-toggle'),
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 32,
+                                  height: 32,
+                                ),
+                                padding: EdgeInsets.zero,
+                                style: IconButton.styleFrom(
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  minimumSize: const Size(32, 32),
+                                  backgroundColor: widget.agentPanelOpen
+                                      ? noteColors.accentSoft
+                                      : null,
+                                ),
+                                icon: PhosphorIcon(
+                                  widget.agentPanelOpen
+                                      ? PhosphorIconsFill.sidebarSimple
+                                      : PhosphorIconsLight.sidebarSimple,
+                                  size: 18,
+                                  color: widget.agentPanelOpen
+                                      ? noteColors.accent
+                                      : noteColors.textPrimary,
+                                ),
+                                tooltip: 'Reader',
+                                onPressed: widget.onToggleAgentPanel,
+                              ),
+                            if (currentIndex.embedding == null)
+                              MainPopupMenu(
+                                key: const Key('notewise-overflow-menu'),
+                                viewportKey: widget.viewportKey,
+                                isLarge: isLarge,
+                                padding: widget.padding,
+                                floating: widget.floating,
+                                readingMode: widget.readingMode,
+                                onToggleReadingMode: widget.onToggleReadingMode,
+                              ),
+                          ],
+                        ),
                       ],
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               );
             },
           ),
@@ -520,7 +590,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
     ButterflySettings settings, {
     Widget? searchButton,
   }) {
-    final cubit = context.read<EditorController>();
+    final noteColors = NoteColors.of(context);
     return Row(
       textDirection: .ltr,
       children: [
@@ -534,7 +604,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                       _submitTitle(bloc, value, area: area, areaName: areaName);
 
                   Widget title = Column(
-                    mainAxisAlignment: .start,
+                    mainAxisAlignment: .center,
                     crossAxisAlignment: .stretch,
                     mainAxisSize: .min,
                     children: [
@@ -552,80 +622,42 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                           onFieldSubmitted: submit,
                           onSaved: submit,
                           readOnly: currentIndex.embedding?.editable == false,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: noteColors.textPrimary,
+                          ),
                           decoration: InputDecoration(
-                            filled: !widget.floating,
-                            isDense: widget.floating,
-                            contentPadding: widget.floating
-                                ? const EdgeInsets.symmetric(vertical: 2)
-                                : null,
-                            border: widget.floating ? InputBorder.none : null,
-                            enabledBorder: widget.floating
-                                ? InputBorder.none
-                                : null,
-                            focusedBorder: widget.floating
-                                ? InputBorder.none
-                                : null,
+                            filled: false,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 4,
+                            ),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
                             hintText: AppLocalizations.of(context).untitled,
+                            hintStyle: TextStyle(
+                              color: noteColors.textTertiary,
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
                         ),
                       ),
-                      if (snapshot.data?.connection is NetworkerClient) ...[
+                      if (snapshot.data?.connection is NetworkerClient)
                         Text(
                           AppLocalizations.of(context).collaboration,
-                          style: TextTheme.of(context).bodySmall,
-                        ),
-                      ] else
-                        ListenableBuilder(
-                          listenable: Listenable.merge([
-                            _nameController,
-                            _nameFocusNode,
-                          ]),
-                          builder: (context, child) {
-                            final currentNameFilePath = _titleFilePath(
-                              state,
-                              cubit,
-                              _nameController.text,
-                            );
-                            var showCurrentNameFilePath =
-                                currentIndex.isCreating &&
-                                area == null &&
-                                _nameFocusNode.hasFocus &&
-                                currentNameFilePath !=
-                                    currentIndex.location.path;
-                            if (currentIndex.location.isEmpty &&
-                                area == null &&
-                                !showCurrentNameFilePath) {
-                              return SizedBox();
-                            }
-                            return Tooltip(
-                              message: currentIndex.location.identifier,
-                              child: Text(
-                                showCurrentNameFilePath
-                                    ? currentNameFilePath
-                                    : ((currentIndex.absolute &&
-                                                  currentIndex
-                                                      .location
-                                                      .path
-                                                      .isEmpty)
-                                              ? currentIndex.location.fileType
-                                                    ?.getLocalizedName(context)
-                                              : currentIndex
-                                                    .location
-                                                    .pathWithoutLeadingSlash) ??
-                                          AppLocalizations.of(context).document,
-                                style: TextTheme.of(context).bodySmall
-                                    ?.copyWith(
-                                      fontStyle: showCurrentNameFilePath
-                                          ? FontStyle.italic
-                                          : FontStyle.normal,
-                                    ),
-                                maxLines: widget.floating ? 1 : null,
-                                overflow: widget.floating
-                                    ? TextOverflow.ellipsis
-                                    : null,
-                              ),
-                            );
-                          },
+                          style: TextTheme.of(context).bodySmall
+                              ?.copyWith(color: noteColors.textSecondary),
+                        )
+                      else if (currentIndex.embedding != null &&
+                          currentIndex.location.path.isNotEmpty)
+                        Text(
+                          currentIndex.location.pathWithoutLeadingSlash,
+                          style: TextTheme.of(context).bodySmall
+                              ?.copyWith(color: noteColors.textSecondary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                     ],
                   );
@@ -635,52 +667,14 @@ class _AppBarTitleState extends State<_AppBarTitle> {
             },
           ),
         ),
-        const SizedBox(width: 8),
         if (state is DocumentLoadSuccess) ...[
-          if ((!cubit.saveCubit.hasAutosave(cubit.networkingService) ||
-                  settings.showSaveButton) &&
-              currentIndex.embedding?.save != false)
-            SizedBox(
-              width: 42,
-              child: Builder(
-                builder: (context) {
-                  Widget icon = PhosphorIcon(switch (currentIndex.saved) {
-                    .saving => PhosphorIconsLight.download,
-                    _ when currentIndex.isSaveDelayed =>
-                      PhosphorIconsLight.clock,
-                    .saved => PhosphorIconsFill.floppyDisk,
-                    .unsaved || .absoluteRead => PhosphorIconsLight.floppyDisk,
-                  });
-                  String tooltip = switch (currentIndex.saved) {
-                    .saving => AppLocalizations.of(context).saving,
-                    _ when currentIndex.isSaveDelayed => AppLocalizations.of(
-                      context,
-                    ).saveDelayed,
-                    .saved => AppLocalizations.of(context).saved,
-                    .unsaved => AppLocalizations.of(context).unsaved,
-                    .absoluteRead => AppLocalizations.of(context).readOnly,
-                  };
-                  final canSave =
-                      currentIndex.saved == .unsaved ||
-                      currentIndex.isSaveDelayed;
-                  return IconButton(
-                    icon: icon,
-                    tooltip: tooltip,
-                    onPressed: canSave
-                        ? () {
-                            Actions.maybeInvoke<SaveIntent>(
-                              context,
-                              SaveIntent(),
-                            );
-                          }
-                        : null,
-                  );
-                },
-              ),
-            ),
           if (state.currentAreaName.isNotEmpty)
             IconButton(
-              icon: const PhosphorIcon(PhosphorIconsLight.signOut),
+              icon: PhosphorIcon(
+                PhosphorIconsLight.signOut,
+                size: 18,
+                color: noteColors.textPrimary,
+              ),
               tooltip: AppLocalizations.of(context).exitArea,
               onPressed: () {
                 context.read<DocumentBloc>().add(
@@ -688,29 +682,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                 );
               },
             ),
-          if (state.absolute)
-            IconButton(
-              icon: PhosphorIcon(currentIndex.location.fileType.icon()),
-              tooltip: AppLocalizations.of(context).export,
-              onPressed: () => context.read<ImportService>().export(),
-            ),
-          searchButton ?? SearchButton(controller: widget.searchController),
-          if (currentIndex.location.path != '' &&
-              currentIndex.embedding == null) ...[
-            IconButton(
-              icon: const PhosphorIcon(
-                PhosphorIconsLight.folder,
-                textDirection: .ltr,
-              ),
-              onPressed: () {
-                Actions.maybeInvoke<ChangePathIntent>(
-                  context,
-                  ChangePathIntent(),
-                );
-              },
-              tooltip: AppLocalizations.of(context).changeDocumentPath,
-            ),
-          ],
+          ?searchButton,
         ],
       ],
     );
@@ -722,6 +694,8 @@ class MainPopupMenu extends StatelessWidget {
   final bool isLarge;
   final EdgeInsets? padding;
   final bool floating;
+  final bool readingMode;
+  final VoidCallback? onToggleReadingMode;
 
   const MainPopupMenu({
     super.key,
@@ -729,6 +703,8 @@ class MainPopupMenu extends StatelessWidget {
     required this.isLarge,
     this.padding,
     this.floating = false,
+    this.readingMode = false,
+    this.onToggleReadingMode,
   });
 
   @override
@@ -787,6 +763,64 @@ class MainPopupMenu extends StatelessWidget {
                           ? const Offset(0, 8)
                           : Offset.zero,
                       menuChildren: [
+                        if (saveState.embedding == null) ...[
+                          if (onToggleReadingMode != null)
+                            MenuItemButton(
+                              key: const Key('reading-mode-toggle'),
+                              leadingIcon: PhosphorIcon(
+                                readingMode
+                                    ? PhosphorIconsFill.bookOpen
+                                    : PhosphorIconsLight.bookOpen,
+                                color: readingMode
+                                    ? NoteColors.of(context).accent
+                                    : null,
+                              ),
+                              onPressed: onToggleReadingMode,
+                              child: const Text('Reading mode'),
+                            ),
+                          MenuItemButton(
+                            key: const Key('overflow-add-import'),
+                            leadingIcon: const PhosphorIcon(
+                              PhosphorIconsLight.plus,
+                            ),
+                            onPressed: () {
+                              final bloc = context.read<DocumentBloc>();
+                              final importService = context
+                                  .read<ImportService>();
+                              showGeneralDialog(
+                                context: context,
+                                pageBuilder: (ctx, _, _) => MultiBlocProvider(
+                                  providers: [BlocProvider.value(value: bloc)],
+                                  child: MultiRepositoryProvider(
+                                    providers: [
+                                      RepositoryProvider.value(value: cubit),
+                                      RepositoryProvider.value(
+                                        value: importService,
+                                      ),
+                                    ],
+                                    child: const AddDialog(),
+                                  ),
+                                ),
+                                barrierDismissible: true,
+                                barrierLabel: MaterialLocalizations.of(context)
+                                    .modalBarrierDismissLabel,
+                                transitionDuration: const Duration(
+                                  milliseconds: 200,
+                                ),
+                              );
+                            },
+                            child: Text(AppLocalizations.of(context).add),
+                          ),
+                          MenuItemButton(
+                            leadingIcon: const PhosphorIcon(
+                              PhosphorIconsLight.wrench,
+                            ),
+                            onPressed: () {
+                              cubit.toolCubit.changeSelection(cubit);
+                            },
+                            child: Text(AppLocalizations.of(context).document),
+                          ),
+                        ],
                         ...[
                           if (saveState.embedding == null)
                             MenuItemButton(
@@ -1213,22 +1247,30 @@ class MainPopupMenu extends StatelessWidget {
                           ),
                         ),
                       ),
-                      builder: (context, controller, child) => Align(
-                        child: AspectRatio(
-                          aspectRatio: 1,
-                          child: IconButton(
-                            icon: Image.asset(logoAsset),
-                            style: IconButton.styleFrom(
-                              backgroundColor: controller.isOpen
-                                  ? ColorScheme.of(context)
-                                        .surfaceContainerHighest
-                                  : null,
-                            ),
-                            tooltip: AppLocalizations.of(context).actions,
-                            onPressed: controller.toggle,
+                      builder: (context, controller, child) {
+                        final noteColors = NoteColors.of(context);
+                        return IconButton(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 32,
+                            height: 32,
                           ),
-                        ),
-                      ),
+                          padding: EdgeInsets.zero,
+                          icon: PhosphorIcon(
+                            PhosphorIconsLight.dotsThree,
+                            size: 20,
+                            color: noteColors.textPrimary,
+                          ),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            minimumSize: const Size(32, 32),
+                            backgroundColor: controller.isOpen
+                                ? noteColors.accentSoft
+                                : null,
+                          ),
+                          tooltip: AppLocalizations.of(context).actions,
+                          onPressed: controller.toggle,
+                        );
+                      },
                     );
                   },
                 );

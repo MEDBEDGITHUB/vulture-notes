@@ -11,35 +11,37 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   group('NoteColors', () {
     test('light palette matches exact design tokens', () {
-      expect(NoteColors.light.canvasBg, const Color(0xFFFAF8F4));
+      expect(NoteColors.light.canvasBg, const Color(0xFFF2F3F7));
       expect(NoteColors.light.surface, const Color(0xFFFFFFFF));
-      expect(NoteColors.light.surfaceSunken, const Color(0xFFF2EEE6));
-      expect(NoteColors.light.border, const Color(0xFFE4DED2));
-      expect(NoteColors.light.textPrimary, const Color(0xFF26221E));
-      expect(NoteColors.light.textSecondary, const Color(0xFF6F675E));
-      expect(NoteColors.light.textTertiary, const Color(0xFFA39A8E));
-      expect(NoteColors.light.accent, const Color(0xFFC4840D));
+      expect(NoteColors.light.surfaceSunken, const Color(0xFFF8F9FB));
+      expect(NoteColors.light.border, const Color(0xFFE5E7EB));
+      expect(NoteColors.light.textPrimary, const Color(0xFF111827));
+      expect(NoteColors.light.textSecondary, const Color(0xFF6B7280));
+      expect(NoteColors.light.textTertiary, const Color(0xFF9CA3AF));
+      expect(NoteColors.light.accent, const Color(0xFF2F6FED));
       expect(
         NoteColors.light.accentSoft,
-        const Color(0xFFC4840D).withValues(alpha: 0.12),
+        const Color(0xFF2F6FED).withValues(alpha: 0.12),
       );
-      expect(NoteColors.light.ink, const Color(0xFF1F1C18));
+      expect(NoteColors.light.ink, const Color(0xFF111827));
+      expect(NoteColors.pageLink, const Color(0xFF2F6FED));
     });
 
     test('dark palette matches exact design tokens', () {
-      expect(NoteColors.dark.canvasBg, const Color(0xFF17161A));
-      expect(NoteColors.dark.surface, const Color(0xFF211F25));
-      expect(NoteColors.dark.surfaceSunken, const Color(0xFF1B1A1F));
-      expect(NoteColors.dark.border, const Color(0xFF35323A));
-      expect(NoteColors.dark.textPrimary, const Color(0xFFE8E4DD));
-      expect(NoteColors.dark.textSecondary, const Color(0xFFA49C92));
-      expect(NoteColors.dark.textTertiary, const Color(0xFF6F675E));
-      expect(NoteColors.dark.accent, const Color(0xFFE0A43A));
+      expect(NoteColors.dark.canvasBg, const Color(0xFF121214));
+      expect(NoteColors.dark.surface, const Color(0xFF1E1E22));
+      expect(NoteColors.dark.surfaceSunken, const Color(0xFF26262B));
+      expect(NoteColors.dark.border, const Color(0xFF32323A));
+      expect(NoteColors.dark.textPrimary, const Color(0xFFF3F4F6));
+      expect(NoteColors.dark.textSecondary, const Color(0xFF9CA3AF));
+      expect(NoteColors.dark.textTertiary, const Color(0xFF6B7280));
+      expect(NoteColors.dark.accent, const Color(0xFF4C8DFF));
       expect(
         NoteColors.dark.accentSoft,
-        const Color(0xFFE0A43A).withValues(alpha: 0.14),
+        const Color(0xFF4C8DFF).withValues(alpha: 0.16),
       );
-      expect(NoteColors.dark.ink, const Color(0xFFF1EDE6));
+      expect(NoteColors.dark.ink, const Color(0xFFF3F4F6));
+      expect(NoteColors.pageLinkDark, const Color(0xFF4C8DFF));
     });
 
     test('copyWith and lerp preserve and interpolate tokens', () {
@@ -70,8 +72,14 @@ void main() {
       expect(darkTheme.colorScheme.primary, kClassicThemePrimary);
 
       final otherScheme = getThemes().firstWhere((t) => t != 'Classic');
-      expect(getThemeData(otherScheme, false).extension<NoteColors>(), NoteColors.light);
-      expect(getThemeData(otherScheme, true).extension<NoteColors>(), NoteColors.dark);
+      expect(
+        getThemeData(otherScheme, false).extension<NoteColors>(),
+        NoteColors.light,
+      );
+      expect(
+        getThemeData(otherScheme, true).extension<NoteColors>(),
+        NoteColors.dark,
+      );
     });
 
     testWidgets('switching ThemeMode flips NoteColors and canvas background', (
@@ -127,7 +135,7 @@ void main() {
       final lightContainer = tester.widget<Container>(
         find.byKey(const Key('canvas-bg')),
       );
-      expect(lightContainer.color, const Color(0xFFFAF8F4));
+      expect(lightContainer.color, const Color(0xFFF2F3F7));
 
       final lightPainter =
           tester
@@ -144,7 +152,7 @@ void main() {
       final darkContainer = tester.widget<Container>(
         find.byKey(const Key('canvas-bg')),
       );
-      expect(darkContainer.color, const Color(0xFF17161A));
+      expect(darkContainer.color, const Color(0xFF121214));
 
       final darkPainter =
           tester
@@ -182,8 +190,8 @@ void main() {
         return Color.fromARGB(bytes[3], bytes[0], bytes[1], bytes[2]);
       }
 
-      expect(await sampleBackground(NoteColors.light), const Color(0xFFFAF8F4));
-      expect(await sampleBackground(NoteColors.dark), const Color(0xFF17161A));
+      expect(await sampleBackground(NoteColors.light), const Color(0xFFF2F3F7));
+      expect(await sampleBackground(NoteColors.dark), const Color(0xFF121214));
       expect(await sampleBackground(null), Colors.white);
     });
   });

@@ -11,6 +11,15 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_leap/material_leap.dart';
 
+/// Classic Notewise ballpoint pen defaults.
+const double kDefaultBallpointStrokeWidth = 3.0;
+const double kDefaultBallpointThinning = 0.15;
+const double kDefaultBallpointSmoothing = 0.6;
+const double kDefaultBallpointStreamline = 0.4;
+
+/// Default stroke width for the translucent highlighter pen tool.
+const double kDefaultHighlighterStrokeWidth = 16.0;
+
 class DocumentDefaults {
   static NoteData? _corePack;
 
@@ -37,24 +46,76 @@ class DocumentDefaults {
     }
   }
 
+  /// Returns whether [tool] represents a highlighter pen rather than a normal
+  /// opaque ballpoint pen.
+  static bool isHighlighterTool(Tool tool) {
+    if (tool is! PenTool) return false;
+    return tool.combinePaths || tool.property.paint.previewColor.a < 200;
+  }
+
+  /// Creates the default classic Notewise ballpoint [PenProperty].
+  static PenProperty createBallpointPenProperty([SRGBColor? color]) =>
+      PenProperty(
+        strokeWidth: kDefaultBallpointStrokeWidth,
+        thinning: kDefaultBallpointThinning,
+        smoothing: kDefaultBallpointSmoothing,
+        streamline: kDefaultBallpointStreamline,
+        paint: ElementPaint.solid(
+          color: color ?? srgbFromColor(NoteColors.light.ink),
+        ),
+      );
+
+  /// Creates the default translucent highlighter [PenProperty].
+  static PenProperty createHighlighterProperty([SRGBColor? color]) =>
+      PenProperty(
+        strokeWidth: kDefaultHighlighterStrokeWidth,
+        thinning: 0.0,
+        smoothing: 0.5,
+        streamline: 0.5,
+        paint: ElementPaint.solid(
+          color: color ?? srgbFromColor(NoteColors.highlighterYellow),
+        ),
+      );
+
+  /// Resolves the preferred default active tool index for a new document:
+  /// the first non-highlighter [PenTool], falling back to `0`.
+  static int defaultActiveToolIndex(List<Tool> tools) {
+    final penIndex = tools.indexWhere(
+      (tool) => tool is PenTool && !isHighlighterTool(tool),
+    );
+    return penIndex >= 0 ? penIndex : 0;
+  }
+
   static List<Tool> createTools([SRGBColor? background]) {
     final defaultInk = background == null
         ? srgbFromColor(NoteColors.light.ink)
         : getDefaultColor(background);
     return [
-          SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
           PenTool(
             id: createUniqueId(),
-            property: PenProperty(paint: ElementPaint.solid(color: defaultInk)),
+            property: createBallpointPenProperty(defaultInk),
+          ),
+          PenTool(
+            id: createUniqueId(),
+            name: 'Highlighter',
+            combinePaths: true,
+            property: createHighlighterProperty(),
           ),
           EraserTool(id: createUniqueId(), mode: EraserMode.path),
-          UndoTool(id: createUniqueId()),
-          RedoTool(id: createUniqueId()),
-          HandTool(id: createUniqueId()),
+          SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
+          ShapeTool(
+            id: createUniqueId(),
+            property: ShapeProperty(
+              shape: const PathShape.rectangle(),
+              strokeWidth: kDefaultBallpointStrokeWidth,
+              paint: ElementPaint.solid(color: defaultInk),
+            ),
+          ),
+          LabelTool(id: createUniqueId(), foreground: defaultInk),
+          StampTool(id: createUniqueId()),
         ]
         .map(
-          (e) =>
-              background == null ? e : updateToolDefaultColor(e, background),
+          (e) => background == null ? e : updateToolDefaultColor(e, background),
         )
         .toList();
   }
@@ -63,11 +124,7 @@ class DocumentDefaults {
     'hand': Tool.hand(),
     for (final mode in SelectMode.values)
       'select-${mode.name}': Tool.select(mode: mode),
-    'pen': Tool.pen(
-      property: PenProperty(
-        paint: ElementPaint.solid(color: srgbFromColor(NoteColors.light.ink)),
-      ),
-    ),
+    'pen': Tool.pen(property: createBallpointPenProperty()),
     'laser': Tool.laser(),
     'label': Tool.label(),
     for (final mode in EraserMode.values)

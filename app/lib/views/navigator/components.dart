@@ -84,12 +84,17 @@ class _ComponentsViewState extends State<ComponentsView> {
           for (final item in allComponents)
             item.namespace: getPackDisplayName(item.pack, item.namespace),
         };
-        final components = allComponents
-            .where(
-              (e) =>
-                  selectedPacks.isEmpty || selectedPacks.contains(e.namespace),
-            )
-            .toList();
+        final query = _searchController.text.trim().toLowerCase();
+        final components = allComponents.where((e) {
+          if (selectedPacks.isNotEmpty &&
+              !selectedPacks.contains(e.namespace)) {
+            return false;
+          }
+          if (query.isEmpty) return true;
+          final key = e.key.toLowerCase();
+          final normalized = key.replaceAll(RegExp(r'[-_]+'), ' ');
+          return key.contains(query) || normalized.contains(query);
+        }).toList();
         return BlocBuilder<ToolCubit, ToolRuntimeState>(
           buildWhen: (previous, current) =>
               previous.temporaryHandler != current.temporaryHandler,

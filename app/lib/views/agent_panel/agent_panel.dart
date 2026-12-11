@@ -264,11 +264,7 @@ class _AgentAnswerTile extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           source.formatted,
-          style: const TextStyle(
-            fontSize: 12,
-            height: 1.3,
-            color: NoteColors.pageLink,
-          ),
+          style: TextStyle(fontSize: 12, height: 1.3, color: noteColors.accent),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),

@@ -1,219 +1,66 @@
 part of 'page.dart';
 
-class _QuickstartHomeView extends StatefulWidget {
-  final ExternalStorage? remote;
+class _RecentLibraryView extends StatelessWidget {
   final bool isMobile;
-  final VoidCallback onReload;
+  final VoidCallback onNewNote;
 
-  const _QuickstartHomeView({
-    this.remote,
-    required this.onReload,
-    required this.isMobile,
-  });
-
-  @override
-  State<_QuickstartHomeView> createState() => _QuickstartHomeViewState();
-}
-
-class _QuickstartHomeViewState extends State<_QuickstartHomeView> {
-  final ScrollController _scrollController = .new();
-  late TemplateFileSystem _templateSystem;
-  Future<List<({NoteData file, String remote})>>? _templatesFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _templateSystem = context.read<ButterflyFileSystem>().buildTemplateSystem(
-      widget.remote,
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {
-        _templatesFuture = _fetchTemplates();
-      });
-    });
-  }
-
-  @override
-  void didUpdateWidget(covariant _QuickstartHomeView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.remote != widget.remote) {
-      _templateSystem = context.read<ButterflyFileSystem>().buildTemplateSystem(
-        widget.remote,
-      );
-      setState(() {
-        _templatesFuture = _fetchTemplates();
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  Future<List<({NoteData file, String remote})>> _fetchTemplates() async {
-    if (!mounted) return [];
-    final settings = context.read<SettingsCubit>().state;
-    final favorites = settings.favoriteTemplates;
-    final fileSystem = context.read<ButterflyFileSystem>();
-    final coreTemplates = await DocumentDefaults.getCoreTemplates(context);
-
-    final result = <({NoteData file, String remote})>[];
-
-    for (final location in favorites) {
-      final remote = location.remote;
-      if (remote == null) {
-        final template = coreTemplates.firstWhereOrNull(
-          (e) => e.name == location.path,
-        );
-        if (template == null) continue;
-        result.add((file: template, remote: settings.defaultRemote));
-        continue;
-      }
-      final templateSystem = fileSystem.buildTemplateSystem(
-        settings.getRemote(remote),
-      );
-      final file = await templateSystem.getFile(location.path);
-      if (file == null) continue;
-      result.add((file: file, remote: remote));
-    }
-
-    if (result.isEmpty) {
-      for (final template in coreTemplates.take(2)) {
-        result.add((file: template, remote: settings.defaultRemote));
-      }
-    }
-
-    return result;
-  }
+  const _RecentLibraryView({required this.isMobile, required this.onNewNote});
 
   @override
   Widget build(BuildContext context) {
     final noteColors = NoteColors.of(context);
-    return DecoratedBox(
-      decoration: notePageDecoration(noteColors),
-      child: Padding(
-        padding: EdgeInsets.all(widget.isMobile ? kSpace3 : kSpace6),
-        child: Column(
-          crossAxisAlignment: .stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    AppLocalizations.of(context).quickstart,
-                    style: TextTheme.of(context).headlineMedium,
+    final isRu = Localizations.maybeLocaleOf(context)?.languageCode == 'ru';
+
+    return BlocBuilder<SettingsCubit, ButterflySettings>(
+      buildWhen: (previous, current) => previous.history != current.history,
+      builder: (context, settings) {
+        if (settings.history.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(kSpace6),
+              child: Column(
+                key: const Key('recent-empty-state'),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isRu
+                        ? 'Недавних заметок пока нет. Создайте новую, чтобы начать.'
+                        : 'No recent notes yet. Tap + New to start writing.',
+                    style: TextTheme.of(context).bodyLarge
+                        ?.copyWith(color: noteColors.textSecondary),
+                    textAlign: TextAlign.center,
                   ),
-                ),
-                IconButton(
-                  icon: const PhosphorIcon(PhosphorIconsLight.wrench),
-                  tooltip: AppLocalizations.of(context).advanced,
-                  onPressed: () => showDialog(
-                    context: context,
-                    builder: (ctx) => const TemplateDialog(),
-                  ),
-                ),
-                IconButton(
-                  icon: const PhosphorIcon(
-                    PhosphorIconsLight.arrowClockwise,
-                    textDirection: .ltr,
-                  ),
-                  tooltip: AppLocalizations.of(context).refresh,
-                  onPressed: () => setState(() {
-                    _templatesFuture = _fetchTemplates();
-                  }),
-                ),
-              ],
-            ),
-            SizedBox(height: widget.isMobile ? 8 : 16),
-            FutureBuilder<List<({NoteData file, String remote})>>(
-              future: _templatesFuture,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Text(snapshot.error.toString());
-                }
-                if (snapshot.connectionState == .none) {
-                  return ElevatedButton(
-                    child: Text(AppLocalizations.of(context).view),
-                    onPressed: () => setState(() {
-                      _templatesFuture = _fetchTemplates();
-                    }),
-                  );
-                }
-                if (snapshot.connectionState == .waiting) {
-                  return const Align(
-                    alignment: Alignment.center,
-                    child: CircularProgressIndicator(),
-                  );
-                }
-                final templates = snapshot.data ?? [];
-                if (templates.isEmpty) {
-                  return Column(
-                    crossAxisAlignment: .center,
-                    children: [
-                      Text(
-                        AppLocalizations.of(context).noTemplates,
-                        style: TextTheme.of(context).bodyLarge,
+                  const SizedBox(height: kSpace4),
+                  FilledButton.icon(
+                    onPressed: onNewNote,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: noteColors.accent,
+                      foregroundColor: noteColors.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(kRadiusCard),
                       ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: () async {
-                          await _templateSystem.initialize(force: true);
-                          setState(() {
-                            _templatesFuture = _fetchTemplates();
-                          });
-                          widget.onReload();
-                        },
-                        child: Text(
-                          LeapLocalizations.of(context).reset,
-                          style: TextTheme.of(context).bodyLarge,
-                        ),
-                      ),
-                    ],
-                  );
-                }
-                final children = templates.map((e) {
-                  final data = e.file;
-                  final thumbnail =
-                      context.read<SettingsCubit>().state.showThumbnails
-                      ? data.getThumbnail()
-                      : null;
-                  final metadata = data.getMetadata()!;
-                  return AssetCard(
-                    metadata: metadata,
-                    thumbnail: thumbnail,
-                    onTap: () async {
-                      await openNewDocument(
-                        context,
-                        false,
-                        template: data,
-                        remote: e.remote,
-                        autoSave: false,
-                      );
-                      widget.onReload();
-                    },
-                  );
-                }).toList();
-                if (widget.isMobile) {
-                  return SizedBox(
-                    height: 150,
-                    child: Scrollbar(
-                      controller: _scrollController,
-                      child: ListView(
-                        controller: _scrollController,
-                        scrollDirection: .horizontal,
-                        children: children,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: kSpace4,
+                        vertical: kSpace3,
                       ),
                     ),
-                  );
-                }
-                return Column(children: children);
-              },
+                    icon: const PhosphorIcon(PhosphorIconsBold.plus, size: 16),
+                    label: Text(isRu ? 'Новая' : 'New'),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
-      ),
+          );
+        }
+
+        return SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: isMobile ? kSpace4 : kSpace6,
+            vertical: kSpace2,
+          ),
+          child: const RecentFilesView(replace: false, asGrid: true),
+        );
+      },
     );
   }
 }

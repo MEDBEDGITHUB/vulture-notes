@@ -23,8 +23,9 @@ class AssetCard extends StatelessWidget {
     required this.onTap,
     this.name,
     this.tooltip,
-    this.height = 128,
+    this.height = 160,
   });
+
   final String? name;
   final String? tooltip;
   final FileMetadata? metadata;
@@ -35,69 +36,79 @@ class AssetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final noteColors = NoteColors.of(context);
-    final textStyle = TextTheme.of(context).bodyLarge
-        ?.copyWith(color: noteColors.textPrimary);
+    final label = (metadata?.name.isNotEmpty ?? false)
+        ? metadata!.name
+        : (name?.isNotEmpty ?? false ? name! : null);
+    final textStyle = TextTheme.of(context).labelMedium
+        ?.copyWith(color: noteColors.textPrimary, fontWeight: FontWeight.w500);
+
     return Tooltip(
-      message: tooltip ?? name ?? metadata?.name,
+      message: tooltip ?? name ?? metadata?.name ?? '',
       waitDuration: const Duration(seconds: 1),
       positionDelegate: _positionTooltipOutsideCard,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: height),
-        child: AspectRatio(
-          aspectRatio: kThumbnailRatio,
-          child: DecoratedBox(
-            decoration: notePageDecoration(noteColors),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(kRadiusCard),
-              child: Stack(
-                children: [
-                  if (thumbnail?.isNotEmpty ?? false)
-                    Align(
-                      child: Image.memory(
-                        thumbnail!,
-                        fit: .cover,
-                        width: 640,
-                        gaplessPlayback: true,
-                        alignment: Alignment.center,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Center(
-                            child: Icon(
-                              PhosphorIconsLight.warningCircle,
-                              color: noteColors.textSecondary,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  if ((metadata?.name.isNotEmpty ?? false) ||
-                      (name?.isNotEmpty ?? false))
-                    Align(
-                      alignment: Alignment.bottomLeft,
-                      child: Container(
-                        padding: const EdgeInsets.all(kSpace2),
-                        margin: const EdgeInsets.all(kSpace2),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(kRadiusCard),
-                          color: noteColors.surface.withValues(alpha: 0.92),
-                          border: Border.all(color: noteColors.border),
-                        ),
-                        child: Text(
-                          (metadata?.name.isNotEmpty ?? false)
-                              ? metadata!.name
-                              : name!,
-                          style: textStyle,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: kSpace1),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: AspectRatio(
+                  aspectRatio: 3 / 4,
+                  child: DecoratedBox(
+                    decoration: notePageDecoration(noteColors),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(kRadiusCard),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          onTap: onTap,
+                          highlightColor: noteColors.accentSoft,
+                          child: (thumbnail?.isNotEmpty ?? false)
+                              ? Image.memory(
+                                  thumbnail!,
+                                  fit: BoxFit.cover,
+                                  width: 640,
+                                  gaplessPlayback: true,
+                                  alignment: Alignment.center,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Center(
+                                      child: Icon(
+                                        PhosphorIconsLight.warningCircle,
+                                        color: noteColors.textSecondary,
+                                      ),
+                                    );
+                                  },
+                                )
+                              : Center(
+                                  child: PhosphorIcon(
+                                    PhosphorIconsLight.file,
+                                    color: noteColors.textTertiary,
+                                    size: 28,
+                                  ),
+                                ),
                         ),
                       ),
-                    ),
-                  Positioned.fill(
-                    child: Material(
-                      type: .transparency,
-                      child: InkWell(onTap: onTap),
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+              if (label != null) ...[
+                const SizedBox(height: kSpace1),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 140),
+                  child: Text(
+                    label,
+                    style: textStyle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),

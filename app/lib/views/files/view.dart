@@ -38,6 +38,10 @@ class FilesView extends StatefulWidget {
   final bool collapsed;
   final bool isMobile, isPage;
   final String? initialPath;
+  final bool embeddedInLibrary;
+  final String? externalSearch;
+  final bool showLocationBar;
+  final VoidCallback? onNewNote;
 
   const FilesView({
     super.key,
@@ -50,6 +54,10 @@ class FilesView extends StatefulWidget {
     this.collapsed = false,
     this.isMobile = false,
     this.isPage = false,
+    this.embeddedInLibrary = false,
+    this.externalSearch,
+    this.showLocationBar = true,
+    this.onNewNote,
   });
 
   @override
@@ -75,6 +83,10 @@ class FilesViewState extends State<FilesView> {
   final _fileReadLock = Lock();
   FileSystemDirectory<NoteFile>? _dateDirectory;
   Map<FileSystemFile<NoteFile>, FileMetadata?> _fileDates = {};
+
+  String get currentPath => _locationController.text;
+
+  String get _effectiveSearch => widget.externalSearch ?? _search;
 
   bool get _loadFileDetailsOnDemand =>
       widget.isPage &&
@@ -511,65 +523,75 @@ class FilesViewState extends State<FilesView> {
                 ],
               );
               final locationBar = _buildLocationBar(parent);
-              final header = Column(
-                crossAxisAlignment: .stretch,
-                children: [
-                  if (!widget.isPage) ...[
-                    widget.collapsed
-                        ? Center(child: mobileActions)
-                        : OverflowBar(
-                            alignment: .spaceBetween,
-                            children: [
-                              text,
-                              isDesktop ? desktopActions : mobileActions,
-                            ],
-                          ),
-                    if (!widget.collapsed) ...[
-                      const SizedBox(height: 8),
-                      RecentFilesView(
-                        key: _recentFilesKey,
-                        replace: widget.collapsed,
-                        onFileTap: widget.onPreview == null
-                            ? _onFileTap
-                            : (e) {
-                                if (e is FileSystemFile<NoteFile>) {
-                                  widget.onPreview!(e);
-                                  return;
-                                }
-                                _onFileTap(e);
-                              },
-                      ),
-                    ],
-                  ],
-                  const SizedBox(height: 16),
-                  isTablet
-                      ? Row(
-                          crossAxisAlignment: .center,
-                          spacing: 8,
-                          children: [
-                            Expanded(child: locationBar),
-                            if (isDesktop)
-                              IconButton(
-                                onPressed: reloadFileSystem,
-                                tooltip: AppLocalizations.of(context).refresh,
-                                icon: const PhosphorIcon(
-                                  PhosphorIconsLight.arrowClockwise,
+              final header = widget.embeddedInLibrary
+                  ? (widget.showLocationBar ||
+                            _locationController.text.isNotEmpty ||
+                            _selectedFiles.isNotEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.only(bottom: kSpace3),
+                            child: locationBar,
+                          )
+                        : const SizedBox.shrink())
+                  : Column(
+                      crossAxisAlignment: .stretch,
+                      children: [
+                        if (!widget.isPage) ...[
+                          widget.collapsed
+                              ? Center(child: mobileActions)
+                              : OverflowBar(
+                                  alignment: .spaceBetween,
+                                  children: [
+                                    text,
+                                    isDesktop ? desktopActions : mobileActions,
+                                  ],
                                 ),
+                          if (!widget.collapsed) ...[
+                            const SizedBox(height: 8),
+                            RecentFilesView(
+                              key: _recentFilesKey,
+                              replace: widget.collapsed,
+                              onFileTap: widget.onPreview == null
+                                  ? _onFileTap
+                                  : (e) {
+                                      if (e is FileSystemFile<NoteFile>) {
+                                        widget.onPreview!(e);
+                                        return;
+                                      }
+                                      _onFileTap(e);
+                                    },
+                            ),
+                          ],
+                        ],
+                        const SizedBox(height: 16),
+                        isTablet
+                            ? Row(
+                                crossAxisAlignment: .center,
+                                spacing: 8,
+                                children: [
+                                  Expanded(child: locationBar),
+                                  if (isDesktop)
+                                    IconButton(
+                                      onPressed: reloadFileSystem,
+                                      tooltip: AppLocalizations.of(context)
+                                          .refresh,
+                                      icon: const PhosphorIcon(
+                                        PhosphorIconsLight.arrowClockwise,
+                                      ),
+                                    ),
+                                  SizedBox(width: 250, child: searchBar),
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: .stretch,
+                                children: [
+                                  searchBar,
+                                  const SizedBox(height: 16),
+                                  locationBar,
+                                ],
                               ),
-                            SizedBox(width: 250, child: searchBar),
-                          ],
-                        )
-                      : Column(
-                          crossAxisAlignment: .stretch,
-                          children: [
-                            searchBar,
-                            const SizedBox(height: 16),
-                            locationBar,
-                          ],
-                        ),
-                  const SizedBox(height: 8),
-                ],
-              );
+                        const SizedBox(height: 8),
+                      ],
+                    );
               final listing = _buildFileListing(
                 state.gridView && !widget.collapsed,
               );
@@ -623,11 +645,60 @@ class FilesViewState extends State<FilesView> {
         if (entity != null && entity is! FileSystemDirectory<NoteFile>) {
           return box(const SizedBox.shrink());
         }
-        final search = _search.toLowerCase();
+        final search = _effectiveSearch.toLowerCase();
         final assets = (entity as FileSystemDirectory<NoteFile>?)?.assets
             .where((asset) => asset.fileName.toLowerCase().contains(search))
             .toList();
         if (assets == null || assets.isEmpty) {
+          if (widget.embeddedInLibrary) {
+            final noteColors = NoteColors.of(context);
+            final isRu =
+                Localizations.maybeLocaleOf(context)?.languageCode == 'ru';
+            return box(
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 64),
+                child: Column(
+                  key: const Key('library-empty-state'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      search.isNotEmpty
+                          ? AppLocalizations.of(context).noElements
+                          : (isRu
+                                ? 'Заметок пока нет. Создайте первую, чтобы начать.'
+                                : 'No notes yet. Create your first note to start writing.'),
+                      style: TextTheme.of(context).bodyLarge
+                          ?.copyWith(color: noteColors.textSecondary),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (search.isEmpty && widget.onNewNote != null) ...[
+                      const SizedBox(height: kSpace4),
+                      FilledButton.icon(
+                        key: const Key('library-empty-new-button'),
+                        onPressed: widget.onNewNote,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: noteColors.accent,
+                          foregroundColor: noteColors.surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(kRadiusCard),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: kSpace4,
+                            vertical: kSpace3,
+                          ),
+                        ),
+                        icon: const PhosphorIcon(
+                          PhosphorIconsBold.plus,
+                          size: 16,
+                        ),
+                        label: Text(isRu ? 'Новая' : 'New'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }
           return box(
             Center(child: Text(AppLocalizations.of(context).noElements)),
           );
@@ -712,10 +783,13 @@ class FilesViewState extends State<FilesView> {
           );
         }
         if (gridView) {
-          return Center(
+          return Align(
+            alignment: widget.embeddedInLibrary
+                ? Alignment.topLeft
+                : Alignment.topCenter,
             child: Wrap(
-              spacing: kSpace3,
-              runSpacing: kSpace3,
+              spacing: kSpace4,
+              runSpacing: kSpace4,
               children: assets.map(buildItem).toList(),
             ),
           );

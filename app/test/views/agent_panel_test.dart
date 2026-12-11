@@ -68,7 +68,10 @@ void main() {
 
         // Closed: canvas spans the full 1200 px width and panel is absent.
         expect(find.byType(AgentPanel), findsNothing);
-        expect(tester.getSize(find.byKey(const Key('test-canvas'))).width, 1200);
+        expect(
+          tester.getSize(find.byKey(const Key('test-canvas'))).width,
+          1200,
+        );
         expect(find.text('canvas:1200'), findsOneWidget);
 
         // Open: panel takes 360 px on the right and canvas reflows to 840 px.
@@ -91,7 +94,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(AgentPanel), findsNothing);
-        expect(tester.getSize(find.byKey(const Key('test-canvas'))).width, 1200);
+        expect(
+          tester.getSize(find.byKey(const Key('test-canvas'))).width,
+          1200,
+        );
         expect(find.text('canvas:1200'), findsOneWidget);
       },
     );
@@ -123,7 +129,10 @@ void main() {
         );
         final panelDecoration = panelSurface.decoration as BoxDecoration;
         expect(panelDecoration.color, entry.$2.surface);
-        expect(panelDecoration.border, Border(left: BorderSide(color: entry.$2.border)));
+        expect(
+          panelDecoration.border,
+          Border(left: BorderSide(color: entry.$2.border)),
+        );
         expect(panelDecoration.gradient, isNull);
         expect(panelDecoration.boxShadow, isNull);
 
@@ -133,10 +142,7 @@ void main() {
         final suggestionDecoration =
             suggestionContainer.decoration! as BoxDecoration;
         expect(suggestionDecoration.color, entry.$2.surfaceSunken);
-        expect(
-          suggestionDecoration.border,
-          Border.all(color: entry.$2.border),
-        );
+        expect(suggestionDecoration.border, Border.all(color: entry.$2.border));
 
         final insertButton = tester.widget<FilledButton>(
           find.widgetWithText(FilledButton, 'Insert'),
@@ -145,6 +151,13 @@ void main() {
           insertButton.style?.backgroundColor?.resolve({}),
           entry.$2.accent,
         );
+
+        final firstSource = tester.widget<Text>(
+          find.text(
+            StubAgentPanelSource.defaultAnswers.first.source!.formatted,
+          ),
+        );
+        expect(firstSource.style?.color, entry.$2.accent);
       }
     });
 
@@ -193,7 +206,10 @@ void main() {
         }
 
         // Suggestion card actions: Insert and Dismiss.
-        expect(find.byKey(const Key('agent-panel-suggestion-card')), findsOneWidget);
+        expect(
+          find.byKey(const Key('agent-panel-suggestion-card')),
+          findsOneWidget,
+        );
         expect(find.text('Insert'), findsOneWidget);
         expect(find.text('Dismiss'), findsOneWidget);
 
@@ -204,72 +220,74 @@ void main() {
         await tester.tap(find.text('Dismiss'));
         await tester.pumpAndSettle();
         expect(dismissed?.id, 'stub-2');
-        expect(find.byKey(const Key('agent-panel-suggestion-card')), findsNothing);
+        expect(
+          find.byKey(const Key('agent-panel-suggestion-card')),
+          findsNothing,
+        );
       },
     );
 
-    testWidgets(
-      'widget refuses to render answers without a valid source',
-      (tester) async {
-        tester.view.physicalSize = const Size(1200, 800);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets('widget refuses to render answers without a valid source', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-        final source = StubAgentPanelSource(
-          initialState: const AgentPanelState.ready([
-            AgentAnswer(
-              id: 'valid',
-              text: 'Valid sourced answer.',
-              source: AgentSource(pageNumber: 7, quote: 'Measured at 298 K.'),
-            ),
-            AgentAnswer(
-              id: 'no-source',
-              text: 'Unsourced hallucination that must not render.',
-            ),
-            AgentAnswer(
-              id: 'empty-quote',
-              text: 'Answer with blank quote must not render.',
-              source: AgentSource(pageNumber: 3, quote: '   '),
-            ),
-            AgentAnswer(
-              id: 'bad-page',
-              text: 'Answer with page 0 must not render.',
-              source: AgentSource(pageNumber: 0, quote: 'Some quote.'),
-            ),
-          ]),
-        );
-        final isOpen = ValueNotifier<bool>(true);
-        addTearDown(source.dispose);
-        addTearDown(isOpen.dispose);
+      final source = StubAgentPanelSource(
+        initialState: const AgentPanelState.ready([
+          AgentAnswer(
+            id: 'valid',
+            text: 'Valid sourced answer.',
+            source: AgentSource(pageNumber: 7, quote: 'Measured at 298 K.'),
+          ),
+          AgentAnswer(
+            id: 'no-source',
+            text: 'Unsourced hallucination that must not render.',
+          ),
+          AgentAnswer(
+            id: 'empty-quote',
+            text: 'Answer with blank quote must not render.',
+            source: AgentSource(pageNumber: 3, quote: '   '),
+          ),
+          AgentAnswer(
+            id: 'bad-page',
+            text: 'Answer with page 0 must not render.',
+            source: AgentSource(pageNumber: 0, quote: 'Some quote.'),
+          ),
+        ]),
+      );
+      final isOpen = ValueNotifier<bool>(true);
+      addTearDown(source.dispose);
+      addTearDown(isOpen.dispose);
 
-        await tester.pumpWidget(buildHarness(source: source, isOpen: isOpen));
-        await tester.pumpAndSettle();
+      await tester.pumpWidget(buildHarness(source: source, isOpen: isOpen));
+      await tester.pumpAndSettle();
 
-        expect(find.text('Valid sourced answer.'), findsOneWidget);
-        expect(find.text('page 7 · "Measured at 298 K."'), findsOneWidget);
-        expect(
-          find.text('Unsourced hallucination that must not render.'),
-          findsNothing,
-        );
-        expect(
-          find.text('Answer with blank quote must not render.'),
-          findsNothing,
-        );
-        expect(find.text('Answer with page 0 must not render.'), findsNothing);
+      expect(find.text('Valid sourced answer.'), findsOneWidget);
+      expect(find.text('page 7 · "Measured at 298 K."'), findsOneWidget);
+      expect(
+        find.text('Unsourced hallucination that must not render.'),
+        findsNothing,
+      );
+      expect(
+        find.text('Answer with blank quote must not render.'),
+        findsNothing,
+      );
+      expect(find.text('Answer with page 0 must not render.'), findsNothing);
 
-        // If only sourceless answers remain, none render and empty state shows.
-        source.updateState(
-          const AgentPanelState.ready([
-            AgentAnswer(id: 'only-sourceless', text: 'Must never appear.'),
-          ]),
-        );
-        await tester.pumpAndSettle();
+      // If only sourceless answers remain, none render and empty state shows.
+      source.updateState(
+        const AgentPanelState.ready([
+          AgentAnswer(id: 'only-sourceless', text: 'Must never appear.'),
+        ]),
+      );
+      await tester.pumpAndSettle();
 
-        expect(find.text('Must never appear.'), findsNothing);
-        expect(find.byKey(const Key('agent-panel-empty-state')), findsOneWidget);
-      },
-    );
+      expect(find.text('Must never appear.'), findsNothing);
+      expect(find.byKey(const Key('agent-panel-empty-state')), findsOneWidget);
+    });
 
     testWidgets(
       'shows single reading status line without any spinner while loading',
@@ -296,36 +314,40 @@ void main() {
       },
     );
 
-    testWidgets('shows single-line empty state with no illustrations or icons', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1200, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'shows single-line empty state with no illustrations or icons',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      final source = StubAgentPanelSource(
-        initialState: const AgentPanelState.empty(),
-      );
-      final isOpen = ValueNotifier<bool>(true);
-      addTearDown(source.dispose);
-      addTearDown(isOpen.dispose);
+        final source = StubAgentPanelSource(
+          initialState: const AgentPanelState.empty(),
+        );
+        final isOpen = ValueNotifier<bool>(true);
+        addTearDown(source.dispose);
+        addTearDown(isOpen.dispose);
 
-      await tester.pumpWidget(buildHarness(source: source, isOpen: isOpen));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(buildHarness(source: source, isOpen: isOpen));
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('agent-panel-empty-state')), findsOneWidget);
-      expect(
-        find.text('Reads your notebook and answers with page sources.'),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byType(AgentPanel),
-          matching: find.byType(Image),
-        ),
-        findsNothing,
-      );
-    });
+        expect(
+          find.byKey(const Key('agent-panel-empty-state')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Reads your notebook and answers with page sources.'),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AgentPanel),
+            matching: find.byType(Image),
+          ),
+          findsNothing,
+        );
+      },
+    );
   });
 }

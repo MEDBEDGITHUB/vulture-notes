@@ -139,8 +139,25 @@ abstract class PastingHandler<T> extends Handler<T> {
   @protected
   FutureOr<void> preparePaste(EventContext context) {}
 
-  Future<void> _preparePaste(EventContext context) =>
-      _prepareFuture ??= Future.sync(() => preparePaste(context));
+  @protected
+  bool get canPreparePaste => true;
+
+  @protected
+  void resetPreparedPaste() {
+    _prepareFuture = null;
+  }
+
+  Future<void> _preparePaste(EventContext context) {
+    if (!canPreparePaste) {
+      _prepareFuture = null;
+      return Future.value();
+    }
+    return _prepareFuture ??= Future.sync(() => preparePaste(context))
+        .catchError((Object error, StackTrace stackTrace) {
+          _prepareFuture = null;
+          Error.throwWithStackTrace(error, stackTrace);
+        });
+  }
 
   bool get shouldNormalize => true;
 
@@ -185,9 +202,11 @@ abstract class PastingHandler<T> extends Handler<T> {
         height = width / constraintedAspectRatio;
         bottom = top + height * verticalDirection;
       } else {
-        final largest = max(width, height);
-        width = aspectRatio * largest;
-        height = largest / aspectRatio;
+        if (width >= height * aspectRatio) {
+          height = width / aspectRatio;
+        } else {
+          width = height * aspectRatio;
+        }
         right = left + width * horizontalDirection;
         bottom = top + height * verticalDirection;
       }

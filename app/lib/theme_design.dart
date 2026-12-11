@@ -8,10 +8,14 @@ const double kSpace3 = 12.0;
 const double kSpace4 = 16.0;
 const double kSpace6 = 24.0;
 
-/// Radii constants (`DESIGN.md` §4): 8 card / 12 panel / full chip.
+/// Radii constants (`DESIGN.md` §4): 8 card / 12 panel / 28 Notewise pill / full chip.
 const double kRadiusCard = 8.0;
 const double kRadiusPanel = 12.0;
+const double kNotewisePillRadius = 28.0;
 const double kRadiusChip = 999.0;
+
+/// Quick stroke-width presets exposed in the Notewise floating pill toolbar.
+const List<double> kToolbarStrokeWidthPresets = [1.5, 3.0, 6.0];
 
 /// Canvas dot grid specification (`DESIGN.md` §2).
 const double kCanvasDotGridSpacing = 24.0;
@@ -71,4 +75,27 @@ BoxDecoration notePanelDecoration(NoteColors colors) => BoxDecoration(
   borderRadius: BorderRadius.circular(kRadiusPanel),
   border: Border.all(color: colors.border),
   boxShadow: notePageShadow(colors),
+);
+
+/// Subtle two-layer floating shadow for the centered Notewise pill toolbar.
+List<BoxShadow> notewisePillShadow(NoteColors colors) => [
+  BoxShadow(
+    color: colors.textPrimary.withValues(alpha: 0.08),
+    offset: const Offset(0, 4),
+    blurRadius: 16,
+  ),
+  BoxShadow(
+    color: colors.textPrimary.withValues(alpha: 0.04),
+    offset: const Offset(0, 1),
+    blurRadius: 3,
+  ),
+];
+
+/// Centered floating pill toolbar decoration (radius 28, hairline border,
+/// subtle floating shadow).
+BoxDecoration notewisePillDecoration(NoteColors colors) => BoxDecoration(
+  color: colors.surface,
+  borderRadius: BorderRadius.circular(kNotewisePillRadius),
+  border: Border.all(color: colors.border),
+  boxShadow: notewisePillShadow(colors),
 );

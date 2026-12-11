@@ -8,8 +8,8 @@ import 'theme_tokens.dart';
 export 'theme_design.dart';
 export 'theme_tokens.dart';
 
-const kClassicFirstColor = Color(0xFFc4840d);
-const kClassicSecondColor = Color(0xFF7b8f96);
+const kClassicFirstColor = Color(0xFF2F6FED);
+const kClassicSecondColor = Color(0xFF4C8DFF);
 const kClassicThemePrimary = isNightly
     ? kClassicSecondColor
     : kClassicFirstColor;
@@ -72,10 +72,7 @@ ThemeData getThemeData(
   }
   final noteColors = dark ? NoteColors.dark : NoteColors.light;
   return theme.copyWith(
-    extensions: [
-      ...theme.extensions.values,
-      noteColors,
-    ],
+    extensions: [...theme.extensions.values, noteColors],
     textSelectionTheme: TextSelectionThemeData(
       selectionColor: noteColors.accent.withValues(alpha: 0.12),
       cursorColor: noteColors.accent,

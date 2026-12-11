@@ -1,22 +1,22 @@
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
-import 'package:butterfly/dialogs/import/add.dart';
-import 'package:butterfly_api/butterfly_api.dart';
-import 'package:butterfly/services/import.dart';
+import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/helpers/color.dart';
+import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
-import 'package:butterfly/visualizer/tool.dart';
-import 'package:butterfly/widgets/option_button.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+import 'package:butterfly/views/app_bar.dart';
+import 'package:butterfly/views/toolbar/components.dart';
+import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_leap/material_leap.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:reorderable_grid/reorderable_grid.dart';
 
-import '../cubits/settings.dart';
-import 'app_bar.dart';
+export 'package:butterfly/theme_design.dart' show kToolbarStrokeWidthPresets;
+
+enum _NotewisePillSlot { pen, highlighter, eraser, select, shape, text, stamp }
 
 class EditToolbar extends StatefulWidget {
   final bool isMobile;
@@ -36,97 +36,395 @@ class EditToolbar extends StatefulWidget {
   State<EditToolbar> createState() => _EditToolbarState();
 }
 
-enum _MouseState { normal, multi }
-
 class _EditToolbarState extends State<EditToolbar> {
   final ScrollController _scrollController = .new();
-
-  _MouseState _mouseState = _MouseState.normal;
-
-  @override
-  void initState() {
-    super.initState();
-
-    HardwareKeyboard.instance.addHandler(_handleKey);
-  }
+  final GlobalKey _fullscreenViewportKey = GlobalKey();
+  bool _popoverOpen = false;
 
   @override
   void dispose() {
     _scrollController.dispose();
-    HardwareKeyboard.instance.removeHandler(_handleKey);
     super.dispose();
   }
 
-  bool _handleKey(KeyEvent event) {
-    if (HardwareKeyboard.instance.isControlPressed) {
-      _mouseState = _MouseState.multi;
-    } else {
-      _mouseState = _MouseState.normal;
-    }
-    return false;
+  bool _matchesSlot(Tool tool, _NotewisePillSlot slot) => switch (slot) {
+    _NotewisePillSlot.pen =>
+      tool is PenTool && !DocumentDefaults.isHighlighterTool(tool),
+    _NotewisePillSlot.highlighter => DocumentDefaults.isHighlighterTool(tool),
+    _NotewisePillSlot.eraser => tool is EraserTool,
+    _NotewisePillSlot.select => tool is SelectTool,
+    _NotewisePillSlot.shape => tool is ShapeTool,
+    _NotewisePillSlot.text => tool is LabelTool,
+    _NotewisePillSlot.stamp => tool is StampTool,
+  };
+
+  bool _slotSupportsPopover(_NotewisePillSlot slot) => switch (slot) {
+    _NotewisePillSlot.pen ||
+    _NotewisePillSlot.highlighter ||
+    _NotewisePillSlot.eraser ||
+    _NotewisePillSlot.shape => true,
+    _ => false,
+  };
+
+  Tool _createDefaultToolForSlot(_NotewisePillSlot slot, NoteColors colors) {
+    final ink = srgbFromColor(colors.ink);
+    return switch (slot) {
+      _NotewisePillSlot.pen => PenTool(
+        id: createUniqueId(),
+        property: DocumentDefaults.createBallpointPenProperty(ink),
+      ),
+      _NotewisePillSlot.highlighter => PenTool(
+        id: createUniqueId(),
+        name: 'Highlighter',
+        combinePaths: true,
+        property: DocumentDefaults.createHighlighterProperty(),
+      ),
+      _NotewisePillSlot.eraser => EraserTool(
+        id: createUniqueId(),
+        mode: EraserMode.path,
+      ),
+      _NotewisePillSlot.select => SelectTool(
+        id: createUniqueId(),
+        mode: SelectMode.lasso,
+      ),
+      _NotewisePillSlot.shape => ShapeTool(
+        id: createUniqueId(),
+        property: ShapeProperty(
+          shape: const PathShape.rectangle(),
+          strokeWidth: kDefaultBallpointStrokeWidth,
+          paint: ElementPaint.solid(color: ink),
+        ),
+      ),
+      _NotewisePillSlot.text => LabelTool(
+        id: createUniqueId(),
+        foreground: ink,
+      ),
+      _NotewisePillSlot.stamp => StampTool(id: createUniqueId()),
+    };
   }
 
-  Axis get direction => widget.isMobile ? Axis.horizontal : widget.direction;
+  int _findSlotIndex(List<Tool> tools, _NotewisePillSlot slot) =>
+      tools.indexWhere((tool) => _matchesSlot(tool, slot));
+
+  _NotewisePillSlot? _activeSlotFor(Tool? tool) {
+    if (tool == null) return null;
+    for (final slot in _NotewisePillSlot.values) {
+      if (_matchesSlot(tool, slot)) return slot;
+    }
+    return null;
+  }
+
+  Future<void> _onSlotPressed(
+    BuildContext context,
+    DocumentBloc bloc,
+    EditorController cubit,
+    List<Tool> tools,
+    Tool? activeTool,
+    _NotewisePillSlot slot,
+    NoteColors noteColors,
+  ) async {
+    final currentSlot = _activeSlotFor(activeTool);
+    if (slot == _NotewisePillSlot.stamp) {
+      setState(() => _popoverOpen = false);
+      var stampIndex = _findSlotIndex(tools, _NotewisePillSlot.stamp);
+      StampTool stampTool;
+      if (stampIndex >= 0) {
+        stampTool = tools[stampIndex] as StampTool;
+        cubit.toolCubit.resetSelection();
+        await cubit.toolCubit.changeTool(
+          cubit,
+          bloc,
+          index: stampIndex,
+          context: context,
+        );
+      } else {
+        stampTool = _createDefaultToolForSlot(
+          _NotewisePillSlot.stamp,
+          noteColors,
+        ) as StampTool;
+        bloc.add(ToolCreated(stampTool));
+        stampIndex = tools.length;
+        await cubit.toolCubit.changeTool(
+          cubit,
+          bloc,
+          index: stampIndex,
+          context: context,
+        );
+      }
+      if (!context.mounted) return;
+      await showStampPickerPopover(
+        context,
+        currentTool: stampTool,
+        onSelected: (updated) {
+          bloc.add(ToolsChanged([updated]));
+        },
+      );
+      return;
+    }
+
+    if (currentSlot == slot) {
+      if (_slotSupportsPopover(slot)) {
+        setState(() => _popoverOpen = !_popoverOpen);
+      }
+      return;
+    }
+
+    setState(() => _popoverOpen = false);
+    final existingIndex = _findSlotIndex(tools, slot);
+    if (existingIndex >= 0) {
+      cubit.toolCubit.resetSelection();
+      await cubit.toolCubit.changeTool(
+        cubit,
+        bloc,
+        index: existingIndex,
+        context: context,
+      );
+      return;
+    }
+
+    final created = _createDefaultToolForSlot(slot, noteColors);
+    bloc.add(ToolCreated(created));
+    await cubit.toolCubit.changeTool(
+      cubit,
+      bloc,
+      index: tools.length,
+      context: context,
+    );
+  }
+
+  SRGBColor? _toolColor(Tool? tool) => switch (tool) {
+    PenTool e => e.property.paint.previewColor,
+    ShapeTool e => e.property.paint.previewColor,
+    PolygonTool e => e.property.paint.previewColor,
+    LabelTool e => e.foreground,
+    _ => null,
+  };
+
+  double? _toolStrokeWidth(Tool? tool) => switch (tool) {
+    PenTool e => e.property.strokeWidth,
+    ShapeTool e => e.property.strokeWidth,
+    PolygonTool e => e.property.strokeWidth,
+    EraserTool e => e.strokeWidth,
+    _ => null,
+  };
+
+  void _applyColorToTool(
+    DocumentBloc bloc,
+    EditorController cubit,
+    List<Tool> tools,
+    Tool? activeTool,
+    SRGBColor color,
+  ) {
+    final target = activeTool;
+    Tool? updated;
+    if (target is PenTool) {
+      final alpha = DocumentDefaults.isHighlighterTool(target)
+          ? (color.a < 255 ? color.a : target.property.paint.previewColor.a)
+          : 255;
+      updated = target.copyWith(
+        property: target.property.copyWith(
+          paint: ElementPaint.solid(
+            color: color.withValues(a: alpha),
+            blur: target.property.paint.blur,
+          ),
+        ),
+      );
+    } else if (target is ShapeTool) {
+      updated = target.copyWith(
+        property: target.property.copyWith(
+          paint: ElementPaint.solid(
+            color: color.withValues(a: 255),
+            blur: target.property.paint.blur,
+          ),
+        ),
+      );
+    } else if (target is PolygonTool) {
+      updated = target.copyWith(
+        property: target.property.copyWith(
+          paint: ElementPaint.solid(
+            color: color.withValues(a: 255),
+            blur: target.property.paint.blur,
+          ),
+        ),
+      );
+    } else if (target is LabelTool) {
+      updated = target.copyWith(foreground: color.withValues(a: 255));
+    } else {
+      final penIndex = _findSlotIndex(tools, _NotewisePillSlot.pen);
+      if (penIndex >= 0) {
+        final pen = tools[penIndex] as PenTool;
+        updated = pen.copyWith(
+          property: pen.property.copyWith(
+            paint: ElementPaint.solid(
+              color: color.withValues(a: 255),
+              blur: pen.property.paint.blur,
+            ),
+          ),
+        );
+        cubit.toolCubit.changeTool(cubit, bloc, index: penIndex);
+      }
+    }
+    if (updated != null) {
+      bloc.add(ToolsChanged([updated]));
+    }
+  }
+
+  void _applyStrokeWidthToTool(
+    DocumentBloc bloc,
+    EditorController cubit,
+    List<Tool> tools,
+    Tool? activeTool,
+    double width,
+  ) {
+    final target = activeTool;
+    Tool? updated;
+    if (target is PenTool) {
+      updated = target.copyWith(
+        property: target.property.copyWith(strokeWidth: width),
+      );
+    } else if (target is ShapeTool) {
+      updated = target.copyWith(
+        property: target.property.copyWith(strokeWidth: width),
+      );
+    } else if (target is PolygonTool) {
+      updated = target.copyWith(
+        property: target.property.copyWith(strokeWidth: width),
+      );
+    } else if (target is EraserTool) {
+      updated = target.copyWith(strokeWidth: width);
+    } else {
+      final penIndex = _findSlotIndex(tools, _NotewisePillSlot.pen);
+      if (penIndex >= 0) {
+        final pen = tools[penIndex] as PenTool;
+        updated = pen.copyWith(
+          property: pen.property.copyWith(strokeWidth: width),
+        );
+        cubit.toolCubit.changeTool(cubit, bloc, index: penIndex);
+      }
+    }
+    if (updated != null) {
+      bloc.add(ToolsChanged([updated]));
+    }
+  }
+
+  Future<void> _openColorPaletteDialog(
+    BuildContext context,
+    DocumentBloc bloc,
+    EditorController cubit,
+    List<Tool> tools,
+    Tool? activeTool,
+    NoteColors noteColors,
+  ) async {
+    final settingsCubit = context.read<SettingsCubit>();
+    final currentColor =
+        _toolColor(activeTool) ?? srgbFromColor(noteColors.ink);
+    final response = await showDialog<ColorPickerResponse<void>>(
+      context: context,
+      builder: (context) => ColorPicker<void>(
+        value: currentColor,
+        suggested: settingsCubit.state.recentColors,
+      ),
+    );
+    if (response == null || !context.mounted) return;
+    final picked = response.toSRGB();
+    settingsCubit.addRecentColors(picked);
+    _applyColorToTool(bloc, cubit, tools, activeTool, picked);
+  }
+
+  List<Color> _quickColorsFor(
+    BuildContext context,
+    NoteColors noteColors,
+    Tool? activeTool,
+  ) {
+    if (activeTool != null && DocumentDefaults.isHighlighterTool(activeTool)) {
+      return const [
+        NoteColors.highlighterYellow,
+        NoteColors.highlighterBlue,
+        NoteColors.highlighterPink,
+      ];
+    }
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return [
+      noteColors.ink,
+      noteColors.accent,
+      isDark ? NoteColors.inkRedDark : NoteColors.inkRedLight,
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final toolbar = Directionality(
       textDirection: .ltr,
-      child: BlocBuilder<SettingsCubit, ButterflySettings>(
-        buildWhen: (previous, current) =>
-            previous.inputConfiguration != current.inputConfiguration ||
-            previous.toolbarSize != current.toolbarSize ||
-            previous.toolbarRows != current.toolbarRows ||
-            previous.toolbarPosition != current.toolbarPosition,
-        builder: (context, settings) {
-          final shortcuts = settings.inputConfiguration.getShortcuts();
-          final size = settings.toolbarSize.size;
-          return BlocBuilder<DocumentBloc, DocumentState>(
-            builder: (context, state) {
-              if (state is! DocumentLoadSuccess) return Container();
-              final tools = state.info.tools;
+      child: BlocBuilder<DocumentBloc, DocumentState>(
+        builder: (context, state) {
+          if (state is! DocumentLoadSuccess) return const SizedBox.shrink();
+          final tools = state.info.tools;
 
-              return BlocBuilder<ToolCubit, ToolRuntimeState>(
-                buildWhen: (previous, current) =>
-                    previous.index != current.index ||
-                    previous.handler != current.handler ||
-                    previous.toggleableHandlers != current.toggleableHandlers ||
-                    previous.temporaryHandler != current.temporaryHandler ||
-                    previous.selection != current.selection,
-                builder: (context, toolState) =>
-                    BlocBuilder<DocumentSaveCubit, DocumentSaveState>(
-                      buildWhen: (previous, current) =>
-                          previous.embedding != current.embedding ||
-                          previous.fullScreen != current.fullScreen,
-                      builder: (context, saveState) {
-                        final noteColors = NoteColors.of(context);
-                        return Padding(
-                          padding: widget.edgeAttached
-                              ? EdgeInsets.zero
-                              : const EdgeInsets.all(kSpace1),
-                          child: DecoratedBox(
-                            key: const Key('edit-toolbar-surface'),
-                            decoration: notePanelDecoration(noteColors),
-                            child: Material(
-                              type: MaterialType.transparency,
-                              borderRadius: BorderRadius.circular(kRadiusPanel),
-                              clipBehavior: Clip.antiAlias,
-                              child: _buildBody(
-                                state,
-                                toolState,
-                                saveState,
-                                settings,
-                                tools,
-                                shortcuts,
-                                size,
-                              ),
+          return BlocBuilder<ToolCubit, ToolRuntimeState>(
+            buildWhen: (previous, current) =>
+                previous.index != current.index ||
+                previous.handler != current.handler ||
+                previous.temporaryHandler != current.temporaryHandler,
+            builder: (context, toolState) =>
+                BlocBuilder<DocumentSaveCubit, DocumentSaveState>(
+                  buildWhen: (previous, current) =>
+                      previous.embedding != current.embedding ||
+                      previous.fullScreen != current.fullScreen,
+                  builder: (context, saveState) {
+                    if (saveState.embedding?.editable == false) {
+                      return const SizedBox.shrink();
+                    }
+                    final noteColors = NoteColors.of(context);
+                    final bloc = context.read<DocumentBloc>();
+                    final cubit = context.read<EditorController>();
+                    final windowState = context.watch<WindowCubit>().state;
+                    final hasFullScreenMenu =
+                        windowState.fullScreen || saveState.fullScreen;
+                    final activeIndex = toolState.index;
+                    final activeTool =
+                        activeIndex != null &&
+                            activeIndex >= 0 &&
+                            activeIndex < tools.length
+                        ? tools[activeIndex]
+                        : tools.firstOrNull;
+                    final activeSlot = _activeSlotFor(activeTool);
+                    final showPopover =
+                        _popoverOpen &&
+                        activeTool != null &&
+                        activeSlot != null &&
+                        _slotSupportsPopover(activeSlot);
+
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        _buildPill(
+                          context: context,
+                          bloc: bloc,
+                          cubit: cubit,
+                          tools: tools,
+                          activeTool: activeTool,
+                          activeSlot: activeSlot,
+                          noteColors: noteColors,
+                          hasFullScreenMenu: hasFullScreenMenu,
+                        ),
+                        if (showPopover)
+                          Padding(
+                            padding: const EdgeInsets.only(top: kSpace2),
+                            child: _NotewiseToolSettingsPopover(
+                              tool: activeTool,
+                              noteColors: noteColors,
+                              onChanged: (updated) {
+                                bloc.add(ToolsChanged([updated]));
+                              },
+                              onClose: () =>
+                                  setState(() => _popoverOpen = false),
                             ),
                           ),
-                        );
-                      },
-                    ),
-              );
-            },
+                      ],
+                    );
+                  },
+                ),
           );
         },
       ),
@@ -136,498 +434,624 @@ class _EditToolbarState extends State<EditToolbar> {
         : toolbar;
   }
 
-  Widget _buildIcon(PhosphorIconData data, double size, [Color? color]) =>
-      PhosphorIcon(data, size: size * (6 / 16), color: color);
-  Widget _buildBody(
-    DocumentLoadSuccess state,
-    ToolRuntimeState currentIndex,
-    DocumentSaveState saveState,
-    ButterflySettings settings,
-    List<Tool> tools,
-    Set<InputMapping> shortcuts,
-    double size,
-  ) {
-    final fullSize = (size + kSpace1) * settings.toolbarRows;
-    final bloc = context.read<DocumentBloc>();
-    final cubit = context.read<EditorController>();
-    final isMobile = widget.isMobile;
-    final noteColors = NoteColors.of(context);
-    final temp = currentIndex.temporaryHandler;
-    final tempData = temp?.data;
-    final hasTemp = temp != null && tempData != null;
-    final windowState = context.watch<WindowCubit>().state;
-    final hasFullScreenMenu = windowState.fullScreen || saveState.fullScreen;
-    final reservedSlots = 2 + (hasTemp ? 1 : 0) + (hasFullScreenMenu ? 1 : 0);
-    final visibleToolCount = (kMaxVisibleToolbarButtons - reservedSlots).clamp(
-      0,
-      tools.length,
-    );
-    final visibleTools = tools.take(visibleToolCount).toList(growable: false);
-    final overflowTools = tools.skip(visibleToolCount).toList(growable: false);
-    PhosphorIconData icon = PhosphorIconsLight.cube;
-    PhosphorIconData iconFilled = PhosphorIconsFill.cube;
-    var tooltip = tempData?.name.trim();
-    if (tooltip?.isEmpty ?? false) {
-      if (tempData is Tool) {
-        tooltip = tempData.getLocalizedName(context);
-        icon = tempData.icon();
-        iconFilled = tempData.icon(filled: true);
-      }
-    }
-    tooltip ??= '';
-    return SizedBox(
-      height: direction == .horizontal ? fullSize : null,
-      width: direction == .horizontal ? null : fullSize,
-      child: Scrollbar(
-        controller: _scrollController,
-        child: CustomScrollView(
+  Widget _buildPill({
+    required BuildContext context,
+    required DocumentBloc bloc,
+    required EditorController cubit,
+    required List<Tool> tools,
+    required Tool? activeTool,
+    required _NotewisePillSlot? activeSlot,
+    required NoteColors noteColors,
+    required bool hasFullScreenMenu,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final quickColors = _quickColorsFor(context, noteColors, activeTool);
+    final activeColor = _toolColor(activeTool);
+    final activeWidth = _toolStrokeWidth(activeTool);
+
+    final toolSpecs =
+        <
+          ({
+            _NotewisePillSlot slot,
+            Key key,
+            PhosphorIconData icon,
+            PhosphorIconData activeIcon,
+            String tooltip,
+          })
+        >[
+          (
+            slot: _NotewisePillSlot.pen,
+            key: const Key('pill-tool-pen'),
+            icon: PhosphorIconsLight.pen,
+            activeIcon: PhosphorIconsFill.pen,
+            tooltip: l10n.pen,
+          ),
+          (
+            slot: _NotewisePillSlot.highlighter,
+            key: const Key('pill-tool-highlighter'),
+            icon: PhosphorIconsLight.highlighter,
+            activeIcon: PhosphorIconsFill.highlighter,
+            tooltip: 'Highlighter',
+          ),
+          (
+            slot: _NotewisePillSlot.eraser,
+            key: const Key('pill-tool-eraser'),
+            icon: PhosphorIconsLight.eraser,
+            activeIcon: PhosphorIconsFill.eraser,
+            tooltip: l10n.eraser,
+          ),
+          (
+            slot: _NotewisePillSlot.select,
+            key: const Key('pill-tool-select'),
+            icon: PhosphorIconsLight.lasso,
+            activeIcon: PhosphorIconsFill.lasso,
+            tooltip: l10n.select,
+          ),
+          (
+            slot: _NotewisePillSlot.shape,
+            key: const Key('pill-tool-shape'),
+            icon: PhosphorIconsLight.shapes,
+            activeIcon: PhosphorIconsFill.shapes,
+            tooltip: l10n.shape,
+          ),
+          (
+            slot: _NotewisePillSlot.text,
+            key: const Key('pill-tool-text'),
+            icon: PhosphorIconsLight.textT,
+            activeIcon: PhosphorIconsFill.textT,
+            tooltip: l10n.label,
+          ),
+          (
+            slot: _NotewisePillSlot.stamp,
+            key: const Key('pill-tool-stamp'),
+            icon: PhosphorIconsLight.stamp,
+            activeIcon: PhosphorIconsFill.stamp,
+            tooltip: l10n.stamp,
+          ),
+        ];
+
+    const dotVisualSizes = [6.0, 10.0, 14.0];
+
+    return DecoratedBox(
+      key: const Key('edit-toolbar-surface'),
+      decoration: notewisePillDecoration(noteColors),
+      child: Material(
+        key: const Key('notewise-pill-toolbar'),
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(kNotewisePillRadius),
+        clipBehavior: Clip.antiAlias,
+        child: SingleChildScrollView(
           controller: _scrollController,
-          scrollDirection: direction,
-          shrinkWrap: true,
-          slivers: [
-            if (saveState.embedding?.editable ?? true) ...[
-              if (hasTemp) ...[
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: kSpace1),
-                    child: Center(
-                      child: SizedBox.square(
-                        dimension: size,
-                        child: OptionButton(
-                          tooltip: tooltip,
-                          selected: true,
-                          highlighted:
-                              currentIndex.selection?.selected.contains(
-                                tempData,
-                              ) ??
-                              false,
-                          icon: _buildIcon(icon, size),
-                          selectedIcon: _buildIcon(iconFilled, size),
-                          onLongPressed: () =>
-                              cubit.toolCubit.changeSelection(tempData),
-                          onPressed: () {
-                            if (_mouseState == _MouseState.multi) {
-                              cubit.toolCubit.insertSelection(tempData, true);
-                            } else {
-                              cubit.toolCubit.changeSelection(tempData, true);
-                            }
-                          },
-                        ),
-                      ),
-                    ),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(
+            horizontal: kSpace3,
+            vertical: kSpace1,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // 7 core Notewise tools
+              for (final spec in toolSpecs)
+                _PillToolButton(
+                  key: spec.key,
+                  tooltip: spec.tooltip,
+                  icon: activeSlot == spec.slot ? spec.activeIcon : spec.icon,
+                  selected: activeSlot == spec.slot,
+                  noteColors: noteColors,
+                  onPressed: () => _onSlotPressed(
+                    context,
+                    bloc,
+                    cubit,
+                    tools,
+                    activeTool,
+                    spec.slot,
+                    noteColors,
                   ),
                 ),
-                const SliverToBoxAdapter(child: VerticalDivider()),
+
+              _PillDivider(color: noteColors.border),
+
+              // 3 quick color dots + palette button
+              for (var i = 0; i < quickColors.length; i++)
+                _PillColorDot(
+                  key: Key('pill-color-dot-$i'),
+                  color: quickColors[i],
+                  selected:
+                      activeColor != null &&
+                      _colorsMatch(activeColor, srgbFromColor(quickColors[i])),
+                  noteColors: noteColors,
+                  onTap: () => _applyColorToTool(
+                    bloc,
+                    cubit,
+                    tools,
+                    activeTool,
+                    srgbFromColor(quickColors[i]),
+                  ),
+                ),
+              IconButton(
+                key: const Key('pill-color-palette-button'),
+                tooltip: l10n.colorToolbar,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                icon: PhosphorIcon(
+                  PhosphorIconsLight.palette,
+                  size: 18,
+                  color: noteColors.textSecondary,
+                ),
+                onPressed: () => _openColorPaletteDialog(
+                  context,
+                  bloc,
+                  cubit,
+                  tools,
+                  activeTool,
+                  noteColors,
+                ),
+              ),
+
+              _PillDivider(color: noteColors.border),
+
+              // 3 quick stroke width dots (1.5, 3.0, 6.0)
+              for (var i = 0; i < kToolbarStrokeWidthPresets.length; i++)
+                _PillWidthDot(
+                  key: Key('pill-width-dot-$i'),
+                  strokeWidth: kToolbarStrokeWidthPresets[i],
+                  visualDiameter: dotVisualSizes[i],
+                  selected:
+                      activeWidth != null &&
+                      (activeWidth - kToolbarStrokeWidthPresets[i]).abs() <
+                          0.25,
+                  noteColors: noteColors,
+                  onTap: () => _applyStrokeWidthToTool(
+                    bloc,
+                    cubit,
+                    tools,
+                    activeTool,
+                    kToolbarStrokeWidthPresets[i],
+                  ),
+                ),
+
+              if (hasFullScreenMenu) ...[
+                _PillDivider(color: noteColors.border),
+                MainPopupMenu(
+                  viewportKey: _fullscreenViewportKey,
+                  isLarge: !widget.isMobile,
+                  floating: widget.edgeAttached,
+                ),
               ],
-              SliverReorderableGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: settings.toolbarRows,
-                  childAspectRatio: 1,
-                ),
-                //itemDragEnable: (index) => index != visibleTools.length,
-                itemCount: visibleTools.length + 1,
-                proxyDecorator: (child, index, animation) {
-                  return Material(color: Colors.transparent, child: child);
-                },
-                itemBuilder: (context, i) {
-                  if (visibleTools.length <= i) {
-                    final add = Padding(
-                      key: ObjectKey('add-button'),
-                      padding: direction == .horizontal
-                          ? const EdgeInsets.only(
-                              right: kSpace1,
-                              left: kSpace2,
-                              top: kSpace2,
-                              bottom: kSpace2,
-                            )
-                          : const EdgeInsets.only(
-                              right: kSpace2,
-                              left: kSpace2,
-                              top: kSpace2,
-                              bottom: kSpace1,
-                            ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          AspectRatio(
-                            aspectRatio: 1,
-                            child: FloatingActionButton.small(
-                              tooltip: AppLocalizations.of(context).add,
-                              heroTag: null,
-                              elevation: 0,
-                              focusElevation: 0,
-                              hoverElevation: 0,
-                              highlightElevation: 0,
-                              backgroundColor: noteColors.accent,
-                              foregroundColor: noteColors.surface,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  kRadiusCard,
-                                ),
-                              ),
-                              onPressed: () {
-                                final importService = context
-                                    .read<ImportService>();
-                                showGeneralDialog(
-                                  context: context,
-                                  pageBuilder: (ctx, _, _) => MultiBlocProvider(
-                                    providers: [
-                                      BlocProvider.value(value: bloc),
-                                    ],
-                                    child: MultiRepositoryProvider(
-                                      providers: [
-                                        RepositoryProvider.value(value: cubit),
-                                        RepositoryProvider.value(
-                                          value: importService,
-                                        ),
-                                      ],
-                                      child: const AddDialog(),
-                                    ),
-                                  ),
-                                  barrierDismissible: true,
-                                  barrierLabel: MaterialLocalizations.of(
-                                    context,
-                                  ).modalBarrierDismissLabel,
-                                  transitionDuration: const Duration(
-                                    milliseconds: 200,
-                                  ),
-                                  transitionBuilder:
-                                      (
-                                        context,
-                                        animation,
-                                        secondaryAnimation,
-                                        child,
-                                      ) {
-                                        // Animate the dialog from bottom to center
-                                        return SlideTransition(
-                                          position:
-                                              Tween<Offset>(
-                                                    begin: const Offset(0, 1),
-                                                    end: .zero,
-                                                  )
-                                                  .chain(
-                                                    CurveTween(
-                                                      curve:
-                                                          Curves.easeOutQuart,
-                                                    ),
-                                                  )
-                                                  .animate(animation),
-                                          child: child,
-                                        );
-                                      },
-                                );
-                              },
-                              child: PhosphorIcon(
-                                PhosphorIconsLight.plus,
-                                size: size * 3 / 7,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                    return add;
-                  }
-                  final selected = i == currentIndex.index;
-                  final tool = visibleTools[i];
-                  final highlighted =
-                      currentIndex.selection?.selected.any(
-                        (element) => (element is Tool && element.id == tool.id),
-                      ) ??
-                      false;
-                  return ReorderableGridDelayedDragStartListener(
-                    index: i,
-                    key: ObjectKey(tool.id),
-                    enabled: selected || highlighted,
-                    child: Builder(
-                      builder: (context) {
-                        return cubit.toolCubit.useHandler(
-                          bloc,
-                          i,
-                          (handler) {
-                            String tooltip = tool.name.trim();
-                            if (tooltip.isEmpty) {
-                              tooltip = tool.getLocalizedName(context);
-                            }
-                            final status = handler.getStatus(bloc);
-                            final noteColors = NoteColors.of(context);
-                            final color = switch (status) {
-                              .normal => null,
-                              .disabled => noteColors.textTertiary,
-                              .selected => noteColors.accent,
-                            };
-                            var handlerIcon = handler.getIcon(bloc);
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4.0,
-                              ),
-                              child: OptionButton(
-                                tooltip: tooltip,
-                                onLongPressed: selected || highlighted
-                                    ? null
-                                    : () => context
-                                          .read<ToolCubit>()
-                                          .insertSelection(tool, true),
-                                onDoubleTap: highlighted || selected
-                                    ? () => context
-                                          .read<ToolCubit>()
-                                          .insertSelection(tool, true)
-                                    : null,
-                                onSecondaryPressed: () => context
-                                    .read<ToolCubit>()
-                                    .changeSelection(tool),
-                                focussed: shortcuts.contains(InputMapping(i)),
-                                selected:
-                                    selected ||
-                                    currentIndex.toggleableHandlers.containsKey(
-                                      i,
-                                    ),
-                                showBottom: selected || tool.isAction(),
-                                highlighted: highlighted,
-                                bottomIcon: selected || tool.isAction()
-                                    ? PhosphorIcon(
-                                        tool.isAction()
-                                            ? PhosphorIconsLight.playCircle
-                                            : isMobile
-                                            ? PhosphorIconsLight.caretUp
-                                            : switch (settings
-                                                  .toolbarPosition) {
-                                                .top || .inline =>
-                                                  PhosphorIconsLight.caretDown,
-                                                .bottom =>
-                                                  PhosphorIconsLight.caretUp,
-                                                .left =>
-                                                  PhosphorIconsLight.caretRight,
-                                                .right =>
-                                                  PhosphorIconsLight.caretLeft,
-                                              },
-                                        textDirection: tool.isAction()
-                                            ? .ltr
-                                            : null,
-                                      )
-                                    : null,
-                                selectedIcon: _buildIcon(
-                                  handlerIcon ?? tool.icon(filled: true),
-                                  size,
-                                  color,
-                                ),
-                                icon: _buildIcon(
-                                  handlerIcon ?? tool.icon(),
-                                  size,
-                                  color,
-                                ),
-                                onPressed: () {
-                                  if (_mouseState == _MouseState.multi) {
-                                    cubit.toolCubit.insertSelection(tool, true);
-                                  } else if (!selected || temp != null) {
-                                    cubit.toolCubit.resetSelection();
-                                    cubit.toolCubit.changeTool(
-                                      cubit,
-                                      bloc,
-                                      index: i,
-                                      context: context,
-                                    );
-                                  } else {
-                                    cubit.toolCubit.changeSelection(tool, true);
-                                  }
-                                },
-                              ),
-                            );
-                          },
-                          editable:
-                              cubit.saveCubit.state.embedding?.editable !=
-                              false,
-                        );
-                      },
-                    ),
-                  );
-                },
-                onReorder: (oldIndex, newIndex) {
-                  if (oldIndex == newIndex) {
-                    context.read<ToolCubit>().insertSelection(
-                      visibleTools[newIndex],
-                      true,
-                    );
-                    return;
-                  }
-                  final id = visibleTools[oldIndex].id;
-                  if (id == null) return;
-                  final delete = newIndex >= visibleTools.length;
-                  if (delete) {
-                    bloc.add(ToolsRemoved([id]));
-                    return;
-                  }
-                  if (oldIndex < newIndex) {
-                    newIndex++;
-                  }
-                  bloc.add(ToolReordered(id, newIndex));
-                },
-              ),
-              SliverToBoxAdapter(
-                child: BlocBuilder<EditorViewCubit, EditorViewState>(
-                  builder: (context, viewState) {
-                    final locks = viewState.locks;
-                    Widget buildLockButton(
-                      bool selected,
-                      PersistentLockState Function() update,
-                      PhosphorIconData icon,
-                      String title,
-                    ) => CheckboxMenuButton(
-                      value: selected,
-                      trailingIcon: PhosphorIcon(icon),
-                      onChanged: (value) => context
-                          .read<EditorViewCubit>()
-                          .updateLocks(locks: update()),
-                      child: Text(title),
-                    );
-                    final menuButtonBuilder = defaultMenuButton(
-                      icon: const PhosphorIcon(PhosphorIconsLight.dotsThree),
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).moreButtonTooltip,
-                    );
-                    final overflowMenu = MenuAnchor(
-                      key: const Key('toolbar-overflow-menu'),
-                      alignmentOffset: widget.edgeAttached
-                          ? const Offset(0, kSpace2)
-                          : Offset.zero,
-                      menuChildren: [
-                        for (var offset = 0; offset < overflowTools.length; offset++) ...[
-                          Builder(
-                            builder: (context) {
-                              final toolIndex = visibleToolCount + offset;
-                              final tool = overflowTools[offset];
-                              final toolSelected =
-                                  toolIndex == currentIndex.index;
-                              var label = tool.name.trim();
-                              if (label.isEmpty) {
-                                label = tool.getLocalizedName(context);
-                              }
-                              return MenuItemButton(
-                                leadingIcon: PhosphorIcon(
-                                  tool.icon(filled: toolSelected),
-                                  color: toolSelected
-                                      ? noteColors.accent
-                                      : null,
-                                ),
-                                onPressed: () {
-                                  if (_mouseState == _MouseState.multi) {
-                                    cubit.toolCubit.insertSelection(tool, true);
-                                  } else if (!toolSelected || temp != null) {
-                                    cubit.toolCubit.resetSelection();
-                                    cubit.toolCubit.changeTool(
-                                      cubit,
-                                      bloc,
-                                      index: toolIndex,
-                                      context: context,
-                                    );
-                                  } else {
-                                    cubit.toolCubit.changeSelection(tool, true);
-                                  }
-                                },
-                                child: Text(label),
-                              );
-                            },
-                          ),
-                        ],
-                        if (overflowTools.isNotEmpty) const Divider(height: 1),
-                        MenuItemButton(
-                          leadingIcon: const PhosphorIcon(
-                            PhosphorIconsLight.wrench,
-                          ),
-                          onPressed: () {
-                            cubit.toolCubit.changeSelection(cubit);
-                          },
-                          child: Text(AppLocalizations.of(context).document),
-                        ),
-                        SubmenuButton(
-                          leadingIcon: const PhosphorIcon(
-                            PhosphorIconsLight.lockKey,
-                          ),
-                          menuChildren: [
-                            buildLockButton(
-                              locks.lockCollection,
-                              () => locks.copyWith(
-                                lockCollection: !locks.lockCollection,
-                              ),
-                              PhosphorIconsLight.folder,
-                              AppLocalizations.of(context).collection,
-                            ),
-                            buildLockButton(
-                              locks.lockLayer,
-                              () => locks.copyWith(lockLayer: !locks.lockLayer),
-                              PhosphorIconsLight.folder,
-                              AppLocalizations.of(context).layer,
-                            ),
-                            buildLockButton(
-                              locks.lockZoom,
-                              () => locks.copyWith(lockZoom: !locks.lockZoom),
-                              PhosphorIconsLight.magnifyingGlassPlus,
-                              AppLocalizations.of(context).zoom,
-                            ),
-                            buildLockButton(
-                              locks.lockRotation,
-                              () => locks.copyWith(
-                                lockRotation: !locks.lockRotation,
-                              ),
-                              PhosphorIconsLight.arrowClockwise,
-                              AppLocalizations.of(context).rotation,
-                            ),
-                            buildLockButton(
-                              locks.lockHorizontal,
-                              () => locks.copyWith(
-                                lockHorizontal: !locks.lockHorizontal,
-                              ),
-                              PhosphorIconsLight.arrowsHorizontal,
-                              AppLocalizations.of(context).horizontal,
-                            ),
-                            buildLockButton(
-                              locks.lockVertical,
-                              () => locks.copyWith(
-                                lockVertical: !locks.lockVertical,
-                              ),
-                              PhosphorIconsLight.arrowsVertical,
-                              AppLocalizations.of(context).vertical,
-                            ),
-                          ],
-                          child: Text(AppLocalizations.of(context).lock),
-                        ),
-                      ],
-                      style: const MenuStyle(alignment: Alignment.bottomLeft),
-                      builder: (context, controller, child) {
-                        final button = menuButtonBuilder(
-                          context,
-                          controller,
-                          child,
-                        );
-                        if (!widget.edgeAttached) return button;
-                        return SizedBox(
-                          height: direction == .horizontal ? fullSize : null,
-                          width: direction == .vertical ? fullSize : null,
-                          child: Center(child: button),
-                        );
-                      },
-                    );
-                    final children = [
-                      overflowMenu,
-                      if (hasFullScreenMenu)
-                        MainPopupMenu(
-                          viewportKey: GlobalKey(),
-                          isLarge: !isMobile,
-                          floating: widget.edgeAttached,
-                        ),
-                    ];
-                    if (direction == .horizontal) {
-                      return Row(textDirection: .ltr, children: children);
-                    }
-                    return Column(children: children);
-                  },
-                ),
-              ),
             ],
-          ],
+          ),
         ),
       ),
+    );
+  }
+
+  bool _colorsMatch(SRGBColor a, SRGBColor b) =>
+      a.r == b.r && a.g == b.g && a.b == b.b;
+}
+
+class _PillDivider extends StatelessWidget {
+  final Color color;
+
+  const _PillDivider({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 22,
+      margin: const EdgeInsets.symmetric(horizontal: kSpace2),
+      color: color,
+    );
+  }
+}
+
+class _PillToolButton extends StatelessWidget {
+  final String tooltip;
+  final PhosphorIconData icon;
+  final bool selected;
+  final NoteColors noteColors;
+  final VoidCallback onPressed;
+
+  const _PillToolButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.selected,
+    required this.noteColors,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? noteColors.accentSoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
+              border: selected ? Border.all(color: noteColors.accent) : null,
+            ),
+            child: PhosphorIcon(
+              icon,
+              size: 20,
+              color: selected ? noteColors.accent : noteColors.textPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PillColorDot extends StatelessWidget {
+  final Color color;
+  final bool selected;
+  final NoteColors noteColors;
+  final VoidCallback onTap;
+
+  const _PillColorDot({
+    super.key,
+    required this.color,
+    required this.selected,
+    required this.noteColors,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: selected
+                ? Border.all(color: noteColors.accent, width: 2)
+                : null,
+          ),
+          child: Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(color: noteColors.border),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PillWidthDot extends StatelessWidget {
+  final double strokeWidth;
+  final double visualDiameter;
+  final bool selected;
+  final NoteColors noteColors;
+  final VoidCallback onTap;
+
+  const _PillWidthDot({
+    super.key,
+    required this.strokeWidth,
+    required this.visualDiameter,
+    required this.selected,
+    required this.noteColors,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Tooltip(
+        message: '${strokeWidth.toStringAsFixed(1)} px',
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? noteColors.accentSoft : Colors.transparent,
+              shape: BoxShape.circle,
+              border: selected ? Border.all(color: noteColors.accent) : null,
+            ),
+            child: Container(
+              width: visualDiameter,
+              height: visualDiameter,
+              decoration: BoxDecoration(
+                color: selected ? noteColors.accent : noteColors.textPrimary,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NotewiseToolSettingsPopover extends StatelessWidget {
+  final Tool tool;
+  final NoteColors noteColors;
+  final ValueChanged<Tool> onChanged;
+  final VoidCallback onClose;
+
+  const _NotewiseToolSettingsPopover({
+    required this.tool,
+    required this.noteColors,
+    required this.onChanged,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 320),
+      child: DecoratedBox(
+        key: const Key('notewise-tool-popover'),
+        decoration: notePanelDecoration(noteColors),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(kRadiusPanel),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: kSpace4,
+              vertical: kSpace3,
+            ),
+            child: switch (tool) {
+              PenTool pen => _buildPenSettings(context, pen),
+              EraserTool eraser => _buildEraserSettings(context, eraser),
+              ShapeTool shape => _buildShapeSettings(context, shape),
+              _ => const SizedBox.shrink(),
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(String title) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: noteColors.textPrimary,
+            ),
+          ),
+        ),
+        IconButton(
+          key: const Key('popover-close-button'),
+          onPressed: onClose,
+          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+          padding: EdgeInsets.zero,
+          icon: PhosphorIcon(
+            PhosphorIconsLight.x,
+            size: 16,
+            color: noteColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSliderRow({
+    required Key key,
+    required String label,
+    required String valueText,
+    required double value,
+    required double min,
+    required double max,
+    required ValueChanged<double> onSlide,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              label,
+              style: TextStyle(fontSize: 12, color: noteColors.textSecondary),
+            ),
+            Text(
+              valueText,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: noteColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+        SliderTheme(
+          data: SliderThemeData(
+            activeTrackColor: noteColors.accent,
+            thumbColor: noteColors.accent,
+            inactiveTrackColor: noteColors.border,
+            overlayColor: noteColors.accentSoft,
+            trackHeight: 3,
+          ),
+          child: Slider(
+            key: key,
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            onChanged: onSlide,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPenSettings(BuildContext context, PenTool pen) {
+    final isHighlighter = DocumentDefaults.isHighlighterTool(pen);
+    final prop = pen.property;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeader(
+          isHighlighter ? 'Highlighter' : AppLocalizations.of(context).pen,
+        ),
+        const SizedBox(height: kSpace1),
+        _buildSliderRow(
+          key: const Key('popover-stroke-width-slider'),
+          label: AppLocalizations.of(context).strokeWidth,
+          valueText: '${prop.strokeWidth.toStringAsFixed(1)} px',
+          value: prop.strokeWidth,
+          min: 0.5,
+          max: 30.0,
+          onSlide: (v) =>
+              onChanged(pen.copyWith(property: prop.copyWith(strokeWidth: v))),
+        ),
+        _buildSliderRow(
+          key: const Key('popover-smoothing-slider'),
+          label: AppLocalizations.of(context).smoothing,
+          valueText: prop.smoothing.toStringAsFixed(2),
+          value: prop.smoothing,
+          min: 0.0,
+          max: 1.0,
+          onSlide: (v) =>
+              onChanged(pen.copyWith(property: prop.copyWith(smoothing: v))),
+        ),
+        _buildSliderRow(
+          key: const Key('popover-thinning-slider'),
+          label: AppLocalizations.of(context).thinning,
+          valueText: prop.thinning.toStringAsFixed(2),
+          value: prop.thinning,
+          min: 0.0,
+          max: 1.0,
+          onSlide: (v) =>
+              onChanged(pen.copyWith(property: prop.copyWith(thinning: v))),
+        ),
+        _buildSliderRow(
+          key: const Key('popover-streamline-slider'),
+          label: AppLocalizations.of(context).streamline,
+          valueText: prop.streamline.toStringAsFixed(2),
+          value: prop.streamline,
+          min: 0.1,
+          max: 1.0,
+          onSlide: (v) =>
+              onChanged(pen.copyWith(property: prop.copyWith(streamline: v))),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEraserSettings(BuildContext context, EraserTool eraser) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeader(l10n.eraser),
+        const SizedBox(height: kSpace2),
+        Wrap(
+          spacing: kSpace2,
+          children: [
+            for (final mode in EraserMode.values)
+              ChoiceChip(
+                label: Text(mode == EraserMode.path ? l10n.path : l10n.stroke),
+                selected: eraser.mode == mode,
+                selectedColor: noteColors.accentSoft,
+                labelStyle: TextStyle(
+                  color: eraser.mode == mode
+                      ? noteColors.accent
+                      : noteColors.textPrimary,
+                ),
+                onSelected: (_) => onChanged(eraser.copyWith(mode: mode)),
+              ),
+          ],
+        ),
+        const SizedBox(height: kSpace2),
+        _buildSliderRow(
+          key: const Key('popover-eraser-width-slider'),
+          label: l10n.strokeWidth,
+          valueText: '${eraser.strokeWidth.toStringAsFixed(1)} px',
+          value: eraser.strokeWidth,
+          min: 1.0,
+          max: 40.0,
+          onSlide: (v) => onChanged(eraser.copyWith(strokeWidth: v)),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildShapeSettings(BuildContext context, ShapeTool shape) {
+    final l10n = AppLocalizations.of(context);
+    final currentShape = shape.property.shape;
+    final options = <(String, PathShape)>[
+      (l10n.rectangle, const PathShape.rectangle()),
+      (l10n.circle, const PathShape.circle()),
+      (l10n.line, const PathShape.line()),
+      (l10n.triangle, const PathShape.triangle()),
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeader(l10n.shape),
+        const SizedBox(height: kSpace2),
+        Wrap(
+          spacing: kSpace1,
+          runSpacing: kSpace1,
+          children: [
+            for (final (label, candidate) in options)
+              ChoiceChip(
+                label: Text(label),
+                selected: currentShape.runtimeType == candidate.runtimeType,
+                selectedColor: noteColors.accentSoft,
+                labelStyle: TextStyle(
+                  color: currentShape.runtimeType == candidate.runtimeType
+                      ? noteColors.accent
+                      : noteColors.textPrimary,
+                ),
+                onSelected: (_) => onChanged(
+                  shape.copyWith(
+                    property: shape.property.copyWith(shape: candidate),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: kSpace2),
+        _buildSliderRow(
+          key: const Key('popover-shape-width-slider'),
+          label: l10n.strokeWidth,
+          valueText: '${shape.property.strokeWidth.toStringAsFixed(1)} px',
+          value: shape.property.strokeWidth,
+          min: 1.0,
+          max: 20.0,
+          onSlide: (v) => onChanged(
+            shape.copyWith(property: shape.property.copyWith(strokeWidth: v)),
+          ),
+        ),
+      ],
     );
   }
 }
