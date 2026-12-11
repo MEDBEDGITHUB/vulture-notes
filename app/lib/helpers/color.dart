@@ -11,11 +11,30 @@ SRGBColor srgbFromColor(Color color) => SRGBColor.from(
 );
 
 SRGBColor getDefaultColor(SRGBColor background) {
+  if (background.a == 0) {
+    return srgbFromColor(NoteColors.light.ink);
+  }
   final ink = background.toColor().isDark()
       ? NoteColors.dark.ink
       : NoteColors.light.ink;
   return srgbFromColor(ink);
 }
+
+/// Returns the first opaque background color from [backgrounds], defaulting to
+/// white paper ([SRGBColor.white]) when none is present.
+SRGBColor resolvePaperBackgroundColor(List<Background> backgrounds) {
+  for (final background in backgrounds) {
+    final color = background.defaultColor;
+    if (color.a > 0) return color;
+  }
+  return SRGBColor.white;
+}
+
+/// Resolves the default pen/shape ink color strictly from the page's paper
+/// luminance (never UI chrome dark mode): light/white paper always uses dark
+/// ink (`#111827`), and only dark paper uses light ink (`#F3F4F6`).
+SRGBColor getDefaultInkForPage(DocumentPage? page) =>
+    getDefaultColor(resolvePaperBackgroundColor(page?.backgrounds ?? const []));
 
 SRGBColor _updateColor(
   SRGBColor color,
@@ -24,6 +43,7 @@ SRGBColor _updateColor(
 }) {
   return force ||
           color == .black ||
+          color == .white ||
           color == srgbFromColor(NoteColors.light.ink) ||
           color == srgbFromColor(NoteColors.dark.ink)
       ? defaultColor

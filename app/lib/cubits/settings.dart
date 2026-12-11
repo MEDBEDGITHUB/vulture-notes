@@ -239,7 +239,7 @@ class const InputMappingDefault._() {
   static const InputMapping invertedPen = .preset(eraserPreset);
   static const InputMapping firstPenButton = .new(2);
   static const InputMapping secondPenButton = .new(1);
-  static const InputMapping touch = .new(InputMapping.activeToolValue);
+  static const InputMapping touch = .new(InputMapping.handToolValue);
 }
 
 @immutable
@@ -1451,14 +1451,61 @@ class SettingsCubit(SharedPreferences prefs)
     return save();
   }
 
+  /// Synchronizes the default touch mapping when toggling pen-only input so
+  /// disabling pen-only enables finger drawing and re-enabling it restores
+  /// 1-finger canvas panning, without overriding custom toolbar/preset mappings.
+  void syncTouchMappingForPenOnly({required bool penOnly}) {
+    final currentTouch = state.inputConfiguration.touch;
+    final targetTouch = penOnly
+        ? const InputMapping(InputMapping.handToolValue)
+        : const InputMapping(InputMapping.activeToolValue);
+    final shouldUpdate = penOnly
+        ? currentTouch == const InputMapping(InputMapping.activeToolValue)
+        : currentTouch == const InputMapping(InputMapping.handToolValue);
+    if (!shouldUpdate) return;
+    emit(
+      state.copyWith(
+        inputConfiguration: state.inputConfiguration.copyWith(
+          touch: targetTouch,
+        ),
+      ),
+    );
+  }
+
   Future<void> changePenOnlyInput(bool? penOnlyInput) async {
-    emit(state.copyWith(penOnlyInput: penOnlyInput));
+    var nextState = state.copyWith(penOnlyInput: penOnlyInput);
+    final currentTouch = nextState.inputConfiguration.touch;
+    var touchUpdated = false;
+    if (penOnlyInput == false &&
+        currentTouch == const InputMapping(InputMapping.handToolValue)) {
+      nextState = nextState.copyWith(
+        inputConfiguration: nextState.inputConfiguration.copyWith(
+          touch: const InputMapping(InputMapping.activeToolValue),
+        ),
+      );
+      touchUpdated = true;
+    } else if (penOnlyInput != false &&
+        currentTouch == const InputMapping(InputMapping.activeToolValue)) {
+      nextState = nextState.copyWith(
+        inputConfiguration: nextState.inputConfiguration.copyWith(
+          touch: const InputMapping(InputMapping.handToolValue),
+        ),
+      );
+      touchUpdated = true;
+    }
+    emit(nextState);
     // This editor toggle must not rewrite every preference on each click.
     final prefs = await SharedPreferences.getInstance();
     if (penOnlyInput == null) {
       await prefs.remove('pen_only_input');
     } else {
       await prefs.setBool('pen_only_input', penOnlyInput);
+    }
+    if (touchUpdated) {
+      await prefs.setString(
+        'input_configuration',
+        json.encode(nextState.inputConfiguration.toJson()),
+      );
     }
   }
 

@@ -33,6 +33,8 @@ class _Bloc extends Mock implements DocumentBloc {}
 
 class _State extends Mock implements DocumentLoadSuccess {}
 
+class _ToolCubit extends Mock implements ToolCubit {}
+
 class _EmptyPackFileSystem extends TypedKeyFileSystem<NoteData> {
   _EmptyPackFileSystem()
     : super.raw(
@@ -161,6 +163,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(Offset.zero);
     registerFallbackValue(const ElementsCreated([]));
+    registerFallbackValue(_Bloc());
   });
 
   tearDown(clearBundledPackCache);
@@ -377,6 +380,129 @@ void main() {
     expect(handler.rect, Rect.zero);
     expect(renderer.pictureInfo, isNull);
   });
+
+  test('PastingHandler uses onPointerDown touchdown as _firstPos with 0px offset after 30px pan slop', () async {
+    final lineHandler = ShapeHandler(
+      ShapeTool(property: const ShapeProperty(shape: PathShape.line())),
+    );
+    final toolCubit = _ToolCubit();
+    when(() => toolCubit.refreshToolbar(any())).thenAnswer((_) async {});
+    final h = _createHarness(handler: StampHandler(StampTool()));
+    when(() => h.controller.toolCubit).thenReturn(toolCubit);
+    when(() => h.context.getToolState())
+        .thenReturn(ToolRuntimeState(handler: lineHandler));
+    addTearDown(() {
+      lineHandler.dispose(h.bloc);
+      h.assets.dispose();
+      h.transform.close();
+    });
+
+    const touchdown = Offset(100, 120);
+    const scaleStartAfterSlop = Offset(130, 120); // 30 lp past touchdown
+    const dragEnd = Offset(220, 180);
+
+    lineHandler.onPointerDown(
+      const PointerDownEvent(pointer: 1, kind: .stylus, position: touchdown),
+      h.context,
+    );
+    lineHandler.onScaleStart(
+      ScaleStartDetails(localFocalPoint: scaleStartAfterSlop),
+      h.context,
+    );
+
+    final initialPreview =
+        lineHandler.getTransformed(h.controller).single as ShapeElement;
+    expect(initialPreview.firstPosition.x, closeTo(touchdown.dx, 0.01));
+    expect(initialPreview.firstPosition.y, closeTo(touchdown.dy, 0.01));
+    expect(
+      initialPreview.secondPosition.x,
+      closeTo(scaleStartAfterSlop.dx, 0.01),
+    );
+    expect(
+      initialPreview.secondPosition.y,
+      closeTo(scaleStartAfterSlop.dy, 0.01),
+    );
+
+    lineHandler.onScaleUpdate(
+      ScaleUpdateDetails(localFocalPoint: dragEnd),
+      h.context,
+    );
+    final dragged =
+        lineHandler.getTransformed(h.controller).single as ShapeElement;
+    expect(dragged.firstPosition.x, closeTo(touchdown.dx, 0.01));
+    expect(dragged.firstPosition.y, closeTo(touchdown.dy, 0.01));
+    expect(dragged.secondPosition.x, closeTo(dragEnd.dx, 0.01));
+    expect(dragged.secondPosition.y, closeTo(dragEnd.dy, 0.01));
+  });
+
+  test('dragged stamp starts at exact onPointerDown touchdown point (0px slop offset)', () async {
+    final stamp = _svgStamp('ring-benzene', width: 80, height: 80);
+    final handler = StampHandler(StampTool(component: stamp));
+    final h = _createHarness(handler: handler, shiftPressed: true);
+    addTearDown(() {
+      handler.dispose(h.bloc);
+      h.assets.dispose();
+      h.transform.close();
+    });
+
+    await handler.preparePaste(h.context);
+
+    const touchdown = Offset(100, 100);
+    const scaleStartAfterSlop = Offset(130, 115); // 30px slop
+    const dragEnd = Offset(260, 220);
+
+    handler.onPointerDown(
+      const PointerDownEvent(pointer: 7, kind: .stylus, position: touchdown),
+      h.context,
+    );
+    handler.onScaleStart(
+      ScaleStartDetails(localFocalPoint: scaleStartAfterSlop),
+      h.context,
+    );
+    handler.onScaleUpdate(
+      ScaleUpdateDetails(localFocalPoint: dragEnd),
+      h.context,
+    );
+
+    final placed = handler.getTransformed(h.controller).single as SvgElement;
+    expect(placed.position.x, closeTo(touchdown.dx, 0.01));
+    expect(placed.position.y, closeTo(touchdown.dy, 0.01));
+    expect(placed.width, closeTo(dragEnd.dx - touchdown.dx, 0.01));
+    expect(placed.height, closeTo(dragEnd.dy - touchdown.dy, 0.01));
+  });
+
+  test(
+    'tapped stamp centers sourceRect.center at tap point (not top-left)',
+    () async {
+      final stamp = _svgStamp('flask', width: 80, height: 60);
+      final handler = StampHandler(StampTool(component: stamp));
+      final h = _createHarness(handler: handler);
+      addTearDown(() {
+        handler.dispose(h.bloc);
+        h.assets.dispose();
+        h.transform.close();
+      });
+
+      const tapPoint = Offset(200, 150);
+      await handler.onTapUp(
+        TapUpDetails(localPosition: tapPoint, kind: .stylus),
+        h.context,
+      );
+
+      expect(h.events, hasLength(1));
+      final placed =
+          (h.events.single as ElementsCreated).elements.single as SvgElement;
+      expect(placed.width, closeTo(80, 0.01));
+      expect(placed.height, closeTo(60, 0.01));
+      // Center of the placed stamp must land directly on tapPoint.
+      final placedCenter = Offset(
+        placed.position.x + placed.width / 2,
+        placed.position.y + placed.height / 2,
+      );
+      expect(placedCenter.dx, closeTo(tapPoint.dx, 0.01));
+      expect(placedCenter.dy, closeTo(tapPoint.dy, 0.01));
+    },
+  );
 
   testWidgets(
     'StampPickerPopover renders Chemistry pack tabs + readable labels, filters by search, and invokes onSelected',

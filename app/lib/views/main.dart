@@ -28,7 +28,7 @@ import 'package:butterfly/views/agent_panel/agent_panel_source.dart';
 import 'package:butterfly/views/app_bar.dart';
 import 'package:butterfly/views/view/reading_mode.dart';
 import 'package:butterfly/views/navigator/view.dart';
-import 'package:butterfly/views/toolbar/view.dart';
+import 'package:butterfly/views/toolbar/components.dart';
 import 'package:butterfly/views/edit.dart';
 import 'package:butterfly/views/error.dart';
 import 'package:butterfly/views/property.dart';
@@ -143,6 +143,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   late final bool _ownsAgentPanelSource;
   bool _agentPanelOpen = false;
   bool _readingMode = false;
+  bool _floatingStampsOpen = false;
   int _loadGeneration = 0;
   int _calibrationGeneration = 0;
 
@@ -877,6 +878,13 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                         () => _agentPanelOpen = false,
                                       ),
                                       readingMode: _readingMode,
+                                      floatingStampsOpen: _floatingStampsOpen,
+                                      onPinStamps: () => setState(
+                                        () => _floatingStampsOpen = true,
+                                      ),
+                                      onCloseFloatingStamps: () => setState(
+                                        () => _floatingStampsOpen = false,
+                                      ),
                                     );
 
                                     return ListenableBuilder(
@@ -1119,6 +1127,9 @@ class _MainBody extends StatelessWidget {
     required this.agentPanelSource,
     required this.onCloseAgentPanel,
     required this.readingMode,
+    required this.floatingStampsOpen,
+    required this.onPinStamps,
+    required this.onCloseFloatingStamps,
   });
 
   final GlobalKey<MainViewViewportState> viewportKey;
@@ -1126,6 +1137,9 @@ class _MainBody extends StatelessWidget {
   final AgentPanelSource agentPanelSource;
   final VoidCallback onCloseAgentPanel;
   final bool readingMode;
+  final bool floatingStampsOpen;
+  final VoidCallback onPinStamps;
+  final VoidCallback onCloseFloatingStamps;
 
   @override
   Widget build(BuildContext context) {
@@ -1226,6 +1240,7 @@ class _MainBody extends StatelessWidget {
       centered: true,
       direction: Axis.horizontal,
       edgeAttached: floatingEditor,
+      onPinStamps: onPinStamps,
     );
     final spacedToolbar = Padding(
       padding: const EdgeInsets.only(
@@ -1295,8 +1310,63 @@ class _MainBody extends StatelessWidget {
               ],
             ),
           ),
+          if (floatingStampsOpen &&
+              state is DocumentLoadSuccess &&
+              inputState.hideUi == .visible)
+            Positioned.fill(child: _buildFloatingStampsOverlay(context)),
         ],
       ),
+    );
+  }
+
+  Widget _buildFloatingStampsOverlay(BuildContext context) {
+    return BlocBuilder<DocumentBloc, DocumentState>(
+      builder: (context, docState) {
+        if (docState is! DocumentLoadSuccess) {
+          return const SizedBox.shrink();
+        }
+        final tools = docState.info.tools;
+        final existingIndex = tools.indexWhere((t) => t is StampTool);
+        final currentStampTool = existingIndex >= 0
+            ? tools[existingIndex] as StampTool
+            : StampTool(id: createUniqueId());
+        return FloatingStampsPanel(
+          currentTool: currentStampTool,
+          onClose: onCloseFloatingStamps,
+          onSelected: (updated) {
+            final bloc = context.read<DocumentBloc>();
+            final cubit = context.read<EditorController>();
+            final latestState = bloc.state;
+            if (latestState is! DocumentLoadSuccess) return;
+            final latestTools = latestState.info.tools;
+            final stampIndex = latestTools.indexWhere((t) => t is StampTool);
+            if (stampIndex >= 0) {
+              bloc.add(ToolsChanged([updated]));
+              if (cubit.toolCubit.state.index != stampIndex) {
+                cubit.toolCubit.resetSelection();
+                unawaited(
+                  cubit.toolCubit.changeTool(
+                    cubit,
+                    bloc,
+                    index: stampIndex,
+                    context: context,
+                  ),
+                );
+              }
+            } else {
+              bloc.add(ToolCreated(updated));
+              unawaited(
+                cubit.toolCubit.changeTool(
+                  cubit,
+                  bloc,
+                  index: latestTools.length,
+                  context: context,
+                ),
+              );
+            }
+          },
+        );
+      },
     );
   }
 
@@ -1323,7 +1393,6 @@ class _MainBody extends StatelessWidget {
     bool isMobile,
     Widget toolbar,
   ) {
-    final optPos = settings.optionsPanelPosition;
     final edgeAttached =
         settings.hasFlag('floatingEditor') &&
         MediaQuery.sizeOf(context).width >= LeapBreakpoints.expanded;
@@ -1334,8 +1403,6 @@ class _MainBody extends StatelessWidget {
         crossAxisAlignment: .center,
         children: [
           if (showPillToolbar) Center(child: toolbar),
-          if (optPos == .top && inputState.hideUi == .visible)
-            ToolbarView(edgeAttached: edgeAttached),
           Expanded(
             child: Stack(
               children: [
@@ -1361,8 +1428,6 @@ class _MainBody extends StatelessWidget {
               ],
             ),
           ),
-          if (optPos == .bottom && inputState.hideUi == .visible)
-            ToolbarView(edgeAttached: edgeAttached),
         ],
       ),
     );

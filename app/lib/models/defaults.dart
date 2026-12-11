@@ -331,10 +331,17 @@ class DocumentDefaults {
     bool createDefaultPage = true,
   }) {
     final metadata = createMetadata(name: name);
-    var data = NoteData(Archive()).setMetadata(metadata).setInfo(createInfo());
     if (createDefaultPage) {
       page ??= createPage();
-      data = data.setPage(page).$1;
+    }
+    final paperColor = resolvePaperBackgroundColor(
+      page?.backgrounds ?? const [],
+    );
+    var data = NoteData(Archive())
+        .setMetadata(metadata)
+        .setInfo(createInfo(paperColor));
+    if (createDefaultPage) {
+      data = data.setPage(page!).$1;
     }
     return data;
   }
@@ -366,7 +373,7 @@ class DocumentDefaults {
     final page = DocumentPage(backgrounds: backgrounds);
     var data = NoteData(Archive())
         .setMetadata(metadata)
-        .setInfo(createInfo(backgrounds.firstOrNull?.defaultColor))
+        .setInfo(createInfo(resolvePaperBackgroundColor(backgrounds)))
         .setPage(page)
         .$1;
     if (thumbnail != null) data = data.setThumbnail(thumbnail);

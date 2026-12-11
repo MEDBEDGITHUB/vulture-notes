@@ -100,6 +100,8 @@ abstract class PastingHandler<T> extends Handler<T> {
   Offset? _firstPos;
   Offset? _secondPos;
   Offset? _hoverPos;
+  Offset? _pendingFirstLocalPos;
+  int? _pendingPointer;
   double _creationRotation = 0;
   Future<void>? _prepareFuture;
   bool _aspectRatio = false, _center = false;
@@ -275,8 +277,34 @@ abstract class PastingHandler<T> extends Handler<T> {
   }
 
   @override
+  void onPointerDown(PointerDownEvent event, EventContext context) {
+    if (_pendingPointer == null) {
+      _pendingPointer = event.pointer;
+      _pendingFirstLocalPos = event.localPosition;
+    } else if (_pendingPointer != event.pointer) {
+      _pendingFirstLocalPos = null;
+    }
+  }
+
+  @override
+  void onPointerUp(PointerUpEvent event, EventContext context) {
+    if (_pendingPointer == event.pointer) {
+      _pendingPointer = null;
+      _pendingFirstLocalPos = null;
+    }
+  }
+
+  @override
+  void resetInput(DocumentBloc bloc) {
+    _pendingPointer = null;
+    _pendingFirstLocalPos = null;
+  }
+
+  @override
   @mustCallSuper
   Future<void> onTapUp(TapUpDetails details, EventContext context) async {
+    _pendingPointer = null;
+    _pendingFirstLocalPos = null;
     _firstPos = null;
     _secondPos = null;
     await _preparePaste(context);
@@ -288,7 +316,13 @@ abstract class PastingHandler<T> extends Handler<T> {
   @mustCallSuper
   bool onScaleStart(ScaleStartDetails details, EventContext context) {
     unawaited(_preparePaste(context).then((_) => context.refreshForegrounds()));
-    _updateElement(details.localFocalPoint, context, true);
+    final startPos = _pendingFirstLocalPos ?? details.localFocalPoint;
+    _pendingPointer = null;
+    _pendingFirstLocalPos = null;
+    _updateElement(startPos, context, true);
+    if (startPos != details.localFocalPoint) {
+      _updateElement(details.localFocalPoint, context);
+    }
     return true;
   }
 
@@ -301,6 +335,8 @@ abstract class PastingHandler<T> extends Handler<T> {
   @override
   @mustCallSuper
   void onScaleEnd(ScaleEndDetails details, EventContext context) async {
+    _pendingPointer = null;
+    _pendingFirstLocalPos = null;
     await _preparePaste(context);
     _createElements(context.getDocumentBloc(), context);
   }
@@ -324,6 +360,8 @@ abstract class PastingHandler<T> extends Handler<T> {
   @override
   @mustCallSuper
   void onScaleStartAbort(ScaleStartDetails details, EventContext context) {
+    _pendingPointer = null;
+    _pendingFirstLocalPos = null;
     _firstPos = null;
     _secondPos = null;
     context.refreshForegrounds();

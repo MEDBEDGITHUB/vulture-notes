@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
@@ -61,22 +63,43 @@ void main() {
       );
 
       final doc = DocumentDefaults.createDocument(name: 'Organic Chemistry');
-      final loadedState = DocumentLoadSuccess(
+      var currentState = DocumentLoadSuccess(
         doc,
         page: DocumentPage(),
         pageName: 'Page 1',
         fileSystem: fileSystem,
         windowCubit: windowCubit,
       );
-      when(() => bloc.state).thenReturn(loadedState);
-      when(() => bloc.stream).thenAnswer((_) => const Stream.empty());
+      final stateController = StreamController<DocumentState>.broadcast();
+      addTearDown(stateController.close);
+
+      when(() => bloc.state).thenAnswer((_) => currentState);
+      when(() => bloc.stream).thenAnswer((_) => stateController.stream);
       when(() => bloc.canSendUndo).thenReturn(true);
       when(() => bloc.canSendRedo).thenReturn(false);
       when(() => bloc.editorController).thenReturn(controller);
       when(() => bloc.add(any())).thenAnswer((invocation) {
-        dispatchedEvents.add(
-          invocation.positionalArguments.first as DocumentEvent,
-        );
+        final event = invocation.positionalArguments.first as DocumentEvent;
+        dispatchedEvents.add(event);
+        if (event is ToolsChanged) {
+          final byId = {
+            for (final tool in event.tools)
+              if (tool.id != null) tool.id!: tool,
+          };
+          final nextTools = [
+            for (final tool in currentState.info.tools) byId[tool.id] ?? tool,
+          ];
+          currentState = currentState.copyWith(
+            info: currentState.info.copyWith(tools: nextTools),
+          );
+          stateController.add(currentState);
+        } else if (event is ToolCreated) {
+          final nextTools = [...currentState.info.tools, event.tool];
+          currentState = currentState.copyWith(
+            info: currentState.info.copyWith(tools: nextTools),
+          );
+          stateController.add(currentState);
+        }
       });
     });
 
@@ -341,6 +364,189 @@ void main() {
           );
           expect(pill.decoration, notewisePillDecoration(entry.$2));
         }
+      },
+    );
+
+    testWidgets(
+      're-tapping active Pen opens popover with width presets, sliders, and color picker',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await controller.toolCubit.changeTool(
+          controller,
+          bloc,
+          index: 0,
+          allowBake: false,
+        );
+
+        await tester.pumpWidget(buildEditorHarness());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('pill-tool-pen')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('notewise-tool-popover')), findsOneWidget);
+        expect(find.byKey(const Key('popover-width-preset-0')), findsOneWidget);
+        expect(find.byKey(const Key('popover-width-preset-1')), findsOneWidget);
+        expect(find.byKey(const Key('popover-width-preset-2')), findsOneWidget);
+        expect(find.byKey(const Key('popover-color-dot-0')), findsOneWidget);
+        expect(find.byKey(const Key('popover-color-dot-1')), findsOneWidget);
+        expect(find.byKey(const Key('popover-color-dot-2')), findsOneWidget);
+        expect(
+          find.byKey(const Key('popover-color-palette-button')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('popover-width-preset-2')));
+        await tester.pumpAndSettle();
+
+        final widthEvents = dispatchedEvents.whereType<ToolsChanged>().toList();
+        expect(widthEvents, isNotEmpty);
+        expect(
+          (widthEvents.last.tools.single as PenTool).property.strokeWidth,
+          6.0,
+        );
+
+        await tester.tap(find.byKey(const Key('popover-color-dot-1')));
+        await tester.pumpAndSettle();
+
+        final colorEvents = dispatchedEvents.whereType<ToolsChanged>().toList();
+        expect(
+          (colorEvents.last.tools.single as PenTool)
+              .property
+              .paint
+              .previewColor,
+          srgbFromColor(NoteColors.light.accent),
+        );
+      },
+    );
+
+    testWidgets(
+      're-tapping active Eraser opens settings popover and switches eraser mode',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(buildEditorHarness());
+        await tester.pumpAndSettle();
+
+        // First tap activates Eraser tool; second tap opens Eraser popover.
+        await tester.tap(find.byKey(const Key('pill-tool-eraser')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('notewise-tool-popover')), findsNothing);
+
+        await tester.tap(find.byKey(const Key('pill-tool-eraser')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('notewise-tool-popover')), findsOneWidget);
+        expect(
+          find.byKey(const Key('popover-eraser-mode-path')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('popover-eraser-mode-stroke')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('popover-eraser-elements-toggle')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('popover-eraser-width-slider')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('popover-eraser-mode-stroke')));
+        await tester.pumpAndSettle();
+
+        final updatedEraser =
+            dispatchedEvents.whereType<ToolsChanged>().last.tools.single
+                as EraserTool;
+        expect(updatedEraser.mode, EraserMode.stroke);
+
+        await tester.tap(
+          find.byKey(const Key('popover-eraser-elements-toggle')),
+        );
+        await tester.pumpAndSettle();
+
+        final toggledElements =
+            dispatchedEvents.whereType<ToolsChanged>().last.tools.single
+                as EraserTool;
+        expect(toggledElements.eraseElements, isTrue);
+      },
+    );
+
+    testWidgets(
+      're-tapping active Shape opens settings popover with all shapes and fill/stroke toggle',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(buildEditorHarness());
+        await tester.pumpAndSettle();
+
+        // First tap activates Shape tool; second tap opens Shape popover.
+        await tester.tap(find.byKey(const Key('pill-tool-shape')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('notewise-tool-popover')), findsNothing);
+
+        await tester.tap(find.byKey(const Key('pill-tool-shape')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('notewise-tool-popover')), findsOneWidget);
+        expect(find.byKey(const Key('popover-shape-line')), findsOneWidget);
+        expect(
+          find.byKey(const Key('popover-shape-rectangle')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('popover-shape-circle')), findsOneWidget);
+        expect(find.byKey(const Key('popover-shape-triangle')), findsOneWidget);
+        expect(
+          find.byKey(const Key('popover-shape-fill-toggle')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('popover-shape-width-slider')),
+          findsOneWidget,
+        );
+
+        // Select Circle shape.
+        await tester.tap(find.byKey(const Key('popover-shape-circle')));
+        await tester.pumpAndSettle();
+        final circleShape =
+            dispatchedEvents.whereType<ToolsChanged>().last.tools.single
+                as ShapeTool;
+        expect(circleShape.property.shape, isA<CircleShape>());
+
+        // Toggle Fill ON.
+        await tester.tap(find.byKey(const Key('popover-shape-fill-toggle')));
+        await tester.pumpAndSettle();
+        final filledCircle =
+            dispatchedEvents.whereType<ToolsChanged>().last.tools.single
+                as ShapeTool;
+        expect(
+          (filledCircle.property.shape as CircleShape).fillPaint.previewColor.a,
+          greaterThan(0),
+        );
+
+        // Select Line shape (fill toggle hides because Line has no fill).
+        await tester.tap(find.byKey(const Key('popover-shape-line')));
+        await tester.pumpAndSettle();
+        final lineShape =
+            dispatchedEvents.whereType<ToolsChanged>().last.tools.single
+                as ShapeTool;
+        expect(lineShape.property.shape, isA<LineShape>());
+        expect(
+          find.byKey(const Key('popover-shape-fill-toggle')),
+          findsNothing,
+        );
       },
     );
   });

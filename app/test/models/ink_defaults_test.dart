@@ -6,6 +6,7 @@ import 'package:butterfly/services/document_state.dart';
 import 'package:butterfly/theme.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -66,6 +67,59 @@ void main() {
         srgbFromColor(const Color(0xFFF3F4F6)),
       );
       expect(highlighter.property.paint.previewColor.a, lessThan(200));
+    });
+
+    test('white paper in dark UI defaults to dark ink (#111827) and dark paper uses light ink (#F3F4F6)', () {
+      // White paper always resolves to dark ink (#111827), independent of UI theme.
+      expect(
+        getDefaultColor(SRGBColor.white),
+        srgbFromColor(const Color(0xFF111827)),
+      );
+      // Transparent / uncolored paper also falls back to dark ink (#111827).
+      expect(
+        getDefaultColor(SRGBColor.transparent),
+        srgbFromColor(const Color(0xFF111827)),
+      );
+
+      final whitePage = DocumentDefaults.createPage();
+      expect(
+        getDefaultInkForPage(whitePage),
+        srgbFromColor(const Color(0xFF111827)),
+      );
+
+      // Updating a light-ink pen for white paper switches it back to dark ink.
+      final lightInkPen = PenTool(
+        id: 'pen-dark-ui',
+        property: DocumentDefaults.createBallpointPenProperty(
+          srgbFromColor(NoteColors.dark.ink),
+        ),
+      );
+      final updatedPen =
+          updateToolDefaultColor(lightInkPen, SRGBColor.white) as PenTool;
+      expect(
+        updatedPen.property.paint.previewColor,
+        srgbFromColor(const Color(0xFF111827)),
+      );
+
+      // Dark paper page uses light ink (#F3F4F6).
+      final darkPage = DocumentPage(
+        backgrounds: [
+          Background.texture(texture: PatternTemplate.plainDark.create()),
+        ],
+      );
+      expect(
+        getDefaultInkForPage(darkPage),
+        srgbFromColor(const Color(0xFFF3F4F6)),
+      );
+      final darkDoc = DocumentDefaults.createDocument(
+        name: 'Dark Paper Note',
+        page: darkPage,
+      );
+      final darkDocPen = darkDoc.getInfo()!.tools.first as PenTool;
+      expect(
+        darkDocPen.property.paint.previewColor,
+        srgbFromColor(const Color(0xFFF3F4F6)),
+      );
     });
 
     test('kToolbarStrokeWidthPresets exposes [1.5, 3.0, 6.0]', () {

@@ -23,6 +23,7 @@ class EditToolbar extends StatefulWidget {
   final bool? centered;
   final Axis direction;
   final bool edgeAttached;
+  final VoidCallback? onPinStamps;
 
   const EditToolbar({
     super.key,
@@ -30,6 +31,7 @@ class EditToolbar extends StatefulWidget {
     this.centered,
     this.direction = .horizontal,
     this.edgeAttached = false,
+    this.onPinStamps,
   });
 
   @override
@@ -158,6 +160,7 @@ class _EditToolbarState extends State<EditToolbar> {
         onSelected: (updated) {
           bloc.add(ToolsChanged([updated]));
         },
+        onPin: widget.onPinStamps,
       );
       return;
     }
@@ -414,6 +417,27 @@ class _EditToolbarState extends State<EditToolbar> {
                             child: _NotewiseToolSettingsPopover(
                               tool: activeTool,
                               noteColors: noteColors,
+                              quickColors: _quickColorsFor(
+                                context,
+                                noteColors,
+                                activeTool,
+                              ),
+                              activeColor: _toolColor(activeTool),
+                              onPickColor: (color) => _applyColorToTool(
+                                bloc,
+                                cubit,
+                                tools,
+                                activeTool,
+                                color,
+                              ),
+                              onOpenColorPalette: () => _openColorPaletteDialog(
+                                context,
+                                bloc,
+                                cubit,
+                                tools,
+                                activeTool,
+                                noteColors,
+                              ),
                               onChanged: (updated) {
                                 bloc.add(ToolsChanged([updated]));
                               },
@@ -793,12 +817,20 @@ class _PillWidthDot extends StatelessWidget {
 class _NotewiseToolSettingsPopover extends StatelessWidget {
   final Tool tool;
   final NoteColors noteColors;
+  final List<Color> quickColors;
+  final SRGBColor? activeColor;
+  final ValueChanged<SRGBColor> onPickColor;
+  final VoidCallback onOpenColorPalette;
   final ValueChanged<Tool> onChanged;
   final VoidCallback onClose;
 
   const _NotewiseToolSettingsPopover({
     required this.tool,
     required this.noteColors,
+    required this.quickColors,
+    required this.activeColor,
+    required this.onPickColor,
+    required this.onOpenColorPalette,
     required this.onChanged,
     required this.onClose,
   });
@@ -806,14 +838,15 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 320),
+      constraints: const BoxConstraints(maxWidth: 320, maxHeight: 440),
       child: DecoratedBox(
         key: const Key('notewise-tool-popover'),
         decoration: notePanelDecoration(noteColors),
         child: Material(
           type: MaterialType.transparency,
           borderRadius: BorderRadius.circular(kRadiusPanel),
-          child: Padding(
+          clipBehavior: Clip.antiAlias,
+          child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(
               horizontal: kSpace4,
               vertical: kSpace3,
@@ -858,6 +891,43 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
     );
   }
 
+  Widget _buildColorPickerRow(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Row(
+      children: [
+        Text(
+          l10n.solidColor,
+          style: TextStyle(fontSize: 12, color: noteColors.textSecondary),
+        ),
+        const Spacer(),
+        for (var i = 0; i < quickColors.length; i++)
+          _PillColorDot(
+            key: Key('popover-color-dot-$i'),
+            color: quickColors[i],
+            selected:
+                activeColor != null &&
+                activeColor!.r == srgbFromColor(quickColors[i]).r &&
+                activeColor!.g == srgbFromColor(quickColors[i]).g &&
+                activeColor!.b == srgbFromColor(quickColors[i]).b,
+            noteColors: noteColors,
+            onTap: () => onPickColor(srgbFromColor(quickColors[i])),
+          ),
+        IconButton(
+          key: const Key('popover-color-palette-button'),
+          tooltip: l10n.colorToolbar,
+          constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+          padding: EdgeInsets.zero,
+          icon: PhosphorIcon(
+            PhosphorIconsLight.palette,
+            size: 17,
+            color: noteColors.textSecondary,
+          ),
+          onPressed: onOpenColorPalette,
+        ),
+      ],
+    );
+  }
+
   Widget _buildSliderRow({
     required Key key,
     required String label,
@@ -888,20 +958,25 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
             ),
           ],
         ),
-        SliderTheme(
-          data: SliderThemeData(
-            activeTrackColor: noteColors.accent,
-            thumbColor: noteColors.accent,
-            inactiveTrackColor: noteColors.border,
-            overlayColor: noteColors.accentSoft,
-            trackHeight: 3,
-          ),
-          child: Slider(
-            key: key,
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            onChanged: onSlide,
+        SizedBox(
+          height: 30,
+          child: SliderTheme(
+            data: SliderThemeData(
+              activeTrackColor: noteColors.accent,
+              thumbColor: noteColors.accent,
+              inactiveTrackColor: noteColors.border,
+              overlayColor: noteColors.accentSoft,
+              trackHeight: 3,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            ),
+            child: Slider(
+              key: key,
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              onChanged: onSlide,
+            ),
           ),
         ),
       ],
@@ -919,6 +994,8 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
           isHighlighter ? 'Highlighter' : AppLocalizations.of(context).pen,
         ),
         const SizedBox(height: kSpace1),
+        _buildColorPickerRow(context),
+        const SizedBox(height: kSpace1),
         _buildSliderRow(
           key: const Key('popover-stroke-width-slider'),
           label: AppLocalizations.of(context).strokeWidth,
@@ -929,6 +1006,38 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
           onSlide: (v) =>
               onChanged(pen.copyWith(property: prop.copyWith(strokeWidth: v))),
         ),
+        Wrap(
+          spacing: kSpace2,
+          children: [
+            for (var i = 0; i < kToolbarStrokeWidthPresets.length; i++)
+              ChoiceChip(
+                key: Key('popover-width-preset-$i'),
+                label: Text(
+                  '${kToolbarStrokeWidthPresets[i].toStringAsFixed(1)} px',
+                ),
+                selected:
+                    (prop.strokeWidth - kToolbarStrokeWidthPresets[i]).abs() <
+                    0.25,
+                selectedColor: noteColors.accentSoft,
+                labelStyle: TextStyle(
+                  fontSize: 11,
+                  color:
+                      (prop.strokeWidth - kToolbarStrokeWidthPresets[i]).abs() <
+                          0.25
+                      ? noteColors.accent
+                      : noteColors.textPrimary,
+                ),
+                onSelected: (_) => onChanged(
+                  pen.copyWith(
+                    property: prop.copyWith(
+                      strokeWidth: kToolbarStrokeWidthPresets[i],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: kSpace1),
         _buildSliderRow(
           key: const Key('popover-smoothing-slider'),
           label: AppLocalizations.of(context).smoothing,
@@ -973,9 +1082,11 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
         const SizedBox(height: kSpace2),
         Wrap(
           spacing: kSpace2,
+          runSpacing: kSpace1,
           children: [
             for (final mode in EraserMode.values)
               ChoiceChip(
+                key: Key('popover-eraser-mode-${mode.name}'),
                 label: Text(mode == EraserMode.path ? l10n.path : l10n.stroke),
                 selected: eraser.mode == mode,
                 selectedColor: noteColors.accentSoft,
@@ -986,6 +1097,20 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
                 ),
                 onSelected: (_) => onChanged(eraser.copyWith(mode: mode)),
               ),
+            FilterChip(
+              key: const Key('popover-eraser-elements-toggle'),
+              label: Text(l10n.eraseAllElements),
+              selected: eraser.eraseElements,
+              selectedColor: noteColors.accentSoft,
+              checkmarkColor: noteColors.accent,
+              labelStyle: TextStyle(
+                color: eraser.eraseElements
+                    ? noteColors.accent
+                    : noteColors.textPrimary,
+              ),
+              onSelected: (selected) =>
+                  onChanged(eraser.copyWith(eraseElements: selected)),
+            ),
           ],
         ),
         const SizedBox(height: kSpace2),
@@ -1002,14 +1127,51 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
     );
   }
 
+  ElementPaint _currentShapeFillPaint(PathShape shape) => switch (shape) {
+    RectangleShape(:final fillPaint) => fillPaint,
+    CircleShape(:final fillPaint) => fillPaint,
+    TriangleShape(:final fillPaint) => fillPaint,
+    LineShape() => const ElementPaint.solid(color: SRGBColor.transparent),
+  };
+
+  PathShape _withFillPaint(PathShape shape, ElementPaint fillPaint) =>
+      switch (shape) {
+        RectangleShape s => s.copyWith(fillPaint: fillPaint),
+        CircleShape s => s.copyWith(fillPaint: fillPaint),
+        TriangleShape s => s.copyWith(fillPaint: fillPaint),
+        LineShape s => s,
+      };
+
   Widget _buildShapeSettings(BuildContext context, ShapeTool shape) {
     final l10n = AppLocalizations.of(context);
     final currentShape = shape.property.shape;
-    final options = <(String, PathShape)>[
-      (l10n.rectangle, const PathShape.rectangle()),
-      (l10n.circle, const PathShape.circle()),
-      (l10n.line, const PathShape.line()),
-      (l10n.triangle, const PathShape.triangle()),
+    final currentFill = _currentShapeFillPaint(currentShape);
+    final isFilled = currentFill.previewColor.a > 0;
+    final options = <(String, String, PhosphorIconData, PathShape)>[
+      (
+        'line',
+        l10n.line,
+        PhosphorIconsLight.lineSegment,
+        const PathShape.line(),
+      ),
+      (
+        'rectangle',
+        l10n.rectangle,
+        PhosphorIconsLight.rectangle,
+        PathShape.rectangle(fillPaint: currentFill),
+      ),
+      (
+        'circle',
+        l10n.circle,
+        PhosphorIconsLight.circle,
+        PathShape.circle(fillPaint: currentFill),
+      ),
+      (
+        'triangle',
+        l10n.triangle,
+        PhosphorIconsLight.triangle,
+        PathShape.triangle(fillPaint: currentFill),
+      ),
     ];
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1021,8 +1183,16 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
           spacing: kSpace1,
           runSpacing: kSpace1,
           children: [
-            for (final (label, candidate) in options)
+            for (final (id, label, icon, candidate) in options)
               ChoiceChip(
+                key: Key('popover-shape-$id'),
+                avatar: PhosphorIcon(
+                  icon,
+                  size: 15,
+                  color: currentShape.runtimeType == candidate.runtimeType
+                      ? noteColors.accent
+                      : noteColors.textSecondary,
+                ),
                 label: Text(label),
                 selected: currentShape.runtimeType == candidate.runtimeType,
                 selectedColor: noteColors.accentSoft,
@@ -1039,6 +1209,55 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
               ),
           ],
         ),
+        if (currentShape is! LineShape) ...[
+          const SizedBox(height: kSpace2),
+          Wrap(
+            spacing: kSpace2,
+            children: [
+              ChoiceChip(
+                key: const Key('popover-shape-stroke-only'),
+                label: Text(l10n.stroke),
+                selected: !isFilled,
+                selectedColor: noteColors.accentSoft,
+                labelStyle: TextStyle(
+                  color: !isFilled ? noteColors.accent : noteColors.textPrimary,
+                ),
+                onSelected: (_) => onChanged(
+                  shape.copyWith(
+                    property: shape.property.copyWith(
+                      shape: _withFillPaint(
+                        currentShape,
+                        const ElementPaint.solid(color: SRGBColor.transparent),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              ChoiceChip(
+                key: const Key('popover-shape-fill-toggle'),
+                label: Text(l10n.fill),
+                selected: isFilled,
+                selectedColor: noteColors.accentSoft,
+                labelStyle: TextStyle(
+                  color: isFilled ? noteColors.accent : noteColors.textPrimary,
+                ),
+                onSelected: (_) {
+                  final strokeColor = shape.property.paint.previewColor;
+                  final nextFill = ElementPaint.solid(
+                    color: strokeColor.withValues(a: 64),
+                  );
+                  onChanged(
+                    shape.copyWith(
+                      property: shape.property.copyWith(
+                        shape: _withFillPaint(currentShape, nextFill),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: kSpace2),
         _buildSliderRow(
           key: const Key('popover-shape-width-slider'),
@@ -1051,6 +1270,8 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
             shape.copyWith(property: shape.property.copyWith(strokeWidth: v)),
           ),
         ),
+        const SizedBox(height: kSpace1),
+        _buildColorPickerRow(context),
       ],
     );
   }

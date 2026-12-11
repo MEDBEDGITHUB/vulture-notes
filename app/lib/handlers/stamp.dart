@@ -147,9 +147,15 @@ class StampHandler extends PastingHandler<StampTool> {
 
     final sourceRect = this.rect;
     final (scaleX, scaleY) = calculateScale(sourceRect, rect);
+    final isPointPlacement =
+        rect.width.abs() < precisionErrorTolerance &&
+        rect.height.abs() < precisionErrorTolerance;
+    final sourceAnchor = isPointPlacement
+        ? sourceRect.center
+        : sourceRect.topLeft;
 
     Offset applyScaleAndTranslate(Offset original) {
-      final relative = original - sourceRect.topLeft;
+      final relative = original - sourceAnchor;
       return Offset(relative.dx * scaleX, relative.dy * scaleY) + rect.topLeft;
     }
 

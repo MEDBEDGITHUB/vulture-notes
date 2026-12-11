@@ -597,7 +597,7 @@ void main() {
     await pumpViewport(
       tester,
       reserveBottomSystemGestures: true,
-      touch: InputMappingDefault.touch,
+      touch: const InputMapping(InputMapping.activeToolValue),
     );
 
     const edge = Offset(250, 595);

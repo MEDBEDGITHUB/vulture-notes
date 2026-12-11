@@ -45,6 +45,9 @@ class EditorInputCubit(
             : state.sessionPenOnlyInput,
       ),
     );
+    if (enableSessionPenOnly) {
+      settingsCubit.syncTouchMappingForPenOnly(penOnly: true);
+    }
   }
 
   bool get effectivePenOnlyInput {
@@ -72,6 +75,7 @@ class EditorInputCubit(
     if (state.sessionPenOnlyInput != value) {
       emit(state.copyWith(sessionPenOnlyInput: value));
     }
+    settingsCubit.syncTouchMappingForPenOnly(penOnly: value);
   }
 
   void updateLastPosition(Offset position) {
