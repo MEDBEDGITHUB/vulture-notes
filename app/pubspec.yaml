@@ -190,6 +190,8 @@ flutter:
     - images/nightly.svg
     - templates/
     - defaults/
+    - assets/packs/chemistry/light/
+    - assets/packs/chemistry/dark/
     - fonts/Comfortaa-LICENSE.txt
     - fonts/Roboto-LICENSE.txt
     - fonts/NotoSansArabic-LICENSE.txt
