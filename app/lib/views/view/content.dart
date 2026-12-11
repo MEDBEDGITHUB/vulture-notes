@@ -160,6 +160,7 @@ class _LoadedViewport extends StatelessWidget {
       onPointerUp: handlePointer,
       onPointerCancel: handlePointer,
       onPointerHover: (event) {
+        StylusButtonService.instance.handlePointerHover(event);
         cubit.inputCubit.updateLastPosition(event.localPosition);
         getHandler().onPointerHover(event, getEventContext());
       },
@@ -216,10 +217,13 @@ class _LoadedViewport extends StatelessWidget {
                   child: Focus(
                     child: MouseRegion(
                       cursor: toolState.currentCursor,
-                      onExit: (event) => getHandler().onPointerExit(
-                        event,
-                        input.createEventContext(context, viewportSize),
-                      ),
+                      onExit: (event) {
+                        StylusButtonService.instance.resetHoverState();
+                        getHandler().onPointerExit(
+                          event,
+                          input.createEventContext(context, viewportSize),
+                        );
+                      },
                       child: SystemDropTarget(
                         showFeedback: true,
                         paste: (

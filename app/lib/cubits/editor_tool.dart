@@ -44,6 +44,8 @@ class ToolCubit([ToolRuntimeState? initial]) extends Cubit<ToolRuntimeState> {
   EditorController? _controller;
   Timer? _networkingDebounceTimer;
   final Map<String, Handler<Tool>> _inactiveHandlers = {};
+  String? _lastNonEraserToolId;
+  int? _lastNonEraserToolIndex;
 
   void bindController(EditorController controller) {
     _controller = controller;
@@ -524,6 +526,10 @@ class ToolCubit([ToolRuntimeState? initial]) extends Cubit<ToolRuntimeState> {
       disposeTemporaryForegrounds();
       disposeForegrounds();
       controller.editorSessionCubit?.updateSelectedTool(handler.data, index);
+      if (handler.data is! EraserTool) {
+        _lastNonEraserToolId = handler.data.id;
+        _lastNonEraserToolIndex = index;
+      }
       setActiveTool(
         index: index,
         handler: handler,
@@ -541,6 +547,94 @@ class ToolCubit([ToolRuntimeState? initial]) extends Cubit<ToolRuntimeState> {
       }
     }
     return handler;
+  }
+
+  /// Toggles between the active drawing tool (preferring the last used
+  /// non-eraser tool, or the first [PenTool]) and the first [EraserTool].
+  ///
+  /// If the active tool is already an [EraserTool], switches back to the
+  /// previously remembered non-eraser tool (falling back to the first
+  /// non-highlighter [PenTool], then any [PenTool], then any non-[EraserTool]).
+  /// Otherwise, remembers the current active tool and switches to the first
+  /// [EraserTool], creating one cleanly if the document does not have one yet.
+  Future<Handler?> togglePenEraser(
+    EditorController controller,
+    DocumentBloc bloc, {
+    bool allowBake = true,
+  }) async {
+    final blocState = bloc.state;
+    if (blocState is! DocumentLoadSuccess) return null;
+    if (controller.saveCubit.state.embedding?.editable == false) {
+      return null;
+    }
+
+    final tools = blocState.info.tools;
+    final currentTool = getTool(blocState.info);
+    final isCurrentlyEraser =
+        currentTool is EraserTool || state.handler.data is EraserTool;
+
+    resetSelection();
+
+    if (isCurrentlyEraser) {
+      final targetIndex = _resolveRestoreToolIndex(tools);
+      if (targetIndex == null) return null;
+      return changeTool(
+        controller,
+        bloc,
+        index: targetIndex,
+        allowBake: allowBake,
+      );
+    }
+
+    if (currentTool != null) {
+      _lastNonEraserToolId = currentTool.id;
+      _lastNonEraserToolIndex = state.index;
+    }
+
+    final eraserIndex = tools.indexWhere((tool) => tool is EraserTool);
+    if (eraserIndex >= 0) {
+      return changeTool(
+        controller,
+        bloc,
+        index: eraserIndex,
+        allowBake: allowBake,
+      );
+    }
+
+    final eraserTool = EraserTool(id: createUniqueId(), mode: EraserMode.path);
+    bloc.add(ToolCreated(eraserTool));
+    return changeTool(
+      controller,
+      bloc,
+      index: tools.length,
+      handler: Handler.fromTool(eraserTool),
+      allowBake: allowBake,
+    );
+  }
+
+  int? _resolveRestoreToolIndex(List<Tool> tools) {
+    final lastId = _lastNonEraserToolId;
+    if (lastId != null) {
+      final byId = tools.indexWhere(
+        (tool) => tool.id == lastId && tool is! EraserTool,
+      );
+      if (byId >= 0) return byId;
+    }
+    final lastIndex = _lastNonEraserToolIndex;
+    if (lastIndex != null &&
+        lastIndex >= 0 &&
+        lastIndex < tools.length &&
+        tools[lastIndex] is! EraserTool) {
+      return lastIndex;
+    }
+    final ballpointIndex = tools.indexWhere(
+      (tool) => tool is PenTool && !DocumentDefaults.isHighlighterTool(tool),
+    );
+    if (ballpointIndex >= 0) return ballpointIndex;
+    final anyPenIndex = tools.indexWhere((tool) => tool is PenTool);
+    if (anyPenIndex >= 0) return anyPenIndex;
+    final anyNonEraserIndex = tools.indexWhere((tool) => tool is! EraserTool);
+    return anyNonEraserIndex >= 0 ? anyNonEraserIndex : null;
   }
 
   Future<Handler?> toggleHandler(

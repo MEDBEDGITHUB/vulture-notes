@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:butterfly/actions/shortcuts.dart';
 import 'package:butterfly/api/close.dart';
 import 'package:butterfly/api/file_system.dart';
+import 'package:butterfly/api/stylus_button.dart';
 import 'package:butterfly/api/swamp.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
@@ -136,6 +137,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   Future<bool>? _exitConfirmation;
   final SearchController _searchController = .new();
   late final CloseSubscription _closeSubscription;
+  VoidCallback? _stylusButtonUnsubscribe;
   final GlobalKey<MainViewViewportState> _viewportKey = GlobalKey();
   late final AgentPanelSource _agentPanelSource;
   late final bool _ownsAgentPanelSource;
@@ -152,6 +154,16 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
     _closeSubscription = onPreventClose(context, _preventClose);
+    _stylusButtonUnsubscribe = StylusButtonService.instance.addListener(
+      _handleStylusButtonPressed,
+    );
+  }
+
+  void _handleStylusButtonPressed() {
+    if (!mounted || _readingMode) return;
+    final runtime = _runtime;
+    if (runtime == null || runtime.editorController.isClosed) return;
+    unawaited(runtime.editorController.togglePenEraser());
   }
 
   @override
@@ -762,6 +774,8 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
       ProjectPage._exitChecks.remove(exitKey);
     }
     _closeSubscription.dispose();
+    _stylusButtonUnsubscribe?.call();
+    _stylusButtonUnsubscribe = null;
     unawaited(_disposeDocumentState());
     if (_ownsAgentPanelSource) {
       _agentPanelSource.dispose();

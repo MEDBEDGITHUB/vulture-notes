@@ -123,6 +123,13 @@ class EditorController(
   Future<void> reload(DocumentBloc bloc, [DocumentLoaded? blocState]) =>
       reloadRuntime(bloc, blocState);
 
+  /// Toggles the active tool between the current/previous pen tool and eraser.
+  Future<Handler?> togglePenEraser({bool allowBake = true}) async {
+    final bloc = activeDocumentBloc;
+    if (bloc == null) return null;
+    return toolCubit.togglePenEraser(this, bloc, allowBake: allowBake);
+  }
+
   Future<void> init(DocumentBloc bloc) async {
     _documentBloc = WeakReference(bloc);
     final blocState = bloc.state;

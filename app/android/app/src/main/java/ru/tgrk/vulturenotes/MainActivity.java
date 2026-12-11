@@ -4,6 +4,10 @@ import android.content.ContentResolver;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -19,7 +23,22 @@ import io.flutter.plugin.common.MethodChannel;
 
 public class MainActivity extends FlutterActivity {
     private static final String CHANNEL = "linwood.dev/butterfly";
+    private static final String STYLUS_CHANNEL = "linwood.dev/butterfly/stylus";
+    private static final long STYLUS_DEBOUNCE_MS = 180L;
+
+    // Android 14+ (API 34) stylus button keycodes declared as ints for minSdk 24 safety.
+    private static final int KEYCODE_STYLUS_BUTTON_PRIMARY_COMPAT = 308;
+    private static final int KEYCODE_STYLUS_BUTTON_SECONDARY_COMPAT = 309;
+    private static final int KEYCODE_STYLUS_BUTTON_TERTIARY_COMPAT = 310;
+    private static final int KEYCODE_STYLUS_BUTTON_TAIL_COMPAT = 311;
+    // Huawei M-Pencil double-tap keycodes (715 on EMUI/HarmonyOS, KEYCODE_F20 = 333).
+    private static final int KEYCODE_HUAWEI_STYLUS_DOUBLE_TAP = 715;
+    private static final int KEYCODE_F20_COMPAT = 333;
+
     private Map<String, Object> importIntent;
+    @Nullable
+    private MethodChannel stylusChannel;
+    private long lastStylusEventTimeMs = 0L;
 
     @Override
     @Nullable
@@ -105,5 +124,86 @@ public class MainActivity extends FlutterActivity {
                         result.notImplemented();
                     }
                 });
+        stylusChannel = new MethodChannel(
+                flutterEngine.getDartExecutor().getBinaryMessenger(),
+                STYLUS_CHANNEL
+        );
+    }
+
+    @Override
+    public void cleanUpFlutterEngine(@NonNull FlutterEngine flutterEngine) {
+        stylusChannel = null;
+        super.cleanUpFlutterEngine(flutterEngine);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event != null && isStylusButtonKeyEvent(event)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                notifyStylusButtonPressed("key", event.getKeyCode(), event.getSource());
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (event != null && event.getActionMasked() == MotionEvent.ACTION_BUTTON_PRESS) {
+            int actionIndex = event.getActionIndex();
+            int toolType = event.getToolType(actionIndex);
+            int actionButton = event.getActionButton();
+            boolean isStylusBarrelButton =
+                    actionButton == MotionEvent.BUTTON_STYLUS_PRIMARY
+                            || actionButton == MotionEvent.BUTTON_STYLUS_SECONDARY;
+            if (toolType == MotionEvent.TOOL_TYPE_STYLUS && isStylusBarrelButton) {
+                notifyStylusButtonPressed("motion", actionButton, event.getSource());
+            }
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    private boolean isStylusButtonKeyEvent(@NonNull KeyEvent event) {
+        int keyCode = event.getKeyCode();
+        switch (keyCode) {
+            case KEYCODE_STYLUS_BUTTON_PRIMARY_COMPAT:
+            case KEYCODE_STYLUS_BUTTON_SECONDARY_COMPAT:
+            case KEYCODE_STYLUS_BUTTON_TERTIARY_COMPAT:
+            case KEYCODE_STYLUS_BUTTON_TAIL_COMPAT:
+            case KEYCODE_HUAWEI_STYLUS_DOUBLE_TAP:
+                return true;
+            case KEYCODE_F20_COMPAT:
+                int source = event.getSource();
+                boolean isStylusSource =
+                        (source & InputDevice.SOURCE_STYLUS) == InputDevice.SOURCE_STYLUS
+                                || (source & InputDevice.SOURCE_BLUETOOTH_STYLUS)
+                                        == InputDevice.SOURCE_BLUETOOTH_STYLUS;
+                return isStylusSource
+                        || (event.getAction() == KeyEvent.ACTION_DOWN
+                                && event.getRepeatCount() == 0);
+            default:
+                return false;
+        }
+    }
+
+    private void notifyStylusButtonPressed(@NonNull String source, int code, int inputSource) {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastStylusEventTimeMs < STYLUS_DEBOUNCE_MS) {
+            return;
+        }
+        lastStylusEventTimeMs = now;
+        if (stylusChannel == null) {
+            return;
+        }
+        Map<String, Object> args = new HashMap<>();
+        args.put("source", source);
+        args.put("code", code);
+        args.put("inputSource", inputSource);
+        runOnUiThread(() -> {
+            MethodChannel channel = stylusChannel;
+            if (channel != null) {
+                channel.invokeMethod("stylusButtonPressed", args);
+            }
+        });
     }
 }
