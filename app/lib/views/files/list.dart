@@ -223,9 +223,8 @@ class FileEntityListTile extends StatelessWidget {
                             final info = [
                               if (pageCount != null)
                                 Text(
-                                  AppLocalizations.of(
-                                    context,
-                                  ).countPages(pageCount!),
+                                  AppLocalizations.of(context)
+                                      .countPages(pageCount!),
                                   style: TextTheme.of(context).bodySmall
                                       ?.copyWith(
                                         color: noteColors.textSecondary,
@@ -233,9 +232,8 @@ class FileEntityListTile extends StatelessWidget {
                                 ),
                               if (modifiedText != null)
                                 Tooltip(
-                                  message: AppLocalizations.of(
-                                    context,
-                                  ).modified,
+                                  message: AppLocalizations.of(context)
+                                      .modified,
                                   child: Row(
                                     mainAxisSize: .min,
                                     children: [
@@ -283,217 +281,224 @@ class FileEntityListTile extends StatelessWidget {
                               icon,
                               color: noteColors.textSecondary,
                             );
-                        final fileName = Row(
-                          mainAxisSize: .min,
-                          crossAxisAlignment: .center,
-                          children: [
-                            SizedBox(
-                              width: 64,
-                              child: thumbnail != null
-                                  ? AspectRatio(
-                                      aspectRatio: kThumbnailRatio,
-                                      child: ClipRRect(
-                                        borderRadius: const BorderRadius.all(
-                                          Radius.circular(8),
-                                        ),
-                                        child: Image.memory(
-                                          thumbnail!,
-                                          fit: .cover,
-                                          gaplessPlayback: true,
-                                          cacheHeight: kThumbnailHeight,
-                                          cacheWidth: kThumbnailWidth,
-                                        ),
-                                      ),
-                                    )
-                                  : leading,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: editable
-                                  ? TextField(
-                                      controller: nameController,
-                                      autofocus: true,
-                                      style: TextTheme.of(context).labelLarge,
-                                      onSubmitted: onRename,
-                                      textAlignVertical:
-                                          TextAlignVertical.center,
-                                      decoration: InputDecoration(
-                                        filled: true,
-                                        constraints: BoxConstraints(
-                                          maxWidth: constraints.maxWidth,
-                                          minWidth: 100,
-                                          maxHeight: 40,
-                                        ),
-                                        hintText: AppLocalizations.of(context)
-                                            .enterText,
-                                        suffix: IconButton(
-                                          onPressed: () =>
-                                              onRename(nameController.text),
-                                          icon: const PhosphorIcon(
-                                            PhosphorIconsLight.check,
-                                            textDirection: .ltr,
-                                          ),
-                                          tooltip: AppLocalizations.of(context)
-                                              .save,
-                                        ),
-                                      ),
-                                    )
-                                  : GestureDetector(
-                                      onDoubleTap: () => onEdit(true),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        mainAxisSize: .min,
-                                        children: [
-                                          Tooltip(
-                                            message: entity.fileName,
-                                            child: FileNameDisplay(
-                                              entity: entity,
-                                              style: TextTheme.of(context)
-                                                  .labelLarge,
+                            final fileName = Row(
+                              mainAxisSize: .min,
+                              crossAxisAlignment: .center,
+                              children: [
+                                SizedBox(
+                                  width: 64,
+                                  child: thumbnail != null
+                                      ? AspectRatio(
+                                          aspectRatio: kThumbnailRatio,
+                                          child: ClipRRect(
+                                            borderRadius:
+                                                const BorderRadius.all(
+                                                  Radius.circular(8),
+                                                ),
+                                            child: Image.memory(
+                                              thumbnail!,
+                                              fit: .cover,
+                                              gaplessPlayback: true,
+                                              cacheHeight: kThumbnailHeight,
+                                              cacheWidth: kThumbnailWidth,
                                             ),
                                           ),
-                                          if (!isDesktop && !collapsed) ...[
-                                            const SizedBox(height: 6),
-                                            Wrap(spacing: 4, children: info),
-                                          ],
-                                        ],
+                                        )
+                                      : leading,
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: editable
+                                      ? TextField(
+                                          controller: nameController,
+                                          autofocus: true,
+                                          style: TextTheme.of(context)
+                                              .labelLarge,
+                                          onSubmitted: onRename,
+                                          textAlignVertical:
+                                              TextAlignVertical.center,
+                                          decoration: InputDecoration(
+                                            filled: true,
+                                            constraints: BoxConstraints(
+                                              maxWidth: constraints.maxWidth,
+                                              minWidth: 100,
+                                              maxHeight: 40,
+                                            ),
+                                            hintText: AppLocalizations.of(
+                                              context,
+                                            ).enterText,
+                                            suffix: IconButton(
+                                              onPressed: () =>
+                                                  onRename(nameController.text),
+                                              icon: const PhosphorIcon(
+                                                PhosphorIconsLight.check,
+                                                textDirection: .ltr,
+                                              ),
+                                              tooltip: AppLocalizations.of(
+                                                context,
+                                              ).save,
+                                            ),
+                                          ),
+                                        )
+                                      : GestureDetector(
+                                          onDoubleTap: () => onEdit(true),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisSize: .min,
+                                            children: [
+                                              Tooltip(
+                                                message: entity.fileName,
+                                                child: FileNameDisplay(
+                                                  entity: entity,
+                                                  style: TextTheme.of(context)
+                                                      .labelLarge,
+                                                ),
+                                              ),
+                                              if (!isDesktop && !collapsed) ...[
+                                                const SizedBox(height: 6),
+                                                Wrap(
+                                                  spacing: 4,
+                                                  children: info,
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                ),
+                              ],
+                            );
+                            final edit = editable
+                                ? Container()
+                                : Row(
+                                    mainAxisSize: .min,
+                                    children: [
+                                      IconButton(
+                                        onPressed: () => onEdit(true),
+                                        icon: const PhosphorIcon(
+                                          PhosphorIconsLight.pencil,
+                                        ),
+                                        tooltip: AppLocalizations.of(context)
+                                            .rename,
                                       ),
-                                    ),
-                            ),
-                          ],
-                        );
-                        final edit = editable
-                            ? Container()
-                            : Row(
-                                mainAxisSize: .min,
-                                children: [
-                                  IconButton(
-                                    onPressed: () => onEdit(true),
-                                    icon: const PhosphorIcon(
-                                      PhosphorIconsLight.pencil,
-                                    ),
-                                    tooltip: AppLocalizations.of(context)
-                                        .rename,
+                                    ],
+                                  );
+                            final actions = Row(
+                              mainAxisSize: .min,
+                              mainAxisAlignment: .end,
+                              children: [
+                                if (remote is RemoteStorage)
+                                  FileSyncStatusButton(
+                                    remote: remote,
+                                    location: entity.location,
+                                    directory: entity is FileSystemDirectory,
                                   ),
-                                ],
-                              );
-                        final actions = Row(
-                          mainAxisSize: .min,
-                          mainAxisAlignment: .end,
-                          children: [
-                            if (remote is RemoteStorage)
-                              FileSyncStatusButton(
-                                remote: remote,
-                                location: entity.location,
-                                directory: entity is FileSystemDirectory,
-                              ),
-                            BlocBuilder<SettingsCubit, ButterflySettings>(
-                              builder: (context, state) {
-                                final starred = state.isStarred(
-                                  entity.location,
-                                );
-                                return IconButton(
-                                  onPressed: () {
-                                    fileSystem.settingsCubit.toggleStarred(
+                                BlocBuilder<SettingsCubit, ButterflySettings>(
+                                  builder: (context, state) {
+                                    final starred = state.isStarred(
                                       entity.location,
                                     );
+                                    return IconButton(
+                                      onPressed: () {
+                                        fileSystem.settingsCubit.toggleStarred(
+                                          entity.location,
+                                        );
+                                      },
+                                      selectedIcon: const PhosphorIcon(
+                                        PhosphorIconsFill.star,
+                                      ),
+                                      icon: const PhosphorIcon(
+                                        PhosphorIconsLight.star,
+                                      ),
+                                      isSelected: starred,
+                                      tooltip: starred
+                                          ? AppLocalizations.of(context).unstar
+                                          : AppLocalizations.of(context).star,
+                                    );
                                   },
-                                  selectedIcon: const PhosphorIcon(
-                                    PhosphorIconsFill.star,
-                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: () =>
+                                      showDialog(
+                                        context: context,
+                                        builder: (context) =>
+                                            FileSystemAssetMoveDialog(
+                                              assets: [entity.location],
+                                              fileSystem: documentSystem,
+                                            ),
+                                      ).then((value) {
+                                        if (value != null) onReload();
+                                      }),
+                                  tooltip: AppLocalizations.of(context).move,
                                   icon: const PhosphorIcon(
-                                    PhosphorIconsLight.star,
+                                    PhosphorIconsLight.arrowsDownUp,
                                   ),
-                                  isSelected: starred,
-                                  tooltip: starred
-                                      ? AppLocalizations.of(context).unstar
-                                      : AppLocalizations.of(context).star,
-                                );
-                              },
-                            ),
-                            IconButton(
-                              onPressed: () =>
-                                  showDialog(
-                                    context: context,
-                                    builder: (context) =>
-                                        FileSystemAssetMoveDialog(
-                                          assets: [entity.location],
-                                          fileSystem: documentSystem,
-                                        ),
-                                  ).then((value) {
-                                    if (value != null) onReload();
-                                  }),
-                              tooltip: AppLocalizations.of(context).move,
-                              icon: const PhosphorIcon(
-                                PhosphorIconsLight.arrowsDownUp,
-                              ),
-                            ),
-                          ],
-                        );
-                        final selectionCheckbox = Checkbox(
-                          value: selected ?? false,
-                          onChanged: (value) =>
-                              onSelectedChanged(value ?? false),
-                        );
-                        if (isDesktop) {
-                          return Row(
-                            crossAxisAlignment: .center,
-                            children: [
-                              selectionCheckbox,
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    Flexible(child: fileName),
-                                    edit,
-                                  ],
                                 ),
-                              ),
-                              if (!collapsed) ...[
-                                const SizedBox(width: 32),
-                                Column(
-                                  crossAxisAlignment: .end,
-                                  spacing: 4,
-                                  children: info,
-                                ),
-                                const SizedBox(width: 32),
-                                actions,
-                              ] else if (collapsed)
-                                actionButton,
-                            ],
-                          );
-                        } else if (isTablet) {
-                          return Row(
-                            mainAxisAlignment: .spaceBetween,
-                            crossAxisAlignment: .center,
-                            children: [
-                              selectionCheckbox,
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    Flexible(child: fileName),
-                                    const SizedBox(width: 8),
-                                    edit,
-                                  ],
-                                ),
-                              ),
-                              if (!collapsed) actions else actionButton,
-                            ],
-                          );
-                        } else {
-                          return Row(
-                            children: [
-                              if (selected != null) ...[
-                                selectionCheckbox,
-                                const SizedBox(width: 8),
                               ],
-                              Expanded(child: fileName),
-                              actionButton,
-                            ],
-                          );
-                        }
+                            );
+                            final selectionCheckbox = Checkbox(
+                              value: selected ?? false,
+                              onChanged: (value) =>
+                                  onSelectedChanged(value ?? false),
+                            );
+                            if (isDesktop) {
+                              return Row(
+                                crossAxisAlignment: .center,
+                                children: [
+                                  selectionCheckbox,
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Flexible(child: fileName),
+                                        edit,
+                                      ],
+                                    ),
+                                  ),
+                                  if (!collapsed) ...[
+                                    const SizedBox(width: 32),
+                                    Column(
+                                      crossAxisAlignment: .end,
+                                      spacing: 4,
+                                      children: info,
+                                    ),
+                                    const SizedBox(width: 32),
+                                    actions,
+                                  ] else if (collapsed)
+                                    actionButton,
+                                ],
+                              );
+                            } else if (isTablet) {
+                              return Row(
+                                mainAxisAlignment: .spaceBetween,
+                                crossAxisAlignment: .center,
+                                children: [
+                                  selectionCheckbox,
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Flexible(child: fileName),
+                                        const SizedBox(width: 8),
+                                        edit,
+                                      ],
+                                    ),
+                                  ),
+                                  if (!collapsed) actions else actionButton,
+                                ],
+                              );
+                            } else {
+                              return Row(
+                                children: [
+                                  if (selected != null) ...[
+                                    selectionCheckbox,
+                                    const SizedBox(width: 8),
+                                  ],
+                                  Expanded(child: fileName),
+                                  actionButton,
+                                ],
+                              );
+                            }
                           },
                         ),
                       ),

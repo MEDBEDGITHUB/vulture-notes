@@ -1242,10 +1242,7 @@ class _MainBody extends StatelessWidget {
         isOpen: showAgentPanel,
         source: agentPanelSource,
         onCollapse: onCloseAgentPanel,
-        child: ReadingModeView.fromPage(
-          title: pageTitle,
-          page: state.page,
-        ),
+        child: ReadingModeView.fromPage(title: pageTitle, page: state.page),
       );
     }
 

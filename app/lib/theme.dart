@@ -72,10 +72,7 @@ ThemeData getThemeData(
   }
   final noteColors = dark ? NoteColors.dark : NoteColors.light;
   return theme.copyWith(
-    extensions: [
-      ...theme.extensions.values,
-      noteColors,
-    ],
+    extensions: [...theme.extensions.values, noteColors],
     textSelectionTheme: TextSelectionThemeData(
       selectionColor: noteColors.accent.withValues(alpha: 0.12),
       cursorColor: noteColors.accent,

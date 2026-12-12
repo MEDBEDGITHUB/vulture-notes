@@ -88,7 +88,10 @@ void clearBundledPackCache() => _bundledPackCache.clear();
     if (width != null && width > 0 && height != null && height > 0) {
       return (width, height);
     }
-    final viewBox = root.getAttribute('viewBox')?.trim().split(RegExp(r'[\s,]+'));
+    final viewBox = root
+        .getAttribute('viewBox')
+        ?.trim()
+        .split(RegExp(r'[\s,]+'));
     if (viewBox != null && viewBox.length == 4) {
       final vbWidth = double.tryParse(viewBox[2]);
       final vbHeight = double.tryParse(viewBox[3]);

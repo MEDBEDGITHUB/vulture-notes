@@ -324,7 +324,10 @@ class _SearchMessage extends StatelessWidget {
     final noteColors = NoteColors.of(context);
     final text = TextTheme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: kSpace6, vertical: kSpace6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: kSpace6,
+        vertical: kSpace6,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
