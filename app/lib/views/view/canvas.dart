@@ -110,9 +110,10 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
           animation: _animationController,
           builder: (context, _) {
             final visibleTransform = _visibleTransform(transform);
+            final noteColors = NoteColors.of(context);
             return Stack(
               children: [
-                Container(color: ColorScheme.of(context).surfaceDim),
+                Container(color: noteColors.canvasBg),
                 RepaintBoundary(
                   child: CustomPaint(
                     size: Size.infinite,
@@ -126,6 +127,7 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
                       invisibleLayers: state.invisibleLayers,
                       currentArea: state.currentArea,
                       colorScheme: ColorScheme.of(context),
+                      noteColors: noteColors,
                     ),
                     isComplex: true,
                   ),
@@ -152,6 +154,7 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
                         visibleTransform,
                         toolState.selection,
                         state.settingsCubit.state.navigatorPosition,
+                        noteColors,
                       ),
                       willChange: true,
                     ),

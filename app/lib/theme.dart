@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'cubits/settings.dart';
 import 'main.dart';
+import 'theme_tokens.dart';
+
+export 'theme_tokens.dart';
 
 const kClassicFirstColor = Color(0xFFc4840d);
 const kClassicSecondColor = Color(0xFF7b8f96);
@@ -67,6 +70,10 @@ ThemeData getThemeData(
     );
   }
   return theme.copyWith(
+    extensions: [
+      ...theme.extensions.values,
+      dark ? NoteColors.dark : NoteColors.light,
+    ],
     tabBarTheme: const TabBarThemeData(tabAlignment: TabAlignment.center),
     dropdownMenuTheme: DropdownMenuThemeData(
       inputDecorationTheme: defaultDropdownInputDecorationTheme(),

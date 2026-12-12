@@ -1,4 +1,5 @@
 import 'package:butterfly/api/file_system.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -47,10 +48,12 @@ class _SelectPackAssetDialogState extends State<SelectPackAssetDialog> {
       future: _packsFuture,
       builder: (context, snapshot) {
         final packs = snapshot.data ?? <(String, NoteData)>[];
+        final noteColors = NoteColors.of(context);
         return SizedBox(
           width: 300,
           height: 500,
           child: AlertDialog(
+            backgroundColor: noteColors.surface,
             title: Text(AppLocalizations.of(context).selectAsset),
             content: Column(
               mainAxisSize: .min,
@@ -58,7 +61,12 @@ class _SelectPackAssetDialogState extends State<SelectPackAssetDialog> {
                   .map(
                     (e) => ListTile(
                       title: Text(e.key),
-                      subtitle: Text(getPackDisplayName(e.pack, e.namespace)),
+                      subtitle: Text(
+                        getPackDisplayName(e.pack, e.namespace),
+                        style: TextStyle(color: noteColors.textSecondary),
+                      ),
+                      selectedColor: noteColors.accent,
+                      selectedTileColor: noteColors.accentSoft,
                       onTap: () => Navigator.of(context).pop(e),
                       selected:
                           e.location == widget.selected ||

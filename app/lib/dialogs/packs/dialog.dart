@@ -5,6 +5,7 @@ import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/dialogs/import/confirmation.dart';
 import 'package:butterfly/dialogs/packs/bundled.dart';
 import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -288,7 +289,7 @@ class _PacksDialogState extends State<PacksDialog> {
     final loc = AppLocalizations.of(context);
     final pack = file.data!;
     final metadata = pack.getMetadata();
-    final colors = ColorScheme.of(context);
+    final noteColors = NoteColors.of(context);
     final details = [
       if (metadata?.author.isNotEmpty ?? false) loc.byAuthor(metadata!.author),
       if (metadata?.description.isNotEmpty ?? false) metadata!.description,
@@ -330,6 +331,7 @@ class _PacksDialogState extends State<PacksDialog> {
         ),
       ],
       builder: (context, button, controller) => Card(
+        color: noteColors.surface,
         margin: EdgeInsets.zero,
         clipBehavior: .antiAlias,
         child: InkWell(
@@ -347,7 +349,8 @@ class _PacksDialogState extends State<PacksDialog> {
                         maxLines: 1,
                         softWrap: false,
                         overflow: .ellipsis,
-                        style: TextTheme.of(context).titleMedium,
+                        style: TextTheme.of(context).titleMedium
+                            ?.copyWith(color: noteColors.textPrimary),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -361,7 +364,7 @@ class _PacksDialogState extends State<PacksDialog> {
                     maxLines: 2,
                     overflow: .ellipsis,
                     style: TextTheme.of(context).bodyMedium
-                        ?.copyWith(color: colors.onSurfaceVariant),
+                        ?.copyWith(color: noteColors.textSecondary),
                   ),
                 ),
                 const SizedBox(height: 12),

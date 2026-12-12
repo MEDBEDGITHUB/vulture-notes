@@ -2,6 +2,7 @@ import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/helpers/rect.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/views/navigator/constants.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart';
@@ -157,6 +158,7 @@ class ForegroundPainter extends CustomPainter {
   final CameraTransform transform;
   final Selection? selection;
   final NavigatorPosition navigatorPosition;
+  final NoteColors? noteColors;
 
   ForegroundPainter(
     this.renderers,
@@ -167,6 +169,7 @@ class ForegroundPainter extends CustomPainter {
     this.transform = const CameraTransform(),
     this.selection,
     this.navigatorPosition = .left,
+    this.noteColors,
   ]);
 
   @override
@@ -206,7 +209,7 @@ class ForegroundPainter extends CustomPainter {
       RRect.fromRectAndRadius(intersection, const Radius.circular(2)),
       Paint()
         ..style = PaintingStyle.stroke
-        ..color = colorScheme.primary
+        ..color = noteColors?.accent ?? colorScheme.primary
         ..strokeWidth = 5 / transform.size,
     );
   }
@@ -216,7 +219,8 @@ class ForegroundPainter extends CustomPainter {
       oldDelegate.renderers != renderers ||
       oldDelegate.transform != transform ||
       oldDelegate.selection != selection ||
-      oldDelegate.colorScheme != colorScheme;
+      oldDelegate.colorScheme != colorScheme ||
+      oldDelegate.noteColors != noteColors;
 }
 
 class ViewPainter extends CustomPainter {
@@ -228,6 +232,7 @@ class ViewPainter extends CustomPainter {
   final CameraViewport cameraViewport;
   final CameraTransform transform;
   final ColorScheme? colorScheme;
+  final NoteColors? noteColors;
   final Set<String>? invisibleLayers;
 
   const ViewPainter(
@@ -242,13 +247,14 @@ class ViewPainter extends CustomPainter {
     this.renderBakedLayers = true,
     required this.cameraViewport,
     this.colorScheme,
+    this.noteColors,
     this.transform = const CameraTransform(),
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     if (renderBackground) {
-      canvas.drawColor(Colors.white, BlendMode.src);
+      canvas.drawColor(noteColors?.canvasBg ?? Colors.white, BlendMode.src);
     }
     canvas.save();
     transform.applyToCanvas(canvas);
@@ -281,7 +287,11 @@ class ViewPainter extends CustomPainter {
       final currentAreaColor = currentArea?.color?.toColor();
       final paint = Paint()
         ..style = PaintingStyle.stroke
-        ..color = currentAreaColor ?? colorScheme?.primary ?? Colors.green
+        ..color =
+            currentAreaColor ??
+            noteColors?.accent ??
+            colorScheme?.primary ??
+            Colors.green
         ..strokeWidth = areaSelectionWidth;
       canvas.drawRect(areaRect.inflate(areaSelectionWidth / 2), paint);
       for (final area in page.areas) {
@@ -290,7 +300,10 @@ class ViewPainter extends CustomPainter {
         final areaPaint = Paint()
           ..style = PaintingStyle.stroke
           ..color =
-              area.color?.toColor() ?? colorScheme?.secondary ?? Colors.grey
+              area.color?.toColor() ??
+              noteColors?.border ??
+              colorScheme?.secondary ??
+              Colors.grey
           ..strokeWidth = areaSelectionWidth;
         canvas.drawRect(area.rect.inflate(areaSelectionWidth / 2), areaPaint);
       }
@@ -359,7 +372,8 @@ class ViewPainter extends CustomPainter {
         (!identical(invisibleLayers, oldDelegate.invisibleLayers) &&
             !setEquals(invisibleLayers, oldDelegate.invisibleLayers)) ||
         !identical(currentArea, oldDelegate.currentArea) ||
-        colorScheme != oldDelegate.colorScheme;
+        colorScheme != oldDelegate.colorScheme ||
+        noteColors != oldDelegate.noteColors;
     return shouldRepaint;
   }
 }
