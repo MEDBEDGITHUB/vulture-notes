@@ -25,7 +25,8 @@ class PlainSettingsList extends StatelessWidget {
           previous.design != current.design,
       builder: (context, state) {
         final cubit = context.read<SettingsCubit>();
-        final isDark = state.theme == ThemeMode.dark ||
+        final isDark =
+            state.theme == ThemeMode.dark ||
             (state.theme == ThemeMode.system &&
                 Theme.of(context).brightness == Brightness.dark);
         final activeSize = switch (state.density) {

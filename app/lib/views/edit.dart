@@ -482,9 +482,8 @@ class _EditToolbarState extends State<EditToolbar> {
                     );
                     final menuButtonBuilder = defaultMenuButton(
                       icon: const PhosphorIcon(PhosphorIconsLight.dotsThree),
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).moreButtonTooltip,
+                      tooltip: MaterialLocalizations.of(context)
+                          .moreButtonTooltip,
                     );
                     final overflowMenu = MenuAnchor(
                       key: const Key('toolbar-overflow-menu'),
@@ -492,7 +491,11 @@ class _EditToolbarState extends State<EditToolbar> {
                           ? const Offset(0, kSpace2)
                           : Offset.zero,
                       menuChildren: [
-                        for (var offset = 0; offset < overflowTools.length; offset++) ...[
+                        for (
+                          var offset = 0;
+                          offset < overflowTools.length;
+                          offset++
+                        ) ...[
                           Builder(
                             builder: (context) {
                               final toolIndex = visibleToolCount + offset;

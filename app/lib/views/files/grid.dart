@@ -106,8 +106,11 @@ class FileEntityGridItem extends StatelessWidget {
                                     gaplessPlayback: true,
                                     cacheHeight: kThumbnailHeight,
                                     cacheWidth: kThumbnailWidth,
-                                    errorBuilder:
-                                        (context, error, stackTrace) => leading,
+                                    errorBuilder: (
+                                      context,
+                                      error,
+                                      stackTrace,
+                                    ) => leading,
                                   ),
                                 ),
                               )
@@ -153,12 +156,10 @@ class FileEntityGridItem extends StatelessWidget {
                           SizedBox(
                             height: kSpace4,
                             child: Text(
-                              AppLocalizations.of(
-                                context,
-                              ).countPages(pageCount!),
-                              style: TextTheme.of(context).bodySmall?.copyWith(
-                                color: noteColors.textSecondary,
-                              ),
+                              AppLocalizations.of(context)
+                                  .countPages(pageCount!),
+                              style: TextTheme.of(context).bodySmall
+                                  ?.copyWith(color: noteColors.textSecondary),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -167,9 +168,8 @@ class FileEntityGridItem extends StatelessWidget {
                           height: kSpace4,
                           child: modifiedText != null
                               ? Tooltip(
-                                  message: AppLocalizations.of(
-                                    context,
-                                  ).modified,
+                                  message: AppLocalizations.of(context)
+                                      .modified,
                                   child: Row(
                                     children: [
                                       PhosphorIcon(
@@ -241,9 +241,8 @@ class FileEntityGridItem extends StatelessWidget {
                                     onSubmitted: onRename,
                                     decoration: InputDecoration(
                                       filled: true,
-                                      hintText: AppLocalizations.of(
-                                        context,
-                                      ).enterText,
+                                      hintText: AppLocalizations.of(context)
+                                          .enterText,
                                       suffix: IconButton(
                                         onPressed: () =>
                                             onRename(nameController.text),
@@ -251,9 +250,8 @@ class FileEntityGridItem extends StatelessWidget {
                                           PhosphorIconsLight.check,
                                           textDirection: .ltr,
                                         ),
-                                        tooltip: AppLocalizations.of(
-                                          context,
-                                        ).save,
+                                        tooltip: AppLocalizations.of(context)
+                                            .save,
                                       ),
                                     ),
                                   ),
