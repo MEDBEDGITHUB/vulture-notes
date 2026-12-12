@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockDocumentBloc extends Mock implements DocumentBloc {}
 
@@ -114,10 +115,12 @@ void main() {
       bool agentPanelOpen = false,
       VoidCallback? onToggleReadingMode,
       VoidCallback? onToggleAgentPanel,
+      SettingsCubit? settingsCubitOverride,
     }) {
       final viewportKey = GlobalKey();
       final searchController = SearchController();
       addTearDown(searchController.dispose);
+      final activeSettingsCubit = settingsCubitOverride ?? settingsCubit;
 
       return MaterialApp(
         themeMode: themeMode,
@@ -131,7 +134,7 @@ void main() {
         home: MultiBlocProvider(
           providers: [
             BlocProvider<DocumentBloc>.value(value: bloc),
-            BlocProvider<SettingsCubit>.value(value: settingsCubit),
+            BlocProvider<SettingsCubit>.value(value: activeSettingsCubit),
             BlocProvider<WindowCubit>.value(value: windowCubit),
             BlocProvider<ToolCubit>.value(value: controller.toolCubit),
             BlocProvider<EditorInputCubit>.value(value: controller.inputCubit),
@@ -547,6 +550,155 @@ void main() {
           find.byKey(const Key('popover-shape-fill-toggle')),
           findsNothing,
         );
+      },
+    );
+
+    testWidgets(
+      'eraser popover displays P0 gesture toggles synced live with SettingsCubit',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        SharedPreferences.setMockInitialValues({});
+        final realSettings = SettingsCubit(
+          await SharedPreferences.getInstance(),
+        );
+        addTearDown(realSettings.close);
+
+        await tester.pumpWidget(
+          buildEditorHarness(settingsCubitOverride: realSettings),
+        );
+        await tester.pumpAndSettle();
+
+        // First tap selects Eraser; second tap opens Eraser settings popover.
+        await tester.tap(find.byKey(const Key('pill-tool-eraser')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('pill-tool-eraser')));
+        await tester.pumpAndSettle();
+
+        final scribbleFinder = find.byKey(
+          const Key('popover-eraser-gesture-scribble'),
+        );
+        final scribbleAllFinder = find.byKey(
+          const Key('popover-eraser-gesture-scribble-all'),
+        );
+        final circleLassoFinder = find.byKey(
+          const Key('popover-eraser-gesture-circle-lasso'),
+        );
+
+        expect(find.text('Жесты'), findsOneWidget);
+        expect(scribbleFinder, findsOneWidget);
+        expect(scribbleAllFinder, findsOneWidget);
+        expect(circleLassoFinder, findsOneWidget);
+
+        Switch switchIn(Finder parent) => tester.widget<Switch>(
+          find.descendant(of: parent, matching: find.byType(Switch)),
+        );
+
+        // Initial defaults from ButterflySettings: scribble=true, all=false, circle=true.
+        expect(realSettings.state.scribbleToErase, isTrue);
+        expect(realSettings.state.scribbleEraseAllElements, isFalse);
+        expect(realSettings.state.circleToLasso, isTrue);
+        expect(switchIn(scribbleFinder).value, isTrue);
+        expect(switchIn(scribbleAllFinder).value, isFalse);
+        expect(switchIn(scribbleAllFinder).onChanged, isNotNull);
+        expect(switchIn(circleLassoFinder).value, isTrue);
+
+        // Tap "Зачёркивание стирает всё" -> updates SettingsCubit live.
+        await tester.ensureVisible(scribbleAllFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(scribbleAllFinder);
+        await tester.pumpAndSettle();
+        expect(realSettings.state.scribbleEraseAllElements, isTrue);
+        expect(switchIn(scribbleAllFinder).value, isTrue);
+
+        // Tap "Круг для выделения" -> updates SettingsCubit live.
+        await tester.ensureVisible(circleLassoFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(circleLassoFinder);
+        await tester.pumpAndSettle();
+        expect(realSettings.state.circleToLasso, isFalse);
+        expect(switchIn(circleLassoFinder).value, isFalse);
+
+        // Tap "Зачёркивание для стирания" -> disables scribble + disables sub-toggle.
+        await tester.ensureVisible(scribbleFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(scribbleFinder);
+        await tester.pumpAndSettle();
+        expect(realSettings.state.scribbleToErase, isFalse);
+        expect(switchIn(scribbleFinder).value, isFalse);
+        expect(switchIn(scribbleAllFinder).onChanged, isNull);
+
+        // Tapping disabled sub-toggle does not mutate state.
+        await tester.tap(scribbleAllFinder);
+        await tester.pumpAndSettle();
+        expect(realSettings.state.scribbleEraseAllElements, isTrue);
+
+        // External SettingsCubit change (e.g. from Settings -> Inputs) updates popover live.
+        await realSettings.changeCircleToLasso(true);
+        await tester.pumpAndSettle();
+        expect(switchIn(circleLassoFinder).value, isTrue);
+      },
+    );
+
+    testWidgets(
+      'eraser popover with gesture toggles scrolls cleanly with zero overflow on compact screens',
+      (tester) async {
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        SharedPreferences.setMockInitialValues({});
+        final realSettings = SettingsCubit(
+          await SharedPreferences.getInstance(),
+        );
+        addTearDown(realSettings.close);
+
+        for (final size in const [Size(360, 480), Size(640, 360)]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            buildEditorHarness(settingsCubitOverride: realSettings),
+          );
+          await tester.pumpAndSettle();
+
+          // Open Eraser popover if not already open.
+          if (find
+              .byKey(const Key('notewise-tool-popover'))
+              .evaluate()
+              .isEmpty) {
+            await tester.tap(find.byKey(const Key('pill-tool-eraser')));
+            await tester.pumpAndSettle();
+            if (find
+                .byKey(const Key('notewise-tool-popover'))
+                .evaluate()
+                .isEmpty) {
+              await tester.tap(find.byKey(const Key('pill-tool-eraser')));
+              await tester.pumpAndSettle();
+            }
+          }
+
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const Key('notewise-tool-popover-scroll')),
+            findsOneWidget,
+          );
+
+          final circleLassoFinder = find.byKey(
+            const Key('popover-eraser-gesture-circle-lasso'),
+          );
+          await tester.ensureVisible(circleLassoFinder);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          final before = realSettings.state.circleToLasso;
+          await tester.tap(circleLassoFinder);
+          await tester.pumpAndSettle();
+          expect(realSettings.state.circleToLasso, !before);
+          expect(tester.takeException(), isNull);
+        }
       },
     );
   });

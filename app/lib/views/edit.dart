@@ -404,22 +404,11 @@ class _EditToolbarState extends State<EditToolbar> {
                         activeSlot != null &&
                         _slotSupportsPopover(activeSlot);
 
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        _buildPill(
-                          context: context,
-                          bloc: bloc,
-                          cubit: cubit,
-                          tools: tools,
-                          activeTool: activeTool,
-                          activeSlot: activeSlot,
-                          noteColors: noteColors,
-                          hasFullScreenMenu: hasFullScreenMenu,
-                        ),
-                        if (showPopover)
-                          Padding(
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        Widget? popoverWidget;
+                        if (showPopover) {
+                          final popoverContent = Padding(
                             padding: const EdgeInsets.only(top: kSpace2),
                             child: _NotewiseToolSettingsPopover(
                               tool: activeTool,
@@ -451,8 +440,33 @@ class _EditToolbarState extends State<EditToolbar> {
                               onClose: () =>
                                   setState(() => _popoverOpen = false),
                             ),
-                          ),
-                      ],
+                          );
+                          popoverWidget = constraints.hasBoundedHeight
+                              ? Flexible(
+                                  fit: FlexFit.loose,
+                                  child: popoverContent,
+                                )
+                              : popoverContent;
+                        }
+
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            _buildPill(
+                              context: context,
+                              bloc: bloc,
+                              cubit: cubit,
+                              tools: tools,
+                              activeTool: activeTool,
+                              activeSlot: activeSlot,
+                              noteColors: noteColors,
+                              hasFullScreenMenu: hasFullScreenMenu,
+                            ),
+                            ?popoverWidget,
+                          ],
+                        );
+                      },
                     );
                   },
                 ),
@@ -844,8 +858,21 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.maybeOf(context);
+    final maxPopoverHeight = mediaQuery == null
+        ? 440.0
+        : (mediaQuery.size.height - mediaQuery.padding.vertical - 156.0).clamp(
+            120.0,
+            440.0,
+          );
+    final maxPopoverWidth = mediaQuery == null
+        ? 320.0
+        : (mediaQuery.size.width - kSpace4 * 2).clamp(200.0, 320.0);
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 320, maxHeight: 440),
+      constraints: BoxConstraints(
+        maxWidth: maxPopoverWidth,
+        maxHeight: maxPopoverHeight,
+      ),
       child: DecoratedBox(
         key: const Key('notewise-tool-popover'),
         decoration: notePanelDecoration(noteColors),
@@ -854,6 +881,7 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
           borderRadius: BorderRadius.circular(kRadiusPanel),
           clipBehavior: Clip.antiAlias,
           child: SingleChildScrollView(
+            key: const Key('notewise-tool-popover-scroll'),
             padding: const EdgeInsets.symmetric(
               horizontal: kSpace4,
               vertical: kSpace3,
@@ -1169,7 +1197,111 @@ class _NotewiseToolSettingsPopover extends StatelessWidget {
             );
           },
         ),
+        const SizedBox(height: kSpace2),
+        Divider(height: 1, color: noteColors.border),
+        const SizedBox(height: kSpace2),
+        Text(
+          'Жесты',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: noteColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: kSpace1),
+        BlocBuilder<SettingsCubit, ButterflySettings>(
+          buildWhen: (previous, current) =>
+              previous.scribbleToErase != current.scribbleToErase ||
+              previous.scribbleEraseAllElements !=
+                  current.scribbleEraseAllElements ||
+              previous.circleToLasso != current.circleToLasso,
+          builder: (context, settings) {
+            final settingsCubit = context.read<SettingsCubit>();
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildGestureToggleRow(
+                  key: const Key('popover-eraser-gesture-scribble'),
+                  label: 'Зачёркивание для стирания',
+                  value: settings.scribbleToErase,
+                  onChanged: settingsCubit.changeScribbleToErase,
+                ),
+                _buildGestureToggleRow(
+                  key: const Key('popover-eraser-gesture-scribble-all'),
+                  label: 'Зачёркивание стирает всё',
+                  value: settings.scribbleEraseAllElements,
+                  enabled: settings.scribbleToErase,
+                  indented: true,
+                  onChanged: settingsCubit.changeScribbleEraseAllElements,
+                ),
+                _buildGestureToggleRow(
+                  key: const Key('popover-eraser-gesture-circle-lasso'),
+                  label: 'Круг для выделения',
+                  value: settings.circleToLasso,
+                  onChanged: settingsCubit.changeCircleToLasso,
+                ),
+              ],
+            );
+          },
+        ),
       ],
+    );
+  }
+
+  Widget _buildGestureToggleRow({
+    required Key key,
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    bool enabled = true,
+    bool indented = false,
+  }) {
+    return InkWell(
+      key: key,
+      onTap: enabled ? () => onChanged(!value) : null,
+      borderRadius: BorderRadius.circular(kRadiusCard),
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: indented ? kSpace4 : 0,
+          top: 2,
+          bottom: 2,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: enabled
+                      ? noteColors.textPrimary
+                      : noteColors.textTertiary,
+                ),
+              ),
+            ),
+            const SizedBox(width: kSpace2),
+            SizedBox(
+              height: 28,
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: Switch(
+                  value: value,
+                  onChanged: enabled ? onChanged : null,
+                  activeThumbColor: noteColors.surface,
+                  activeTrackColor: noteColors.accent,
+                  inactiveThumbColor: noteColors.surface,
+                  inactiveTrackColor: noteColors.border,
+                  trackOutlineColor: WidgetStatePropertyAll(
+                    value && enabled ? noteColors.accent : noteColors.border,
+                  ),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
