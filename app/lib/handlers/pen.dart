@@ -18,6 +18,9 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
   // Variable to store the current position of the pointer
   Offset? lastPosit;
   Offset? localPos;
+  final Set<int> _recognizedShapePointers = {};
+  int _gestureGeneration = 0;
+  bool _disposed = false;
 
   PenHandler(super.data);
 
@@ -41,6 +44,8 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
   // Reset the input for the handler.
   @override
   void resetInput(DocumentBloc bloc) {
+    _gestureGeneration++;
+    _recognizedShapePointers.clear();
     submitElements(bloc, elements.keys.toList());
     _positionCheckTimer?.cancel();
     _positionCheckTimer = null;
@@ -53,7 +58,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
 
   // Handle the pointer release event.
   @override
-  void onPointerUp(PointerUpEvent event, EventContext context) {
+  Future<void> onPointerUp(PointerUpEvent event, EventContext context) async {
     isDrawing = false;
     // Cancel the timer when the pointer is lifted, preventing shape detection
     _positionCheckTimer?.cancel();
@@ -68,9 +73,133 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
       refresh: false,
     );
     lastPosition.remove(event.pointer);
-    submitElements(context.getDocumentBloc(), [event.pointer]);
+    final shapeRecognized = _recognizedShapePointers.remove(event.pointer);
     points.clear();
     lastPosit = null;
+
+    final bloc = context.getDocumentBloc();
+    if (!shapeRecognized &&
+        await _tryHandleGesture(event.pointer, context, bloc)) {
+      return;
+    }
+    submitElements(bloc, [event.pointer]);
+  }
+
+  Future<bool> _tryHandleGesture(
+    int pointer,
+    EventContext context,
+    DocumentBloc bloc,
+  ) async {
+    final settings = context.getSettings();
+    if (!settings.scribbleToErase && !settings.circleToLasso) {
+      return false;
+    }
+    final element = elements[pointer];
+    if (element == null) return false;
+    final pathPoints = _elementPoints[pointer] ?? element.points;
+    if (pathPoints.length < 2) return false;
+
+    final transform = context.getCameraTransform();
+    final globalPoints = [
+      for (final point in pathPoints) Offset(point.x, point.y),
+    ];
+    final localPoints = [
+      for (final point in globalPoints) transform.globalToLocal(point),
+    ];
+
+    final gesture = detectPenGesture(
+      localPoints,
+      scribbleToErase: settings.scribbleToErase,
+      circleToLasso: settings.circleToLasso,
+    );
+    if (gesture == PenGestureType.none) return false;
+
+    final generation = _gestureGeneration;
+    final detachedElement = elements.remove(pointer)!;
+    final detachedPoints = _elementPoints.remove(pointer);
+    final finalizedElement = detachedPoints == null
+        ? detachedElement
+        : detachedElement.copyWith(points: List<PathPoint>.of(detachedPoints));
+
+    final locks = context.getViewState().locks;
+    final state = context.getState();
+
+    switch (gesture) {
+      case PenGestureType.scribble:
+        final hitRadius = max(
+          finalizedElement.property.strokeWidth,
+          5.0 / transform.size,
+        );
+        final samplePoints = sampleGesturePath(globalPoints, hitRadius * 1.5);
+        final hitIds = <String>{};
+        for (final sample in samplePoints) {
+          final hits = await bloc.rayCast(
+            sample,
+            hitRadius,
+            useCollection: locks.lockCollection,
+            useLayer: locks.lockLayer,
+          );
+          if (_disposed || generation != _gestureGeneration || bloc.isClosed) {
+            return true;
+          }
+          for (final renderer in hits) {
+            final hitElement = renderer.element;
+            final id = hitElement.id;
+            if (id == null) continue;
+            if (!settings.scribbleEraseAllElements &&
+                hitElement is! PenElement) {
+              continue;
+            }
+            hitIds.add(id);
+          }
+        }
+        if (hitIds.isNotEmpty) {
+          bloc.add(ElementsRemoved(hitIds.toList(), pageName: state?.pageName));
+          await bloc.refreshForegrounds();
+          return true;
+        }
+      case PenGestureType.circleLasso:
+        final editorController = context.getEditorController();
+        final info = state?.info;
+        final selectToolIndex = info?.tools.indexWhere((t) => t is SelectTool);
+        final selectTool = selectToolIndex != null && selectToolIndex >= 0
+            ? info!.tools[selectToolIndex] as SelectTool
+            : SelectTool();
+        final hits = await bloc.rayCastPolygon(
+          globalPoints,
+          useCollection: locks.lockCollection,
+          useLayer: locks.lockLayer,
+          hitElementMode: selectTool.hitElementMode,
+        );
+        if (_disposed || generation != _gestureGeneration || bloc.isClosed) {
+          return true;
+        }
+        if (hits.isNotEmpty) {
+          final selectHandler = await editorController.toolCubit
+              .changeTemporaryHandler(
+                context.buildContext,
+                editorController,
+                selectTool,
+                bloc: bloc,
+                index: selectToolIndex != null && selectToolIndex >= 0
+                    ? selectToolIndex
+                    : null,
+                temporaryState: TemporaryState.removeAfterClick,
+              );
+          if (_disposed || generation != _gestureGeneration || bloc.isClosed) {
+            return true;
+          }
+          if (selectHandler is SelectHandler) {
+            await selectHandler.selectElements(bloc, hits, returnOnClear: true);
+            return true;
+          }
+        }
+      case PenGestureType.none:
+        return false;
+    }
+
+    _submitPreparedElements(bloc, [finalizedElement]);
+    return true;
   }
 
   DocumentBloc? _bloc;
@@ -90,8 +219,14 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
         .nonNulls
         .toList();
     if (elements.isEmpty) return;
-    _submittedElements.addAll(elements);
     lastPosition.removeWhere((key, value) => indexes.contains(key));
+    _submitPreparedElements(bloc, elements);
+  }
+
+  void _submitPreparedElements(DocumentBloc bloc, List<PenElement> elements) {
+    if (elements.isEmpty) return;
+    _bloc = bloc;
+    _submittedElements.addAll(elements);
     bloc.add(
       ElementsCreated(
         elements,
@@ -223,6 +358,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     }
     elements.remove(event.pointer);
     _elementPoints.remove(event.pointer);
+    _recognizedShapePointers.remove(event.pointer);
     addPoint(
       context.buildContext,
       event.pointer,
@@ -449,7 +585,9 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
         ),
       );
 
+      _recognizedShapePointers.add(pointer);
       elements.clear();
+      _elementPoints.clear();
       context.refresh();
     }
     // Reset the points list for the next shape detection
@@ -458,9 +596,12 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
 
   @override
   void onScaleStartAbort(ScaleStartDetails details, EventContext context) {
+    _gestureGeneration++;
+    _recognizedShapePointers.clear();
     _positionCheckTimer?.cancel();
     _positionCheckTimer = null;
     elements.clear();
+    _elementPoints.clear();
     points.clear();
     lastPosition.clear();
     lastPosit = null;
@@ -469,9 +610,13 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
 
   @override
   void dispose(DocumentBloc bloc) {
+    _disposed = true;
+    _gestureGeneration++;
+    _recognizedShapePointers.clear();
     _positionCheckTimer?.cancel();
     _positionCheckTimer = null;
     elements.clear();
+    _elementPoints.clear();
     _submittedElements.clear();
     lastPosition.clear();
     points.clear();

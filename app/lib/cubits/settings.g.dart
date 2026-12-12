@@ -393,6 +393,9 @@ _ButterflySettings _$ButterflySettingsFromJson(Map json) => _ButterflySettings(
   showNavigatorPreviews: json['showNavigatorPreviews'] as bool? ?? true,
   bringMovedElementsToFront:
       json['bringMovedElementsToFront'] as bool? ?? false,
+  scribbleToErase: json['scribbleToErase'] as bool? ?? true,
+  scribbleEraseAllElements: json['scribbleEraseAllElements'] as bool? ?? false,
+  circleToLasso: json['circleToLasso'] as bool? ?? true,
   favoriteTools:
       (json['favoriteTools'] as List<dynamic>?)
           ?.map((e) => PackAssetLocation.fromJson(e as Map))
@@ -488,6 +491,9 @@ Map<String, dynamic> _$ButterflySettingsToJson(
   'showThumbnails': instance.showThumbnails,
   'showNavigatorPreviews': instance.showNavigatorPreviews,
   'bringMovedElementsToFront': instance.bringMovedElementsToFront,
+  'scribbleToErase': instance.scribbleToErase,
+  'scribbleEraseAllElements': instance.scribbleEraseAllElements,
+  'circleToLasso': instance.circleToLasso,
   'favoriteTools': instance.favoriteTools.map((e) => e.toJson()).toList(),
 };
 

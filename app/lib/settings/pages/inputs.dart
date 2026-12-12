@@ -13,6 +13,9 @@ final _inputsSettingsPage = SettingsLeapPage<ButterflySettings>(
   onReset: (context, state) => _resetSettingsPage(
     context,
     (current, defaults) => current.copyWith(
+      scribbleToErase: defaults.scribbleToErase,
+      scribbleEraseAllElements: defaults.scribbleEraseAllElements,
+      circleToLasso: defaults.circleToLasso,
       selectSensitivity: defaults.selectSensitivity,
       touchSensitivity: defaults.touchSensitivity,
       panGestureSensitivity: defaults.panGestureSensitivity,
@@ -49,6 +52,45 @@ final _inputsSettingsPage = SettingsLeapPage<ButterflySettings>(
           displayName: (context) => AppLocalizations.of(context).stylus,
           icon: PhosphorIconsLight.pen,
           onTap: (context) => openSettingsPage(context, 'inputs.stylus'),
+        ),
+      ],
+    ),
+    'penGestures': SettingsLeapSection(
+      displayName: (context) => AppLocalizations.of(context).penGestures,
+      settings: [
+        SettingsLeapBoolSetting(
+          id: 'scribbleToErase',
+          displayName: (context) =>
+              AppLocalizations.of(context).scribbleToErase,
+          hintBuilder: (context) =>
+              AppLocalizations.of(context).scribbleToEraseDescription,
+          icon: PhosphorIconsLight.eraser,
+          read: (state) => state.scribbleToErase,
+          write: (context, value) =>
+              context.read<SettingsCubit>().changeScribbleToErase(value),
+        ),
+        SettingsLeapBoolSetting(
+          id: 'scribbleEraseAllElements',
+          displayName: (context) =>
+              AppLocalizations.of(context).scribbleEraseAllElements,
+          hintBuilder: (context) =>
+              AppLocalizations.of(context).scribbleEraseAllElementsDescription,
+          icon: PhosphorIconsLight.shapes,
+          enabled: (context, state) => state.scribbleToErase,
+          read: (state) => state.scribbleEraseAllElements,
+          write: (context, value) => context
+              .read<SettingsCubit>()
+              .changeScribbleEraseAllElements(value),
+        ),
+        SettingsLeapBoolSetting(
+          id: 'circleToLasso',
+          displayName: (context) => AppLocalizations.of(context).circleToLasso,
+          hintBuilder: (context) =>
+              AppLocalizations.of(context).circleToLassoDescription,
+          icon: PhosphorIconsLight.lasso,
+          read: (state) => state.circleToLasso,
+          write: (context, value) =>
+              context.read<SettingsCubit>().changeCircleToLasso(value),
         ),
       ],
     ),
