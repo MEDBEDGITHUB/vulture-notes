@@ -225,6 +225,8 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
             onPressed: () async {
               final router = GoRouter.of(context);
               final bloc = context.read<DocumentBloc>();
+              FocusManager.instance.primaryFocus?.unfocus();
+              await Future<void>.delayed(Duration.zero);
               await bloc.save();
               if (router.canPop()) {
                 router.pop();

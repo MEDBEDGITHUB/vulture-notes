@@ -119,7 +119,8 @@ Future<void> handleNewNoteChoice(
     false,
     template: template,
     remote: remote?.identifier,
-    autoSave: false,
+    directory: directory,
+    autoSave: true,
   );
   onCompleted?.call();
 }

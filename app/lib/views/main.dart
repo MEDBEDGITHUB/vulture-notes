@@ -116,6 +116,22 @@ class _ProjectDocumentRuntime {
     if (_closed) return;
     _closed = true;
     clearDocumentPagePreviewCache(bloc);
+    if (embedding == null &&
+        !bloc.isClosed &&
+        bloc.state is DocumentLoadSuccess) {
+      final saveCubit = bloc.editorController.saveCubit;
+      final autosaveEnabled =
+          bloc.editorController.settingsCubit.state.autosave;
+      if (saveCubit.hasPendingAutosave ||
+          (autosaveEnabled && saveCubit.state.saved == SaveState.unsaved)) {
+        try {
+          await bloc.save();
+        } catch (error, stackTrace) {
+          debugPrint('Could not save document on close: $error');
+          debugPrintStack(stackTrace: stackTrace);
+        }
+      }
+    }
     try {
       await bloc.captureAutomaticThumbnail();
     } catch (error, stackTrace) {
@@ -145,6 +161,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   bool _agentPanelOpen = false;
   bool _readingMode = false;
   bool _floatingStampsOpen = false;
+  bool _isPopping = false;
   int _loadGeneration = 0;
   int _calibrationGeneration = 0;
 
@@ -213,7 +230,44 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshDisplayCalibration();
+    if (state == AppLifecycleState.resumed) {
+      _refreshDisplayCalibration();
+      return;
+    }
+    final runtime = _runtime;
+    if (widget.embedding == null &&
+        runtime != null &&
+        !runtime.bloc.isClosed &&
+        runtime.bloc.state is DocumentLoadSuccess) {
+      unawaited(runtime.bloc.save());
+    }
+  }
+
+  Future<void> _handleBackPop() async {
+    if (_isPopping) return;
+    setState(() => _isPopping = true);
+    try {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await Future<void>.delayed(Duration.zero);
+      final runtime = _runtime;
+      if (runtime != null && !runtime.bloc.isClosed) {
+        await runtime.bloc.save();
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Could not save document before pop: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+    if (!mounted) return;
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      if (router.canPop()) {
+        router.pop();
+      } else {
+        router.go('/');
+      }
+    } else {
+      await Navigator.of(context).maybePop();
+    }
   }
 
   @override
@@ -922,66 +976,79 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                           autofocus: true,
                                           skipTraversal: true,
                                           onFocusChange: (_) => false,
-                                          child: Scaffold(
-                                            extendBodyBehindAppBar:
-                                                floatingEditor,
-                                            appBar:
-                                                state is DocumentPresentationState ||
-                                                    fullScreen ||
-                                                    saveState.fullScreen ||
-                                                    hideUi != .visible
-                                                ? null
-                                                : PadAppBar(
-                                                    viewportKey: _viewportKey,
-                                                    size: settings.toolbarSize,
-                                                    searchController:
-                                                        _searchController,
-                                                    padding: padding,
-                                                    direction:
-                                                        Directionality.of(
-                                                          context,
-                                                        ),
-                                                    inView: saveState.inView,
-                                                    showTools:
-                                                        settings.isInline &&
-                                                        saveState.editable &&
-                                                        !_readingMode,
-                                                    floating: floatingEditor,
-                                                    agentPanelOpen:
-                                                        _agentPanelOpen,
-                                                    onToggleAgentPanel: () =>
-                                                        setState(
-                                                          () => _agentPanelOpen =
-                                                              !_agentPanelOpen,
-                                                        ),
-                                                    readingMode: _readingMode,
-                                                    onToggleReadingMode: () =>
-                                                        setState(
-                                                          () => _readingMode =
-                                                              !_readingMode,
-                                                        ),
-                                                  ),
-                                            body: floatingEditor
-                                                ? MenuTheme(
-                                                    data:
-                                                        kFloatingEditorMenuTheme,
-                                                    child: PopupMenuTheme(
-                                                      data:
-                                                          PopupMenuTheme.of(
+                                          child: PopScope(
+                                            canPop:
+                                                widget.embedding != null ||
+                                                _isPopping,
+                                            onPopInvokedWithResult:
+                                                (didPop, result) {
+                                                  if (didPop || _isPopping) {
+                                                    return;
+                                                  }
+                                                  unawaited(_handleBackPop());
+                                                },
+                                            child: Scaffold(
+                                              extendBodyBehindAppBar:
+                                                  floatingEditor,
+                                              appBar:
+                                                  state is DocumentPresentationState ||
+                                                      fullScreen ||
+                                                      saveState.fullScreen ||
+                                                      hideUi != .visible
+                                                  ? null
+                                                  : PadAppBar(
+                                                      viewportKey: _viewportKey,
+                                                      size:
+                                                          settings.toolbarSize,
+                                                      searchController:
+                                                          _searchController,
+                                                      padding: padding,
+                                                      direction:
+                                                          Directionality.of(
                                                             context,
-                                                          ).copyWith(
-                                                            shape:
-                                                                kFloatingEditorMenuTheme
-                                                                    .style!
-                                                                    .shape!
-                                                                    .resolve(
-                                                                      {},
-                                                                    ),
                                                           ),
-                                                      child: body,
+                                                      inView: saveState.inView,
+                                                      showTools:
+                                                          settings.isInline &&
+                                                          saveState.editable &&
+                                                          !_readingMode,
+                                                      floating: floatingEditor,
+                                                      agentPanelOpen:
+                                                          _agentPanelOpen,
+                                                      onToggleAgentPanel: () =>
+                                                          setState(
+                                                            () => _agentPanelOpen =
+                                                                !_agentPanelOpen,
+                                                          ),
+                                                      readingMode: _readingMode,
+                                                      onToggleReadingMode: () =>
+                                                          setState(
+                                                            () => _readingMode =
+                                                                !_readingMode,
+                                                          ),
                                                     ),
-                                                  )
-                                                : body,
+                                              body: floatingEditor
+                                                  ? MenuTheme(
+                                                      data:
+                                                          kFloatingEditorMenuTheme,
+                                                      child: PopupMenuTheme(
+                                                        data:
+                                                            PopupMenuTheme.of(
+                                                              context,
+                                                            ).copyWith(
+                                                              shape:
+                                                                  kFloatingEditorMenuTheme
+                                                                      .style!
+                                                                      .shape!
+                                                                      .resolve(
+                                                                        {},
+                                                                      ),
+                                                            ),
+                                                        child: body,
+                                                      ),
+                                                    )
+                                                  : body,
+                                            ),
                                           ),
                                         ),
                                       ),

@@ -29,6 +29,8 @@ class DocumentSaveCubit(
   ({Completer<AssetLocation> result, Future<AssetLocation> Function() write})?
   _pendingAutosave;
 
+  bool get hasPendingAutosave => _pendingAutosave != null;
+
   void setCanvasInputActive(bool active) {
     if (isClosed || _canvasInputActive == active) return;
     _canvasInputActive = active;
@@ -145,6 +147,7 @@ class DocumentSaveCubit(
         location != null ||
         name != null ||
         force ||
+        _pendingAutosave != null ||
         (state.saved != .saved && state.saved != .absoluteRead);
 
     if (isClosed) return location ?? state.location;

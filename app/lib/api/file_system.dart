@@ -77,8 +77,23 @@ Future<String> Function(ExternalStorage? storage) _getRemoteDirectory(
   return path;
 };
 
-Future<String> getButterflyDocumentsDirectory([ExternalStorage? storage]) =>
-    _getRemoteDirectory('Documents')(storage);
+Future<String> getButterflyDocumentsDirectory([
+  ExternalStorage? storage,
+]) async {
+  final path = await _getRemoteDirectory('Documents')(storage);
+  if (!kIsWeb && !path.startsWith('content://')) {
+    try {
+      final dir = Directory(path);
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+    } catch (_) {
+      // Ignore if path is virtual or read-only.
+    }
+  }
+  return path;
+}
+
 typedef DocumentFileSystem = TypedDirectoryFileSystem<NoteFile>;
 typedef TemplateFileSystem = TypedKeyFileSystem<NoteData>;
 typedef PackFileSystem = TypedKeyFileSystem<NoteData>;

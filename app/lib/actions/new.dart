@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/save.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
@@ -67,15 +69,17 @@ Future<void> openNewDocument(
   bool replace, {
   NoteData? template,
   String? remote,
+  String? directory,
   Area? initialArea,
   bool autoSave = true,
 }) async {
   NoteData? document;
   String? path;
-  String? directory;
+  String? targetDirectory = (directory?.isNotEmpty ?? false) ? directory : null;
   var targetRemote = remote;
   if (template != null) {
-    final settings = context.read<SettingsCubit>().state;
+    final settingsCubit = context.read<SettingsCubit>();
+    final settings = settingsCubit.state;
     final metadata = template.getMetadata();
     final templatePattern = metadata?.fileName.trim() ?? '';
     var documentName = '';
@@ -94,8 +98,8 @@ Future<void> openNewDocument(
           .setPage(page.copyWith(areas: [...page.areas, initialArea]))
           .$1;
     }
-    if (metadata != null) {
-      directory = metadata.directory;
+    if (metadata != null || shouldAutoSave || targetDirectory != null) {
+      targetDirectory ??= metadata?.directory;
       final storage = settings.getRemote(targetRemote);
       document = addConnectionPasswordToNoteData(storage, document);
       if (shouldAutoSave) {
@@ -104,14 +108,19 @@ Future<void> openNewDocument(
             .buildDocumentSystem(storage);
         try {
           final created = await fileSystem.createFileWithName(
-            directory: directory,
+            directory: targetDirectory ?? '',
             name: document.name,
             suffix: '.bfly',
             document.toFile(),
           );
           path = created.path;
-          directory = null;
+          targetDirectory = null;
           targetRemote = storage?.identifier ?? '';
+          try {
+            unawaited(settingsCubit.addRecentHistory(created.location));
+          } catch (_) {
+            // Ignore in tests where SettingsCubit is a mock without stubbing.
+          }
         } catch (error, stackTrace) {
           talker.warning(
             'Failed to create document from filename pattern',
@@ -125,7 +134,7 @@ Future<void> openNewDocument(
   if (!context.mounted) return;
   final queryParams = <String, String>{
     'path': ?path,
-    'directory': ?directory,
+    'directory': ?targetDirectory,
     'remote': ?targetRemote,
   };
   if (replace) {
