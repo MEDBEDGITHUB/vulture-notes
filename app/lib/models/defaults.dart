@@ -53,8 +53,7 @@ class DocumentDefaults {
           HandTool(id: createUniqueId()),
         ]
         .map(
-          (e) =>
-              background == null ? e : updateToolDefaultColor(e, background),
+          (e) => background == null ? e : updateToolDefaultColor(e, background),
         )
         .toList();
   }

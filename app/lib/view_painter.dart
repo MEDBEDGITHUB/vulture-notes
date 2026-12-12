@@ -366,10 +366,7 @@ class ViewPainter extends CustomPainter {
       } else {
         final paint = Paint()
           ..style = PaintingStyle.stroke
-          ..color =
-              currentAreaColor ??
-              colorScheme?.primary ??
-              Colors.green
+          ..color = currentAreaColor ?? colorScheme?.primary ?? Colors.green
           ..strokeWidth = areaSelectionWidth;
         canvas.drawRect(areaRect.inflate(areaSelectionWidth / 2), paint);
       }
@@ -387,9 +384,7 @@ class ViewPainter extends CustomPainter {
           final areaPaint = Paint()
             ..style = PaintingStyle.stroke
             ..color =
-                area.color?.toColor() ??
-                colorScheme?.secondary ??
-                Colors.grey
+                area.color?.toColor() ?? colorScheme?.secondary ?? Colors.grey
             ..strokeWidth = areaSelectionWidth;
           canvas.drawRect(area.rect.inflate(areaSelectionWidth / 2), areaPaint);
         }

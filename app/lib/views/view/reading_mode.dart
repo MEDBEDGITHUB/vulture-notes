@@ -12,12 +12,20 @@ List<String> extractReadingParagraphs(DocumentPage page) {
       if (element is TextElement) {
         final content = element.area.paragraph.text.trim();
         if (content.isNotEmpty) {
-          labels.add((x: element.position.x, y: element.position.y, text: content));
+          labels.add((
+            x: element.position.x,
+            y: element.position.y,
+            text: content,
+          ));
         }
       } else if (element is MarkdownElement) {
         final content = element.text.trim();
         if (content.isNotEmpty) {
-          labels.add((x: element.position.x, y: element.position.y, text: content));
+          labels.add((
+            x: element.position.x,
+            y: element.position.y,
+            text: content,
+          ));
         }
       }
     }
