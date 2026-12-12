@@ -510,7 +510,7 @@ void main() {
       StampTool? selectedTool;
       final fileSystem = _TestFileSystem();
       await tester.runAsync(
-        () => kChemistryPack.loadPack(brightness: Brightness.light),
+        () => loadBundledPacks(brightness: Brightness.light),
       );
 
       await tester.pumpWidget(
@@ -565,9 +565,7 @@ void main() {
   ) async {
     StampTool? selectedTool;
     final fileSystem = _TestFileSystem();
-    await tester.runAsync(
-      () => kChemistryPack.loadPack(brightness: Brightness.light),
-    );
+    await tester.runAsync(() => loadBundledPacks(brightness: Brightness.light));
 
     await tester.pumpWidget(
       RepositoryProvider<ButterflyFileSystem>.value(
@@ -621,9 +619,7 @@ void main() {
     final controller = _Controller();
     when(() => controller.toolCubit).thenReturn(toolCubit);
 
-    await tester.runAsync(
-      () => kChemistryPack.loadPack(brightness: Brightness.light),
-    );
+    await tester.runAsync(() => loadBundledPacks(brightness: Brightness.light));
 
     await tester.pumpWidget(
       MultiProvider(

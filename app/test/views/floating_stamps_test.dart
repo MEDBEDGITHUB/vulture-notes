@@ -465,6 +465,92 @@ void main() {
         expect(find.text('Arrow Curved'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'StampPickerPopover, FloatingStampsPanel, pinned strip, and Mini-Strip support both Chemistry and Stereometry packs',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(buildHostApp());
+        await tester.pumpAndSettle();
+
+        // 1. Open StampPickerPopover and verify both pack tabs appear.
+        await tester.tap(find.byKey(const Key('pill-tool-stamp')));
+        await tester.pumpAndSettle();
+        expect(find.byType(StampPickerPopover), findsOneWidget);
+        expect(find.text('Chemistry'), findsOneWidget);
+        expect(find.text('Stereometry'), findsOneWidget);
+
+        // 2. Pin/Detach into FloatingStampsPanel and verify both pack tabs.
+        await tester.tap(find.byKey(const Key('stamp-picker-pin-button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(FloatingStampsPanel), findsOneWidget);
+        expect(find.text('Chemistry'), findsOneWidget);
+        expect(find.text('Stereometry'), findsOneWidget);
+
+        // 3. Pin a Chemistry stamp, then switch to Stereometry and pin a figure.
+        await tester.tap(
+          find.byKey(const Key('stamp-pin-toggle-arrow-curved')),
+        );
+        await tester.pumpAndSettle();
+
+        final stereoTab = find.text('Stereometry');
+        await tester.ensureVisible(stereoTab);
+        await tester.pumpAndSettle();
+        await tester.tap(stereoTab);
+        await tester.pumpAndSettle();
+        final cubePin = find.byKey(
+          const Key('stamp-pin-toggle-cube-isometric'),
+        );
+        await tester.ensureVisible(cubePin);
+        await tester.pumpAndSettle();
+        expect(cubePin, findsOneWidget);
+        await tester.tap(cubePin);
+        await tester.pumpAndSettle();
+
+        // Both cross-pack stamps appear in the shared pinned strip.
+        final pinnedStrip = find.byKey(const Key('pinned-stamps-strip'));
+        expect(pinnedStrip, findsOneWidget);
+        expect(
+          find.descendant(
+            of: pinnedStrip,
+            matching: find.byKey(const Key('pinned-stamp-chip-arrow-curved')),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: pinnedStrip,
+            matching: find.byKey(const Key('pinned-stamp-chip-cube-isometric')),
+          ),
+          findsOneWidget,
+        );
+
+        // 4. Mini-Strip displays both cross-pack pinned stamps and selects Stereometry in 1 tap.
+        await tester.tap(
+          find.byKey(const Key('floating-stamps-ministrip-toggle')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('mini-strip-stamp-arrow-curved')),
+          findsOneWidget,
+        );
+        final stereoMiniChip = find.byKey(
+          const Key('mini-strip-stamp-cube-isometric'),
+        );
+        expect(stereoMiniChip, findsOneWidget);
+        await tester.tap(stereoMiniChip);
+        await tester.pumpAndSettle();
+
+        final selectedStamp =
+            dispatchedEvents.whereType<ToolsChanged>().last.tools.single
+                as StampTool;
+        expect(selectedStamp.component?.name, 'cube-isometric');
+        expect(selectedStamp.component?.item.elements, isNotEmpty);
+      },
+    );
   });
 }
 
