@@ -3,6 +3,7 @@ part of 'handler.dart';
 class SelectHandler extends Handler<SelectTool> {
   final _selectionManager = RectSelectionForegroundManager();
   List<Renderer<PadElement>> _selected = [];
+  bool _returnOnClear = false;
   bool _duplicate = false;
   Offset? _rectangleFreeSelectionStart;
   RectSelectionForegroundRenderer? _rectangleFreeSelection;
@@ -353,6 +354,7 @@ class SelectHandler extends Handler<SelectTool> {
       if (!context.isCtrlPressed) {
         _selected.clear();
         _updateSelectionRect();
+        if (_returnToPreviousTool(context.getDocumentBloc())) return;
         context.refresh();
       }
       return;
@@ -368,6 +370,9 @@ class SelectHandler extends Handler<SelectTool> {
       _selected.add(hit);
     }
     _updateSelectionRect();
+    if (_selected.isEmpty && _returnToPreviousTool(context.getDocumentBloc())) {
+      return;
+    }
     context.refresh();
   }
 
@@ -436,6 +441,7 @@ class SelectHandler extends Handler<SelectTool> {
       if (result ?? false) {
         _selected.clear();
         _updateSelectionRect();
+        if (_returnToPreviousTool(bloc)) return;
       }
     }
     context.refresh();
@@ -614,6 +620,9 @@ class SelectHandler extends Handler<SelectTool> {
     }
 
     _updateSelectionRect();
+    if (_selected.isEmpty && _returnToPreviousTool(context.getDocumentBloc())) {
+      return;
+    }
     context.refresh();
   }
 
@@ -686,6 +695,7 @@ class SelectHandler extends Handler<SelectTool> {
     }
     _selected.removeWhere(selection.contains);
     _updateSelectionRect();
+    if (_selected.isEmpty && _returnToPreviousTool(bloc)) return;
     bloc.refresh();
   }
 
@@ -726,6 +736,8 @@ class SelectHandler extends Handler<SelectTool> {
             ),
           );
           _selected.clear();
+          _updateSelectionRect();
+          if (_returnToPreviousTool(bloc)) return null;
           bloc.refreshForegrounds();
           return null;
         },
@@ -739,9 +751,45 @@ class SelectHandler extends Handler<SelectTool> {
     };
   }
 
+  List<Renderer<PadElement>> get selectedElements =>
+      List.unmodifiable(_selected);
+
+  Future<void> selectElements(
+    DocumentBloc bloc,
+    Iterable<Renderer<PadElement>> elements, {
+    bool returnOnClear = false,
+  }) async {
+    final state = bloc.state;
+    if (state is! DocumentLoadSuccess) return;
+    _clearFreeSelection();
+    _selected
+      ..clear()
+      ..addAll(elements);
+    _returnOnClear = returnOnClear;
+    _updateSelectionRect(-bloc.editorController.transformCubit.state.rotation);
+    await bloc.refreshForegrounds();
+  }
+
+  bool _returnToPreviousTool(DocumentBloc bloc) {
+    if (!_returnOnClear) return false;
+    final controller = bloc.editorController;
+    if (!identical(controller.toolCubit.state.temporaryHandler, this)) {
+      return false;
+    }
+    _returnOnClear = false;
+    controller.toolCubit.resetTemporaryHandler(
+      bloc,
+      true,
+      controller.rendererCubit,
+    );
+    unawaited(bloc.refreshForegrounds());
+    return true;
+  }
+
   void clearSelection(DocumentBloc bloc) {
     _selected.clear();
     _updateSelectionRect();
+    if (_returnToPreviousTool(bloc)) return;
     bloc.refreshForegrounds();
   }
 }

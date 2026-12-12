@@ -1795,5 +1795,12 @@
         "type": "String"
       }
     }
-  }
+  },
+  "penGestures": "Pen gestures",
+  "scribbleToErase": "Scribble to erase",
+  "scribbleToEraseDescription": "Scribble back and forth over ink strokes with the pen tool to erase them.",
+  "scribbleEraseAllElements": "Scribble erases all elements",
+  "scribbleEraseAllElementsDescription": "Also erase shapes, stamps, and other elements when scribbling over them.",
+  "circleToLasso": "Circle to lasso",
+  "circleToLassoDescription": "Draw a closed loop around elements with the pen tool to select them."
 }

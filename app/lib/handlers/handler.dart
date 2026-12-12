@@ -63,6 +63,8 @@ import '../widgets/context_menu.dart';
 
 import 'package:one_dollar_unistroke_recognizer/one_dollar_unistroke_recognizer.dart';
 
+import 'gestures.dart';
+
 part 'mixins.dart';
 
 part 'area.dart';

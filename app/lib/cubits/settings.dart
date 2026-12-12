@@ -798,6 +798,9 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     @Default(true) bool showThumbnails,
     @Default(true) bool showNavigatorPreviews,
     @Default(false) bool bringMovedElementsToFront,
+    @Default(true) bool scribbleToErase,
+    @Default(false) bool scribbleEraseAllElements,
+    @Default(true) bool circleToLasso,
     @Default([]) List<PackAssetLocation> favoriteTools,
   }) = _ButterflySettings;
 
@@ -1103,6 +1106,10 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
       showNavigatorPreviews: prefs.getBool('show_navigator_previews') ?? true,
       bringMovedElementsToFront:
           prefs.getBool('bring_moved_elements_to_front') ?? false,
+      scribbleToErase: prefs.getBool('scribble_to_erase') ?? true,
+      scribbleEraseAllElements:
+          prefs.getBool('scribble_erase_all_elements') ?? false,
+      circleToLasso: prefs.getBool('circle_to_lasso') ?? true,
       favoriteTools:
           prefs
               .getStringList('favorite_tools')
@@ -1285,6 +1292,12 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
       'bring_moved_elements_to_front',
       bringMovedElementsToFront,
     );
+    await prefs.setBool('scribble_to_erase', scribbleToErase);
+    await prefs.setBool(
+      'scribble_erase_all_elements',
+      scribbleEraseAllElements,
+    );
+    await prefs.setBool('circle_to_lasso', circleToLasso);
     await prefs.setBool('show_thumbnails', showThumbnails);
     await prefs.setBool('show_navigator_previews', showNavigatorPreviews);
     await prefs.setStringList(
@@ -2204,6 +2217,21 @@ class SettingsCubit(SharedPreferences prefs)
 
   Future<void> changeBringMovedElementsToFront(bool value) {
     emit(state.copyWith(bringMovedElementsToFront: value));
+    return save();
+  }
+
+  Future<void> changeScribbleToErase(bool value) {
+    emit(state.copyWith(scribbleToErase: value));
+    return save();
+  }
+
+  Future<void> changeScribbleEraseAllElements(bool value) {
+    emit(state.copyWith(scribbleEraseAllElements: value));
+    return save();
+  }
+
+  Future<void> changeCircleToLasso(bool value) {
+    emit(state.copyWith(circleToLasso: value));
     return save();
   }
 
