@@ -110,8 +110,7 @@ class StubAgentPanelSource extends AgentPanelSource {
           'more collisions exceed the activation energy.',
       source: AgentSource(
         pageNumber: 12,
-        quote:
-            'At 30 °C the measured rate constant reached 2.1× the 20 °C baseline.',
+        quote: 'At 30 °C the measured rate constant reached 2.1× the 20 °C baseline.',
       ),
     ),
     AgentAnswer(
@@ -136,8 +135,7 @@ class StubAgentPanelSource extends AgentPanelSource {
           'endpoint indicator differed.',
       source: AgentSource(
         pageNumber: 9,
-        quote:
-            'Prepared 0.1 M phosphate buffer, pH 7.2, shared across runs A and B.',
+        quote: 'Prepared 0.1 M phosphate buffer, pH 7.2, shared across runs A and B.',
       ),
     ),
   ];

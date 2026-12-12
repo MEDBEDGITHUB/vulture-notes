@@ -72,9 +72,8 @@ class PackEmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: .center,
-              style: TextTheme.of(
-                context,
-              ).titleMedium?.copyWith(color: noteColors.textPrimary),
+              style: TextTheme.of(context).titleMedium
+                  ?.copyWith(color: noteColors.textPrimary),
             ),
             if (description != null) ...[
               const SizedBox(height: 8),
