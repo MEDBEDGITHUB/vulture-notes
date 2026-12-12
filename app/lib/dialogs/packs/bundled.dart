@@ -139,7 +139,39 @@ const kChemistryPack = BundledAssetPack(
   ],
 );
 
-const kBundledAssetPacks = <BundledAssetPack>[kChemistryPack];
+const kStereometryPack = BundledAssetPack(
+  id: 'stereometry',
+  name: 'Stereometry',
+  assetDirectory: 'assets/packs/stereometry',
+  assetIds: [
+    'cube-isometric',
+    'cube-isometric-hidden',
+    'cuboid-isometric',
+    'cuboid-isometric-hidden',
+    'prism-triangular',
+    'prism-triangular-hidden',
+    'prism-hexagonal',
+    'pyramid-quadrangular',
+    'pyramid-quadrangular-hidden',
+    'pyramid-triangular',
+    'cylinder',
+    'cylinder-hidden',
+    'cone',
+    'cone-hidden',
+    'sphere',
+    'sphere-hidden',
+    'plane',
+    'mark-right-angle',
+    'mark-parallel',
+    'mark-equal-segments',
+    'mark-angle-arc',
+    'axis-dashed',
+    'height-segment',
+    'section-triangle',
+  ],
+);
+
+const kBundledAssetPacks = <BundledAssetPack>[kChemistryPack, kStereometryPack];
 
 Future<List<(String, NoteData)>> loadBundledPacks({
   required Brightness brightness,
