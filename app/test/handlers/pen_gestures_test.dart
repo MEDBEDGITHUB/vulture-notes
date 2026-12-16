@@ -502,6 +502,33 @@ void main() {
       );
     });
 
+    testWidgets(
+      'circle merely grazing an adjacent stroke outside it stays ink (no false lasso)',
+      (tester) async {
+        // Stroke extends far outside the circle, only touched at the edge.
+        final adjacentStroke = PenElement(
+          id: 'adjacent-stroke',
+          points: const [PathPoint(242, 200), PathPoint(360, 200)],
+        );
+        final harness = await _pumpHarness(
+          tester,
+          initialElements: [adjacentStroke],
+        );
+        addTearDown(() => harness.dispose(tester));
+
+        await harness.drawStroke(
+          tester,
+          _circlePath(center: const Offset(200, 200), radius: 45),
+        );
+
+        expect(harness.pageContent, hasLength(2));
+        expect(
+          harness.editorController.toolCubit.getHandler(),
+          same(harness.penHandler),
+        );
+      },
+    );
+
     testWidgets('gestures respect camera zoom and rotation via localToGlobal', (
       tester,
     ) async {

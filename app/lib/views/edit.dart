@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/helpers/color.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/eraser_filter.dart';
@@ -356,6 +357,7 @@ class _EditToolbarState extends State<EditToolbar> {
   ) {
     final target = activeTool;
     Tool? updated;
+    int? switchToIndex;
     if (target is PenTool) {
       final alpha = DocumentDefaults.isHighlighterTool(target)
           ? (color.a < 255 ? color.a : target.property.paint.previewColor.a)
@@ -400,11 +402,33 @@ class _EditToolbarState extends State<EditToolbar> {
             ),
           ),
         );
-        cubit.toolCubit.changeTool(cubit, bloc, index: penIndex);
+        switchToIndex = penIndex;
       }
     }
     if (updated != null) {
       bloc.add(ToolsChanged([updated]));
+      if (switchToIndex != null) {
+        unawaited(
+          cubit.toolCubit.changeTool(
+            cubit,
+            bloc,
+            index: switchToIndex,
+            handler: Handler.fromTool(updated),
+          ),
+        );
+      } else if (cubit.toolCubit.state.temporaryHandler != null) {
+        unawaited(
+          cubit.toolCubit.changeTool(
+            cubit,
+            bloc,
+            index: cubit.toolCubit.state.index,
+            handler: Handler.fromTool(updated),
+          ),
+        );
+      } else if (cubit.toolCubit.state.handler.data.runtimeType ==
+          updated.runtimeType) {
+        cubit.toolCubit.state.handler.data = updated;
+      }
     }
   }
 
@@ -417,6 +441,7 @@ class _EditToolbarState extends State<EditToolbar> {
   ) {
     final target = activeTool;
     Tool? updated;
+    int? switchToIndex;
     if (target is PenTool) {
       updated = target.copyWith(
         property: target.property.copyWith(strokeWidth: width),
@@ -438,11 +463,33 @@ class _EditToolbarState extends State<EditToolbar> {
         updated = pen.copyWith(
           property: pen.property.copyWith(strokeWidth: width),
         );
-        cubit.toolCubit.changeTool(cubit, bloc, index: penIndex);
+        switchToIndex = penIndex;
       }
     }
     if (updated != null) {
       bloc.add(ToolsChanged([updated]));
+      if (switchToIndex != null) {
+        unawaited(
+          cubit.toolCubit.changeTool(
+            cubit,
+            bloc,
+            index: switchToIndex,
+            handler: Handler.fromTool(updated),
+          ),
+        );
+      } else if (cubit.toolCubit.state.temporaryHandler != null) {
+        unawaited(
+          cubit.toolCubit.changeTool(
+            cubit,
+            bloc,
+            index: cubit.toolCubit.state.index,
+            handler: Handler.fromTool(updated),
+          ),
+        );
+      } else if (cubit.toolCubit.state.handler.data.runtimeType ==
+          updated.runtimeType) {
+        cubit.toolCubit.state.handler.data = updated;
+      }
     }
   }
 
@@ -503,6 +550,7 @@ class _EditToolbarState extends State<EditToolbar> {
             buildWhen: (previous, current) =>
                 previous.index != current.index ||
                 previous.handler != current.handler ||
+                previous.handler.data != current.handler.data ||
                 previous.temporaryHandler != current.temporaryHandler,
             builder: (context, toolState) =>
                 BlocBuilder<DocumentSaveCubit, DocumentSaveState>(
@@ -920,10 +968,10 @@ class _EditToolbarState extends State<EditToolbar> {
     setState(() => _popoverOpen = false);
     final srgb = srgbFromColor(color).withValues(a: 255);
     var penIndex = _findSlotIndex(tools, _NotewisePillSlot.pen);
-    PenTool pen;
+    PenTool updated;
     if (penIndex >= 0) {
-      pen = tools[penIndex] as PenTool;
-      final updated = pen.copyWith(
+      final pen = tools[penIndex] as PenTool;
+      updated = pen.copyWith(
         property: pen.property.copyWith(
           strokeWidth: strokeWidth,
           paint: ElementPaint.solid(color: srgb, blur: pen.property.paint.blur),
@@ -931,26 +979,38 @@ class _EditToolbarState extends State<EditToolbar> {
       );
       bloc.add(ToolsChanged([updated]));
     } else {
-      pen = _createDefaultToolForSlot(
+      final created = _createDefaultToolForSlot(
         _NotewisePillSlot.pen,
         noteColors,
       ) as PenTool;
-      pen = pen.copyWith(
-        property: pen.property.copyWith(
+      updated = created.copyWith(
+        property: created.property.copyWith(
           strokeWidth: strokeWidth,
-          paint: ElementPaint.solid(color: srgb, blur: pen.property.paint.blur),
+          paint: ElementPaint.solid(
+            color: srgb,
+            blur: created.property.paint.blur,
+          ),
         ),
       );
-      bloc.add(ToolCreated(pen));
+      bloc.add(ToolCreated(updated));
       penIndex = tools.length;
     }
     cubit.toolCubit.resetSelection();
-    await cubit.toolCubit.changeTool(
-      cubit,
-      bloc,
-      index: penIndex,
-      context: context,
-    );
+    final alreadyOnPen =
+        cubit.toolCubit.state.index == penIndex &&
+        cubit.toolCubit.state.temporaryHandler == null &&
+        cubit.toolCubit.state.handler is PenHandler;
+    if (alreadyOnPen) {
+      cubit.toolCubit.state.handler.data = updated;
+    } else {
+      await cubit.toolCubit.changeTool(
+        cubit,
+        bloc,
+        index: penIndex,
+        handler: Handler.fromTool(updated),
+        context: context,
+      );
+    }
   }
 
   Future<void> _saveCurrentPenToSlot({

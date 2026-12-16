@@ -863,6 +863,13 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
               tool,
             ) {
               var updated = tool.id == null ? null : changedToolsById[tool.id];
+              if (updated == null &&
+                  tool.id == null &&
+                  changedTools.length == 1 &&
+                  changedTools.first.runtimeType == tool.runtimeType &&
+                  editorController.toolCubit.state.index == index) {
+                updated = changedTools.first;
+              }
               if (updated == null) {
                 final selectionIndex = selection?.selected.indexWhere(
                   (selected) => identical(selected, tool),

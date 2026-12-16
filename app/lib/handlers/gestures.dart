@@ -1,18 +1,22 @@
 import 'dart:math';
 import 'dart:ui' show Offset;
 
-const kScribbleMinLength = 60.0;
-const kScribbleMinLengthToDiagonalRatio = 3.5;
+const kScribbleMinLength = 120.0;
+const kScribbleMinLengthToDiagonalRatio = 4.0;
 const kScribbleMinReversals = 4;
-const kScribbleMinStep = 4.0;
+const kScribbleMinStep = 10.0;
+const kScribbleMinLegSpan = 12.0;
+const kScribbleMinLegSpanRatio = 0.18;
+const kScribbleMinBacktrackRatio = 0.45;
 const kScribbleMaxDiagonal = 160.0;
 
-const kCircleLassoMinDiagonal = 24.0;
+const kCircleLassoMinDiagonal = 72.0;
 const kCircleLassoMinCloseDistance = 12.0;
-const kCircleLassoCloseDiagonalRatio = 0.18;
+const kCircleLassoCloseDiagonalRatio = 0.16;
 const kCircleLassoMinSweepRadians = 300.0 * pi / 180.0;
-const kCircleLassoMinWindingConsistency = 0.8;
-const kCircleLassoMinAreaToDiagonalSqRatio = 0.02;
+const kCircleLassoMaxAbsSweepRadians = 450.0 * pi / 180.0;
+const kCircleLassoMinWindingConsistency = 0.82;
+const kCircleLassoMinAreaToDiagonalSqRatio = 0.18;
 
 enum PenGestureType { none, scribble, circleLasso }
 
@@ -61,23 +65,86 @@ _StrokeMetrics? _computeStrokeMetrics(List<Offset> points) {
   );
 }
 
-int _countAxisReversals(List<Offset> points, {required bool useXAxis}) {
+({int reversals, double posTravel, double negTravel}) _analyzeAxisMotion(
+  List<Offset> points, {
+  required bool useXAxis,
+  required double minLegSpan,
+}) {
   var reversals = 0;
-  var previousSign = 0;
+  var posTravel = 0.0;
+  var negTravel = 0.0;
+  var direction = 0;
+  var extreme = useXAxis ? points.first.dx : points.first.dy;
+  var legStart = extreme;
   var anchor = points.first;
+
   for (var i = 1; i < points.length; i++) {
     final step = points[i] - anchor;
-    if (step.distance < kScribbleMinStep) continue;
+    if (step.distance < kScribbleMinStep && i != points.length - 1) continue;
+    final prevAnchor = anchor;
     anchor = points[i];
-    final projection = useXAxis ? step.dx : step.dy;
-    if (projection.abs() < 1e-6) continue;
-    final sign = projection > 0 ? 1 : -1;
-    if (previousSign != 0 && sign != previousSign) {
-      reversals++;
+
+    final coord = useXAxis ? points[i].dx : points[i].dy;
+    final prevCoord = useXAxis ? prevAnchor.dx : prevAnchor.dy;
+    final delta = coord - prevCoord;
+    if (delta > 0) {
+      posTravel += delta;
+    } else if (delta < 0) {
+      negTravel += -delta;
     }
-    previousSign = sign;
+
+    if (direction == 0) {
+      final displacement = coord - legStart;
+      if (displacement.abs() >= minLegSpan) {
+        direction = displacement > 0 ? 1 : -1;
+        extreme = coord;
+      }
+      continue;
+    }
+
+    if (direction > 0) {
+      if (coord > extreme) {
+        extreme = coord;
+      } else if (extreme - coord >= minLegSpan) {
+        reversals++;
+        direction = -1;
+        legStart = extreme;
+        extreme = coord;
+      }
+    } else {
+      if (coord < extreme) {
+        extreme = coord;
+      } else if (coord - extreme >= minLegSpan) {
+        reversals++;
+        direction = 1;
+        legStart = extreme;
+        extreme = coord;
+      }
+    }
   }
-  return reversals;
+
+  return (reversals: reversals, posTravel: posTravel, negTravel: negTravel);
+}
+
+bool _passesAxisScribble(
+  List<Offset> points, {
+  required bool useXAxis,
+  required double axisSpan,
+}) {
+  final minLegSpan = max(
+    kScribbleMinLegSpan,
+    axisSpan * kScribbleMinLegSpanRatio,
+  );
+  final motion = _analyzeAxisMotion(
+    points,
+    useXAxis: useXAxis,
+    minLegSpan: minLegSpan,
+  );
+  if (motion.reversals < kScribbleMinReversals) return false;
+  final maxTravel = max(motion.posTravel, motion.negTravel);
+  if (maxTravel <= 0) return false;
+  final minTravel = min(motion.posTravel, motion.negTravel);
+  return (minTravel / maxTravel) >= kScribbleMinBacktrackRatio;
 }
 
 /// Returns true when [points] (in screen/logical pixels) form a scribble-to-erase gesture.
@@ -93,19 +160,20 @@ bool isScribbleGesture(List<Offset> points) {
     return false;
   }
 
-  final int reversals;
   if ((metrics.width - metrics.height).abs() < 1e-6) {
-    reversals = max(
-      _countAxisReversals(points, useXAxis: true),
-      _countAxisReversals(points, useXAxis: false),
-    );
-  } else {
-    reversals = _countAxisReversals(
-      points,
-      useXAxis: metrics.width > metrics.height,
-    );
+    return _passesAxisScribble(
+          points,
+          useXAxis: true,
+          axisSpan: metrics.width,
+        ) ||
+        _passesAxisScribble(points, useXAxis: false, axisSpan: metrics.height);
   }
-  return reversals >= kScribbleMinReversals;
+  final useX = metrics.width > metrics.height;
+  return _passesAxisScribble(
+    points,
+    useXAxis: useX,
+    axisSpan: useX ? metrics.width : metrics.height,
+  );
 }
 
 /// Returns true when [points] (in screen/logical pixels) form a circle-to-lasso gesture.
@@ -166,7 +234,7 @@ bool isCircleLassoGesture(List<Offset> points) {
     absAngle += delta.abs();
   }
 
-  if (absAngle <= 0) return false;
+  if (absAngle <= 0 || absAngle > kCircleLassoMaxAbsSweepRadians) return false;
   if (signedAngle.abs() < kCircleLassoMinSweepRadians) return false;
   if (signedAngle.abs() < absAngle * kCircleLassoMinWindingConsistency) {
     return false;

@@ -235,12 +235,31 @@ void main() {
           findsNothing,
         );
 
-        // Tap slot 1 (blue 2.2 px)
+        // Tap slot 1 (blue 2.2 px) while Pen is active — both DocumentBloc AND
+        // active PenHandler must immediately reflect the new blue color & width.
         await tester.tap(find.byKey(const Key('pill-pen-slot-1')));
         await tester.pumpAndSettle();
         final changed =
             events.whereType<ToolsChanged>().last.tools.single as PenTool;
         expect(changed.property.strokeWidth, closeTo(2.2, 0.01));
+        final handlerPen = controller.toolCubit.state.handler.data as PenTool;
+        expect(handlerPen.property.strokeWidth, closeTo(2.2, 0.01));
+        expect(
+          handlerPen.property.paint.previewColor,
+          changed.property.paint.previewColor,
+        );
+
+        // Tap red color dot while Pen is active — active PenHandler must update immediately.
+        await tester.tap(find.byKey(const Key('pill-color-dot-2')));
+        await tester.pumpAndSettle();
+        final redTool =
+            events.whereType<ToolsChanged>().last.tools.single as PenTool;
+        final redHandlerPen =
+            controller.toolCubit.state.handler.data as PenTool;
+        expect(
+          redHandlerPen.property.paint.previewColor,
+          redTool.property.paint.previewColor,
+        );
 
         // Change width to 6.0 and long-press slot 2 to save
         await tester.tap(find.byKey(const Key('pill-width-dot-2')));

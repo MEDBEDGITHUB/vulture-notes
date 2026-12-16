@@ -167,18 +167,69 @@ void main() {
       ];
       expect(isScribbleGesture(tiny), isFalse);
     });
+    test(
+      'rejects cursive handwriting word advancing rightward as scribble',
+      () {
+        // Simulates cursive Russian "оно" / "еще" moving left-to-right with small loops.
+        final cursiveWord = _interpolatePath(const [
+          Offset(0, 12),
+          Offset(10, 4),
+          Offset(18, 12),
+          Offset(10, 20),
+          Offset(24, 14),
+          Offset(34, 4),
+          Offset(42, 18),
+          Offset(54, 6),
+          Offset(64, 16),
+          Offset(56, 22),
+          Offset(72, 12),
+          Offset(82, 4),
+          Offset(90, 14),
+          Offset(82, 22),
+          Offset(98, 14),
+        ], 2.0);
+        expect(isScribbleGesture(cursiveWord), isFalse);
+        expect(isCircleLassoGesture(cursiveWord), isFalse);
+      },
+    );
+
+    test('rejects Russian cursive letter ш/м as scribble', () {
+      final letterSh = _interpolatePath(const [
+        Offset(0, 0),
+        Offset(4, 22),
+        Offset(12, 22),
+        Offset(16, 0),
+        Offset(20, 22),
+        Offset(28, 22),
+        Offset(32, 0),
+        Offset(36, 22),
+        Offset(44, 22),
+      ], 2.0);
+      expect(isScribbleGesture(letterSh), isFalse);
+      expect(isCircleLassoGesture(letterSh), isFalse);
+    });
   });
 
   group('circle-to-lasso detector', () {
-    test('detects closed 30px circle as lasso (yes)', () {
-      final circle30 = _circlePoints(
-        center: const Offset(50, 50),
-        radius: 15, // 30 px diameter -> diagonal ~42.4 px >= 24 px
+    test('detects closed 90px circle as lasso (yes)', () {
+      final circle90 = _circlePoints(
+        center: const Offset(100, 100),
+        radius: 45, // 90 px diameter -> diagonal ~127 px >= 72 px
         sweepRadians: 2 * pi,
       );
-      expect(isCircleLassoGesture(circle30), isTrue);
-      expect(isScribbleGesture(circle30), isFalse);
-      expect(detectPenGesture(circle30), PenGestureType.circleLasso);
+      expect(isCircleLassoGesture(circle90), isTrue);
+      expect(isScribbleGesture(circle90), isFalse);
+      expect(detectPenGesture(circle90), PenGestureType.circleLasso);
+    });
+
+    test('rejects letter-sized 30px-44px closed loop (e.g. letter o or 0)', () {
+      final letterO = _circlePoints(
+        center: const Offset(50, 50),
+        radius: 18, // 36 px diameter -> diagonal ~51 px < 72 px
+        sweepRadians: 2 * pi,
+      );
+      expect(isCircleLassoGesture(letterO), isFalse);
+      expect(detectPenGesture(letterO), PenGestureType.none);
     });
 
     test('rejects open 300 degree arc (no)', () {

@@ -169,7 +169,9 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
           globalPoints,
           useCollection: locks.lockCollection,
           useLayer: locks.lockLayer,
-          hitElementMode: selectTool.hitElementMode,
+          // Require enclosed elements so circling near text (or drawing a
+          // circle/ring next to ink) does not grab adjacent strokes.
+          hitElementMode: HitElementMode.full,
         );
         if (_disposed || generation != _gestureGeneration || bloc.isClosed) {
           return true;
