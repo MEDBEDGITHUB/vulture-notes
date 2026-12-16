@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build-ios-ipa:
     name: Build Vulture Notes IPA (iOS / iPadOS)
-    runs-on: macos-15
+    runs-on: macos-26
     defaults:
       run:
         working-directory: app
@@ -27,7 +27,7 @@ jobs:
       - name: Setup Rust (iOS arm64)
         uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          targets: aarch64-apple-ios
+          target: aarch64-apple-ios
           cache: false
 
       - name: Setup Flutter
