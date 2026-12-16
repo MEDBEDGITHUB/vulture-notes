@@ -1,0 +1,62 @@
+name: Build iOS / iPad IPA
+
+on:
+  push:
+    branches:
+      - feat/notewise-redesign
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios-ipa:
+    name: Build Vulture Notes IPA (iOS / iPadOS)
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Rust (iOS arm64)
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          targets: aarch64-apple-ios
+          cache: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+
+      - name: Strip default-flavor for Runner scheme
+        run: sed -i '' '/default-flavor:/d' pubspec.yaml
+
+      - name: Get Flutter packages
+        run: flutter pub get
+
+      - name: Build iOS Runner.app (unsigned release)
+        run: |
+          flutter build ios --release --no-codesign --dart-define=flavor=production
+
+      - name: Package VultureNotes-iPad.ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/Runner.app
+          cd build/ipa
+          zip -qry VultureNotes-iPad.ipa Payload
+          ls -lh VultureNotes-iPad.ipa
+
+      - name: Upload VultureNotes-iPad.ipa artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: VultureNotes-iPad-IPA
+          path: app/build/ipa/VultureNotes-iPad.ipa
+          compression-level: 0
