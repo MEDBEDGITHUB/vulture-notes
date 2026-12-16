@@ -26,6 +26,84 @@ double snapStampAngle(double radians, {bool isChemistryBond = false}) {
   return (radians / stepRadians).round() * stepRadians;
 }
 
+/// Returns true when [name] identifies a chemistry bond stamp (e.g. `bond-*`,
+/// `bond_*`, or namespaced `Chemistry.bfly/bond-*`) that snaps to 30°
+/// increments instead of the standard 15° stamp increment.
+bool isChemistryBondStamp(String? name) {
+  if (name == null) return false;
+  final trimmed = name.trim().toLowerCase();
+  if (trimmed.isEmpty) return false;
+  final segment = trimmed.split('/').last;
+  return segment.startsWith('bond-') ||
+      segment.startsWith('bond_') ||
+      segment == 'bond';
+}
+
+SRGBColor _srgbFromNoteColor(Color color) => SRGBColor.from(
+  r: (color.r * 255).round(),
+  g: (color.g * 255).round(),
+  b: (color.b * 255).round(),
+  a: (color.a * 255).round(),
+);
+
+/// Coordinates "Tap to place" quick-label placement between [QuickLabelsBar]
+/// and [StampHandler].
+///
+/// When [pendingLabel] holds a non-empty label string, tapping anywhere on the
+/// canvas with [StampHandler] inserts an editable [TextElement] at that exact
+/// canvas point (snapped to 8 px when [StampSnapController] is enabled) and
+/// clears [pendingLabel].
+class PendingQuickLabelController {
+  static final PendingQuickLabelController instance =
+      PendingQuickLabelController();
+
+  final ValueNotifier<String?> pendingLabel = ValueNotifier<String?>(null);
+  final ValueNotifier<bool> tapToPlaceMode = ValueNotifier<bool>(false);
+  SRGBColor? _pendingInk;
+
+  String? get label => pendingLabel.value;
+  bool get hasPendingLabel =>
+      pendingLabel.value != null && pendingLabel.value!.isNotEmpty;
+  bool get isTapToPlaceEnabled => tapToPlaceMode.value;
+
+  SRGBColor get pendingInk =>
+      _pendingInk ?? _srgbFromNoteColor(NoteColors.light.ink);
+
+  void setTapToPlaceMode(bool enabled) {
+    if (tapToPlaceMode.value != enabled) {
+      tapToPlaceMode.value = enabled;
+    }
+    if (!enabled) {
+      clear();
+    }
+  }
+
+  void toggleTapToPlaceMode() => setTapToPlaceMode(!tapToPlaceMode.value);
+
+  void arm(String label, {Color? inkColor}) {
+    if (label.isEmpty) {
+      clear();
+      return;
+    }
+    _pendingInk = inkColor == null ? null : _srgbFromNoteColor(inkColor);
+    pendingLabel.value = label;
+  }
+
+  void clear() {
+    _pendingInk = null;
+    if (pendingLabel.value != null) {
+      pendingLabel.value = null;
+    }
+  }
+
+  @visibleForTesting
+  void resetForTest({bool tapToPlace = false, String? label}) {
+    _pendingInk = null;
+    tapToPlaceMode.value = tapToPlace;
+    pendingLabel.value = label;
+  }
+}
+
 /// Manages the 8px grid snap preference for [StampHandler], persisted in
 /// [SharedPreferences] under `'vulture_stamp_snap'` with a safe in-memory
 /// fallback when persistence is unavailable (e.g. unit tests).
@@ -94,21 +172,55 @@ class StampHandler extends PastingHandler<StampTool> {
   List<Renderer<PadElement>>? _elements;
   NamedItem<ButterflyComponent>? _loadedComponent;
   bool _disposed = false;
+  double _rotationRadians = 0;
+  double _dragRotationRadians = 0;
 
   StampHandler(super.data);
 
   @visibleForTesting
   List<Renderer<PadElement>>? get loadedElements => _elements;
 
+  /// Snaps [radians] to 30° for chemistry bond stamps and 15° for other stamps
+  /// whenever [StampSnapController.instance] is enabled.
+  double snapAngleForCurrentStamp(double radians) {
+    if (!StampSnapController.instance.enabled) return radians;
+    return snapStampAngle(
+      radians,
+      isChemistryBond: isChemistryBondStamp(data.component?.name),
+    );
+  }
+
+  /// Effective stamp placement rotation in radians.
+  double get rotationRadians {
+    final total = _rotationRadians + _dragRotationRadians;
+    return total == 0 ? 0.0 : snapAngleForCurrentStamp(total);
+  }
+
+  /// Sets an explicit placement rotation (in radians) for the current stamp.
+  void setRotationRadians(double radians) {
+    _rotationRadians = radians == 0 ? 0.0 : snapAngleForCurrentStamp(radians);
+  }
+
+  /// Rotates the current stamp by [deltaRadians].
+  void rotateBy(double deltaRadians) {
+    setRotationRadians(_rotationRadians + deltaRadians);
+  }
+
   @override
-  bool get canPreparePaste => data.component != null;
+  bool get canPreparePaste =>
+      !PendingQuickLabelController.instance.hasPendingLabel &&
+      data.component != null;
 
   @override
   set data(StampTool value) {
     final previous = super.data;
     super.data = value;
     if (previous.component != value.component) {
+      _rotationRadians = 0;
       _clearLoadedComponent();
+      if (value.component != null) {
+        PendingQuickLabelController.instance.clear();
+      }
     }
   }
 
@@ -123,6 +235,7 @@ class StampHandler extends PastingHandler<StampTool> {
     _disposeElements(_elements);
     _elements = null;
     _loadedComponent = null;
+    _dragRotationRadians = 0;
     rect = Rect.zero;
     resetPreparedPaste();
   }
@@ -210,7 +323,52 @@ class StampHandler extends PastingHandler<StampTool> {
   bool get shouldNormalize => true;
   @override
   double get constraintedAspectRatio =>
-      rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 0;
+      PendingQuickLabelController.instance.hasPendingLabel
+      ? 0
+      : (rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 0);
+
+  @override
+  void onPointerHover(PointerHoverEvent event, EventContext context) {
+    _dragRotationRadians = 0;
+    super.onPointerHover(event, context);
+  }
+
+  @override
+  void resetInput(DocumentBloc bloc) {
+    _dragRotationRadians = 0;
+    super.resetInput(bloc);
+  }
+
+  @override
+  Future<void> onTapUp(TapUpDetails details, EventContext context) async {
+    _dragRotationRadians = 0;
+    final hadPendingLabel =
+        PendingQuickLabelController.instance.hasPendingLabel;
+    await super.onTapUp(details, context);
+    if (hadPendingLabel) {
+      PendingQuickLabelController.instance.clear();
+    }
+  }
+
+  @override
+  bool onScaleStart(ScaleStartDetails details, EventContext context) {
+    _dragRotationRadians = 0;
+    return super.onScaleStart(details, context);
+  }
+
+  @override
+  void onScaleUpdate(ScaleUpdateDetails details, EventContext context) {
+    if (details.rotation != 0) {
+      _dragRotationRadians = snapAngleForCurrentStamp(details.rotation);
+    }
+    super.onScaleUpdate(details, context);
+  }
+
+  @override
+  void onScaleStartAbort(ScaleStartDetails details, EventContext context) {
+    _dragRotationRadians = 0;
+    super.onScaleStartAbort(details, context);
+  }
 
   @visibleForTesting
   static (double, double) calculateScale(Rect sourceRect, Rect targetRect) {
@@ -231,6 +389,35 @@ class StampHandler extends PastingHandler<StampTool> {
     String collection,
     EditorController cubit,
   ) {
+    final pendingLabel =
+        PendingQuickLabelController.instance.pendingLabel.value;
+    if (pendingLabel != null && pendingLabel.isNotEmpty) {
+      final snapEnabled = StampSnapController.instance.enabled;
+      final position = snapEnabled
+          ? snapStampOffset(rect.topLeft)
+          : rect.topLeft;
+      final ink = PendingQuickLabelController.instance.pendingInk;
+      return [
+        TextElement(
+          id: createUniqueId(),
+          position: Point<double>(position.dx, position.dy),
+          scale: 1.0,
+          foreground: ink,
+          collection: collection,
+          area: text.TextArea(
+            paragraph: text.TextParagraph(
+              textSpans: [
+                text.InlineSpan.text(
+                  text: pendingLabel,
+                  property: text.SpanProperty.defined(size: 18.0, color: ink),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+
     final elements = _elements;
     if (elements == null || elements.isEmpty) return [];
 
@@ -252,9 +439,16 @@ class StampHandler extends PastingHandler<StampTool> {
       StampSnapController.instance.lastPlacedStampCenter = rect.center;
     }
 
+    final effectiveRotationRadians = rotationRadians;
+    final rotationDegrees = effectiveRotationRadians * 180.0 / pi;
+    final groupCenter = isPointPlacement ? targetOrigin : rect.center;
+
     Offset applyScaleAndTranslate(Offset original) {
       final relative = original - sourceAnchor;
-      return Offset(relative.dx * scaleX, relative.dy * scaleY) + targetOrigin;
+      final scaled =
+          Offset(relative.dx * scaleX, relative.dy * scaleY) + targetOrigin;
+      if (effectiveRotationRadians == 0) return scaled;
+      return scaled.rotate(groupCenter, effectiveRotationRadians);
     }
 
     return elements
@@ -267,6 +461,7 @@ class StampHandler extends PastingHandler<StampTool> {
                     center: applyScaleAndTranslate(center),
                     scaleX: scaleX,
                     scaleY: scaleY,
+                    rotation: rotationDegrees,
                     relative: true,
                   )
                   ?.element ??

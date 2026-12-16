@@ -80,6 +80,13 @@ List<ImageElement> insertScannedPagesIntoDocument(
       placedH = naturalH;
     }
 
+    final ocrText = page.ocrText?.trim();
+    final extra = <String, dynamic>{
+      'scan': page.toScanExtraJson(),
+      'fileName': assetKey,
+      if (ocrText != null && ocrText.isNotEmpty) 'ocr': ocrText,
+    };
+
     elements.add(
       ImageElement(
         id: createUniqueId(),
@@ -88,7 +95,7 @@ List<ImageElement> insertScannedPagesIntoDocument(
         width: placedW,
         height: placedH,
         collection: state.currentCollection,
-        extra: {'scan': page.toScanExtraJson(), 'fileName': assetKey},
+        extra: extra,
       ),
     );
     cursorY += placedH + kScanStackGap;

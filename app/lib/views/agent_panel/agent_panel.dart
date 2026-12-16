@@ -26,6 +26,7 @@ class AgentPanelHost extends StatelessWidget {
   final ValueChanged<AgentAnswer>? onDismiss;
   final ValueChanged<String>? onAsk;
   final ValueChanged<AgentSource>? onSourceTap;
+  final VoidCallback? onOpenSettings;
   final Widget? sourcesView;
   final AgentPanelTab initialTab;
   final String title;
@@ -40,6 +41,7 @@ class AgentPanelHost extends StatelessWidget {
     this.onDismiss,
     this.onAsk,
     this.onSourceTap,
+    this.onOpenSettings,
     this.sourcesView,
     this.initialTab = AgentPanelTab.reader,
     this.title = 'Reader',
@@ -60,6 +62,7 @@ class AgentPanelHost extends StatelessWidget {
             onDismiss: onDismiss,
             onAsk: onAsk,
             onSourceTap: onSourceTap,
+            onOpenSettings: onOpenSettings,
             sourcesView: sourcesView,
             initialTab: initialTab,
             title: title,
@@ -80,6 +83,7 @@ class AgentPanel extends StatefulWidget {
   final ValueChanged<AgentAnswer>? onDismiss;
   final ValueChanged<String>? onAsk;
   final ValueChanged<AgentSource>? onSourceTap;
+  final VoidCallback? onOpenSettings;
   final Widget? sourcesView;
   final AgentPanelTab initialTab;
   final String title;
@@ -92,6 +96,7 @@ class AgentPanel extends StatefulWidget {
     this.onDismiss,
     this.onAsk,
     this.onSourceTap,
+    this.onOpenSettings,
     this.sourcesView,
     this.initialTab = AgentPanelTab.reader,
     this.title = 'Reader',
@@ -244,6 +249,21 @@ class _AgentPanelState extends State<AgentPanel> {
               ),
             ),
           const SizedBox(width: 8),
+          if (widget.onOpenSettings != null) ...[
+            IconButton(
+              key: const Key('agent-panel-llm-settings'),
+              onPressed: widget.onOpenSettings,
+              tooltip: isRu ? 'Настройки ИИ' : 'AI settings',
+              icon: PhosphorIcon(
+                PhosphorIconsLight.gear,
+                size: 18,
+                color: noteColors.textSecondary,
+              ),
+              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+              padding: EdgeInsets.zero,
+            ),
+            const SizedBox(width: 2),
+          ],
           IconButton(
             key: const Key('agent-panel-collapse'),
             onPressed: widget.onCollapse,

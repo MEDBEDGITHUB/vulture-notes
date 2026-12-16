@@ -1,25 +1,44 @@
 part of 'page.dart';
 
+enum _SidebarFolderAction { color, rename, delete }
+
 class _NotewiseSidebar extends StatelessWidget {
   static const double expandedWidth = 220.0;
   static const double collapsedWidth = 68.0;
 
   final LibrarySection selectedSection;
   final bool collapsed;
+  final List<FileSystemDirectory<NoteFile>> folders;
+  final String? selectedFolderPath;
   final VoidCallback onToggleCollapsed;
   final ValueChanged<LibrarySection> onSectionSelected;
+  final ValueChanged<FileSystemDirectory<NoteFile>> onFolderSelected;
+  final VoidCallback onCreateFolder;
+  final ValueChanged<FileSystemDirectory<NoteFile>> onPickFolderColor;
+  final ValueChanged<FileSystemDirectory<NoteFile>> onRenameFolder;
+  final ValueChanged<FileSystemDirectory<NoteFile>> onDeleteFolder;
 
   const _NotewiseSidebar({
     required this.selectedSection,
     required this.collapsed,
+    required this.folders,
+    required this.selectedFolderPath,
     required this.onToggleCollapsed,
     required this.onSectionSelected,
+    required this.onFolderSelected,
+    required this.onCreateFolder,
+    required this.onPickFolderColor,
+    required this.onRenameFolder,
+    required this.onDeleteFolder,
   });
 
   @override
   Widget build(BuildContext context) {
     final noteColors = NoteColors.of(context);
     final isRu = Localizations.maybeLocaleOf(context)?.languageCode == 'ru';
+    final normalizedSelectedFolder = selectedFolderPath == null
+        ? ''
+        : FolderMetaStore.normalizePath(selectedFolderPath!);
 
     return AnimatedContainer(
       key: const Key('notewise-sidebar'),
@@ -105,14 +124,128 @@ class _NotewiseSidebar extends StatelessWidget {
                       label: isRu ? 'Папки' : 'Folders',
                       icon: PhosphorIconsLight.folder,
                       selectedIcon: PhosphorIconsFill.folder,
-                      selected: selectedSection == LibrarySection.folders,
+                      selected:
+                          selectedSection == LibrarySection.folders &&
+                          normalizedSelectedFolder.isEmpty,
                       collapsed: !showLabels,
                       onTap: () => onSectionSelected(LibrarySection.folders),
                     ),
                   ],
                 ),
               ),
-              const Spacer(),
+              if (showLabels)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: kSpace3),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kSpace3,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                isRu ? 'Предметы' : 'Subjects',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextTheme.of(context).labelSmall
+                                    ?.copyWith(
+                                      color: noteColors.textTertiary,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.4,
+                                    ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 28,
+                              height: 28,
+                              child: IconButton(
+                                key: const Key('sidebar-add-folder-button'),
+                                padding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact,
+                                tooltip: isRu ? 'Новая папка' : 'New folder',
+                                onPressed: onCreateFolder,
+                                icon: PhosphorIcon(
+                                  PhosphorIconsLight.plus,
+                                  size: 16,
+                                  color: noteColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: kSpace1),
+                      Expanded(
+                        child:
+                            ValueListenableBuilder<Map<String, FolderColorTag>>(
+                              valueListenable: FolderMetaStore.instance,
+                              builder: (context, _, _) {
+                                if (folders.isEmpty) {
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: kSpace3,
+                                      vertical: kSpace1,
+                                    ),
+                                    child: Text(
+                                      isRu ? 'Нет папок' : 'No folders yet',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextTheme.of(context).bodySmall
+                                          ?.copyWith(
+                                            color: noteColors.textTertiary,
+                                          ),
+                                    ),
+                                  );
+                                }
+                                final brightness = Theme.of(context).brightness;
+                                return ListView.separated(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: kSpace2,
+                                    vertical: kSpace1,
+                                  ),
+                                  itemCount: folders.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 2),
+                                  itemBuilder: (context, index) {
+                                    final folder = folders[index];
+                                    final folderPath =
+                                        FolderMetaStore.normalizePath(
+                                          folder.pathWithoutLeadingSlash,
+                                        );
+                                    final isSelected =
+                                        selectedSection ==
+                                            LibrarySection.folders &&
+                                        normalizedSelectedFolder == folderPath;
+                                    final tag = FolderMetaStore.instance
+                                        .colorFor(folderPath);
+                                    final folderColor = tag.resolveColor(
+                                      noteColors,
+                                      brightness,
+                                    );
+                                    return _SidebarFolderRow(
+                                      folder: folder,
+                                      color: folderColor,
+                                      selected: isSelected,
+                                      isRu: isRu,
+                                      onTap: () => onFolderSelected(folder),
+                                      onPickColor: () =>
+                                          onPickFolderColor(folder),
+                                      onRename: () => onRenameFolder(folder),
+                                      onDelete: () => onDeleteFolder(folder),
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                const Spacer(),
               Divider(height: 1, color: noteColors.border),
               Padding(
                 padding: const EdgeInsets.all(kSpace2),
@@ -129,6 +262,151 @@ class _NotewiseSidebar extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _SidebarFolderRow extends StatelessWidget {
+  final FileSystemDirectory<NoteFile> folder;
+  final Color color;
+  final bool selected;
+  final bool isRu;
+  final VoidCallback onTap;
+  final VoidCallback onPickColor;
+  final VoidCallback onRename;
+  final VoidCallback onDelete;
+
+  const _SidebarFolderRow({
+    required this.folder,
+    required this.color,
+    required this.selected,
+    required this.isRu,
+    required this.onTap,
+    required this.onPickColor,
+    required this.onRename,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final noteColors = NoteColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final destructiveColor = isDark
+        ? NoteColors.inkRedDark
+        : NoteColors.inkRedLight;
+    final name = folder.fileName;
+
+    return Material(
+      key: Key('sidebar-folder-$name'),
+      color: selected ? noteColors.accentSoft : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        highlightColor: noteColors.accentSoft,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+          child: Row(
+            children: [
+              PhosphorIcon(PhosphorIconsFill.folder, size: 18, color: color),
+              const SizedBox(width: kSpace2),
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextTheme.of(context).bodyMedium?.copyWith(
+                    color: selected
+                        ? noteColors.accent
+                        : noteColors.textPrimary,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              PopupMenuButton<_SidebarFolderAction>(
+                key: Key('sidebar-folder-menu-$name'),
+                tooltip: isRu ? 'Действия с папкой' : 'Folder actions',
+                color: noteColors.surface,
+                padding: EdgeInsets.zero,
+                onSelected: (action) {
+                  switch (action) {
+                    case _SidebarFolderAction.color:
+                      onPickColor();
+                    case _SidebarFolderAction.rename:
+                      onRename();
+                    case _SidebarFolderAction.delete:
+                      onDelete();
+                  }
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem<_SidebarFolderAction>(
+                    key: Key('sidebar-folder-action-color-$name'),
+                    value: _SidebarFolderAction.color,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PhosphorIcon(
+                          PhosphorIconsLight.palette,
+                          size: 16,
+                          color: noteColors.textSecondary,
+                        ),
+                        const SizedBox(width: kSpace2),
+                        Text(isRu ? 'Цвет' : 'Color'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<_SidebarFolderAction>(
+                    key: Key('sidebar-folder-action-rename-$name'),
+                    value: _SidebarFolderAction.rename,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PhosphorIcon(
+                          PhosphorIconsLight.pencilSimple,
+                          size: 16,
+                          color: noteColors.textSecondary,
+                        ),
+                        const SizedBox(width: kSpace2),
+                        Text(isRu ? 'Переименовать' : 'Rename'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<_SidebarFolderAction>(
+                    key: Key('sidebar-folder-action-delete-$name'),
+                    value: _SidebarFolderAction.delete,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PhosphorIcon(
+                          PhosphorIconsLight.trash,
+                          size: 16,
+                          color: destructiveColor,
+                        ),
+                        const SizedBox(width: kSpace2),
+                        Text(
+                          isRu ? 'Удалить' : 'Delete',
+                          style: TextStyle(color: destructiveColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: Center(
+                    child: PhosphorIcon(
+                      PhosphorIconsLight.dotsThree,
+                      size: 16,
+                      color: noteColors.textTertiary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -504,11 +782,16 @@ class _LibraryTopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(kSpace6, kSpace4, kSpace6, kSpace3),
       child: Row(
         children: [
-          Text(
-            title,
-            style: TextTheme.of(context).headlineSmall?.copyWith(
-              color: noteColors.textPrimary,
-              fontWeight: FontWeight.w600,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 220),
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextTheme.of(context).headlineSmall?.copyWith(
+                color: noteColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(width: kSpace3),

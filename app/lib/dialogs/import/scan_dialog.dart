@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:butterfly/api/open.dart';
+import 'package:butterfly/services/ocr_service.dart';
 import 'package:butterfly/services/scan_session.dart';
 import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
@@ -93,6 +94,8 @@ class _ScanDialogState extends State<ScanDialog> {
   bool _cameraInitializing = false;
   bool _cameraUnavailable = false;
   bool _capturing = false;
+  bool _ocrEnabled = true;
+  bool _inserting = false;
   img.Image? _recropDecoded;
 
   @override
@@ -335,11 +338,31 @@ class _ScanDialogState extends State<ScanDialog> {
   int get _totalBytes =>
       _pages.fold<int>(0, (sum, p) => sum + (p.cachedResult?.byteSize ?? 0));
 
-  void _submitInsert() {
-    final results = <ScannedPageResult>[
-      for (final page in _pages) page.ensureProcessed(),
-    ];
-    Navigator.of(context).pop(results);
+  Future<void> _submitInsert() async {
+    if (_inserting || _pages.isEmpty) return;
+    setState(() => _inserting = true);
+    try {
+      final results = <ScannedPageResult>[];
+      for (final page in _pages) {
+        var processed = page.ensureProcessed();
+        if (_ocrEnabled) {
+          final recognized = await OcrService.instance.recognizeText(
+            processed.encodedBytes,
+            timeout: const Duration(seconds: 4),
+          );
+          if (recognized != null && recognized.isNotEmpty) {
+            processed = processed.copyWithOcr(recognized);
+          }
+        }
+        results.add(processed);
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop(results);
+    } finally {
+      if (mounted) {
+        setState(() => _inserting = false);
+      }
+    }
   }
 
   @override
@@ -900,22 +923,81 @@ class _ScanDialogState extends State<ScanDialog> {
                       if (v != null) _setResolutionCap(v);
                     },
                   ),
+                  const SizedBox(width: 8),
+                  _OcrToggleChip(
+                    key: const Key('scan-ocr-toggle'),
+                    enabled: _ocrEnabled,
+                    colors: colors,
+                    onTap: _inserting
+                        ? null
+                        : () => setState(() => _ocrEnabled = !_ocrEnabled),
+                  ),
                 ],
               ),
               FilledButton(
                 key: const Key('scan-insert-button'),
-                onPressed: _pages.isEmpty ? null : _submitInsert,
+                onPressed: (_pages.isEmpty || _inserting)
+                    ? null
+                    : _submitInsert,
                 style: FilledButton.styleFrom(
                   backgroundColor: colors.accent,
                   foregroundColor: colors.surface,
                   elevation: 0,
                 ),
-                child: const Text('Insert'),
+                child: Text(_inserting ? 'Inserting…' : 'Insert'),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _OcrToggleChip extends StatelessWidget {
+  final bool enabled;
+  final NoteColors colors;
+  final VoidCallback? onTap;
+
+  const _OcrToggleChip({
+    super.key,
+    required this.enabled,
+    required this.colors,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(kRadiusChip),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: enabled ? colors.accentSoft : colors.surface,
+          borderRadius: BorderRadius.circular(kRadiusChip),
+          border: Border.all(color: enabled ? colors.accent : colors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PhosphorIcon(
+              PhosphorIconsLight.textT,
+              size: 14,
+              color: enabled ? colors.accent : colors.textSecondary,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              enabled ? 'OCR: On' : 'OCR: Off',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: enabled ? FontWeight.w600 : FontWeight.w500,
+                color: enabled ? colors.accent : colors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

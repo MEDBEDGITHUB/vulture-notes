@@ -276,6 +276,7 @@ class ScannedPageResult {
   final ScanCleanMode mode;
   final ScanQuad quad;
   final int maxLongSide;
+  final String? ocrText;
 
   const ScannedPageResult({
     required this.encodedBytes,
@@ -285,9 +286,26 @@ class ScannedPageResult {
     required this.mode,
     required this.quad,
     required this.maxLongSide,
+    this.ocrText,
   });
 
   int get byteSize => encodedBytes.length;
+
+  ScannedPageResult copyWithOcr(String? ocr) {
+    final normalized = ocr?.trim();
+    return ScannedPageResult(
+      encodedBytes: encodedBytes,
+      width: width,
+      height: height,
+      fileExtension: fileExtension,
+      mode: mode,
+      quad: quad,
+      maxLongSide: maxLongSide,
+      ocrText: (normalized != null && normalized.isNotEmpty)
+          ? normalized
+          : null,
+    );
+  }
 
   /// Metadata stored in `ImageElement.extra['scan']` per SCANNER.md §6.
   Map<String, dynamic> toScanExtraJson() => {

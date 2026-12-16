@@ -14,6 +14,7 @@ import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/dialogs/collaboration/swamp_token.dart';
 import 'package:butterfly/embed/embedding.dart';
 import 'package:butterfly/embed/view_state.dart';
+import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/renderers/renderer.dart';
@@ -22,6 +23,7 @@ import 'package:butterfly/services/display_calibration.dart';
 import 'package:butterfly/services/export.dart';
 import 'package:butterfly/services/font.dart';
 import 'package:butterfly/services/import.dart';
+import 'package:butterfly/services/llm_backend.dart';
 import 'package:butterfly/services/network.dart';
 import 'package:butterfly/views/agent_panel/agent_panel.dart';
 import 'package:butterfly/views/agent_panel/agent_panel_source.dart';
@@ -188,6 +190,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
             final s = _runtime?.bloc.state;
             return s is DocumentLoadSuccess ? s.pageName : null;
           },
+          llmBackend: HttpAgentLlmBackend(),
         );
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
@@ -270,10 +273,15 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   }
 
   void _handleSelectSourceItem(SourceItem item) {
-    _jumpToNotebookTarget(
-      pageName: item.pageRealName,
-      areaName: item.areaName,
-      bounds: item.bounds,
+    final runtime = _runtime;
+    if (runtime == null || runtime.bloc.isClosed) return;
+    unawaited(
+      selectSourceItemOnCanvas(
+        context: context,
+        bloc: runtime.bloc,
+        editorController: runtime.editorController,
+        item: item,
+      ),
     );
   }
 
@@ -1078,6 +1086,9 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                           _handleInsertAgentSuggestion,
                                       onSelectSourceItem:
                                           _handleSelectSourceItem,
+                                      onOpenAgentSettings: () => unawaited(
+                                        showLlmSettingsDialog(context),
+                                      ),
                                       readingMode: _readingMode,
                                       floatingStampsOpen: _floatingStampsOpen,
                                       onPinStamps: () => setState(
@@ -1344,6 +1355,7 @@ class _MainBody extends StatelessWidget {
     this.onAgentSourceTap,
     this.onInsertAgentSuggestion,
     this.onSelectSourceItem,
+    this.onOpenAgentSettings,
     required this.readingMode,
     required this.floatingStampsOpen,
     required this.onPinStamps,
@@ -1358,6 +1370,7 @@ class _MainBody extends StatelessWidget {
   final ValueChanged<AgentSource>? onAgentSourceTap;
   final ValueChanged<AgentAnswer>? onInsertAgentSuggestion;
   final ValueChanged<SourceItem>? onSelectSourceItem;
+  final VoidCallback? onOpenAgentSettings;
   final bool readingMode;
   final bool floatingStampsOpen;
   final VoidCallback onPinStamps;
@@ -1517,6 +1530,7 @@ class _MainBody extends StatelessWidget {
         onAsk: onAgentAsk,
         onSourceTap: onAgentSourceTap,
         onInsert: onInsertAgentSuggestion,
+        onOpenSettings: onOpenAgentSettings,
         sourcesView: sourcesView,
         child: ReadingModeView.fromPage(title: pageTitle, page: state.page),
       );
@@ -1529,6 +1543,7 @@ class _MainBody extends StatelessWidget {
       onAsk: onAgentAsk,
       onSourceTap: onAgentSourceTap,
       onInsert: onInsertAgentSuggestion,
+      onOpenSettings: onOpenAgentSettings,
       sourcesView: sourcesView,
       child: Stack(
         children: [
@@ -1756,6 +1771,204 @@ class _MainBody extends StatelessWidget {
       children: isLeft ? children.reversed.toList() : children,
     );
   }
+}
+
+bool _matchesSourceKind(PadElement element, SourceKind kind) {
+  return switch (kind) {
+    SourceKind.image => element is ImageElement,
+    SourceKind.pdf => element is PdfElement || element is ImageElement,
+    SourceKind.text => element is TextElement || element is MarkdownElement,
+  };
+}
+
+/// Locates the live [Renderer] corresponding to a [SourceItem] in [renderers],
+/// preferring an exact [SourceItem.elementId] match and falling back to
+/// matching element kind + bounds overlap / nearest center.
+@visibleForTesting
+Renderer<PadElement>? findMatchingSourceRenderer(
+  Iterable<Renderer<PadElement>> renderers,
+  SourceItem item,
+) {
+  final list = renderers.toList(growable: false);
+  if (list.isEmpty) return null;
+
+  final elementId = item.elementId;
+  final hasElementId = elementId != null && elementId.isNotEmpty;
+  if (hasElementId) {
+    for (final renderer in list) {
+      if (renderer.element.id == elementId) {
+        return renderer;
+      }
+    }
+  }
+
+  final candidates = list
+      .where(
+        (renderer) =>
+            _matchesSourceKind(renderer.element, item.kind) &&
+            (!hasElementId || renderer.element.id == null),
+      )
+      .toList(growable: false);
+  if (candidates.isEmpty) return null;
+
+  if (!item.bounds.isEmpty && item.bounds.isFinite) {
+    Renderer<PadElement>? bestOverlapping;
+    double bestOverlapDist = double.infinity;
+    Renderer<PadElement>? bestNear;
+    double bestNearDist = double.infinity;
+
+    for (final renderer in candidates) {
+      final rect = renderer.rect ?? renderer.expandedRect;
+      if (rect == null || !rect.isFinite) continue;
+      final dist = (rect.center - item.bounds.center).distance;
+      if (rect.overlaps(item.bounds) && dist < bestOverlapDist) {
+        bestOverlapDist = dist;
+        bestOverlapping = renderer;
+      }
+      if (dist <= 64.0 && dist < bestNearDist) {
+        bestNearDist = dist;
+        bestNear = renderer;
+      }
+    }
+    if (bestOverlapping != null) return bestOverlapping;
+    if (bestNear != null) return bestNear;
+  }
+
+  return candidates.length == 1 ? candidates.first : null;
+}
+
+/// Switches to [item]'s Butterfly page (if needed), pans the camera to its
+/// area / bounds, activates a temporary [SelectHandler], and selects the
+/// matching element renderer on the canvas so it is visibly highlighted.
+@visibleForTesting
+Future<Renderer<PadElement>?> selectSourceItemOnCanvas({
+  required BuildContext context,
+  required DocumentBloc bloc,
+  required EditorController editorController,
+  required SourceItem item,
+}) async {
+  if (bloc.isClosed || editorController.isClosed) return null;
+  final initialState = bloc.state;
+  if (initialState is! DocumentLoadSuccess) return null;
+
+  final targetPageName = item.pageRealName;
+  final needsPageSwitch =
+      targetPageName.isNotEmpty && targetPageName != initialState.pageName;
+
+  if (needsPageSwitch) {
+    final pageSwitchedFuture = bloc.stream
+        .where(
+          (next) =>
+              next is DocumentLoadSuccess && next.pageName == targetPageName,
+        )
+        .first
+        .timeout(const Duration(seconds: 2));
+    final renderersReadyFuture = editorController.rendererCubit.stream
+        .where(
+          (_) =>
+              bloc.state is DocumentLoadSuccess &&
+              (bloc.state as DocumentLoadSuccess).pageName == targetPageName &&
+              findMatchingSourceRenderer(
+                    editorController.rendererCubit.renderers,
+                    item,
+                  ) !=
+                  null,
+        )
+        .first
+        .timeout(const Duration(seconds: 2));
+    bloc.add(PageChanged(targetPageName));
+    try {
+      await pageSwitchedFuture;
+    } catch (_) {
+      // Proceed best-effort if superseded or timed out.
+    }
+    if (!context.mounted || bloc.isClosed || editorController.isClosed) {
+      return null;
+    }
+    if (findMatchingSourceRenderer(
+          editorController.rendererCubit.renderers,
+          item,
+        ) ==
+        null) {
+      try {
+        await renderersReadyFuture;
+      } catch (_) {
+        // Best-effort wait for page renderers to finish reloading.
+      }
+    }
+    if (!context.mounted || bloc.isClosed || editorController.isClosed) {
+      return null;
+    }
+  }
+
+  final currentState = bloc.state;
+  if (currentState is! DocumentLoadSuccess) return null;
+
+  final viewportSize =
+      editorController.rendererCubit.state.cameraViewport.viewportSize ??
+      MediaQuery.maybeSizeOf(context) ??
+      const Size(800, 600);
+  final transform = editorController.transformCubit.state;
+
+  var pannedToArea = false;
+  final areaName = item.areaName;
+  if (areaName != null && areaName.isNotEmpty) {
+    final pagedAreas = PaperSettings.pagedAreasOf(currentState.page);
+    for (final area in pagedAreas) {
+      if (area.name == areaName) {
+        final targetPos = computePagedTargetCameraPosition(
+          targetArea: area,
+          transform: transform,
+          viewportSize: viewportSize,
+        );
+        editorController.transformCubit.teleport(targetPos);
+        pannedToArea = true;
+        break;
+      }
+    }
+  }
+
+  if (!pannedToArea && !item.bounds.isEmpty && item.bounds.isFinite) {
+    final zoom = transform.size <= 0 ? 1.0 : transform.size;
+    final targetPos = Offset(
+      item.bounds.center.dx - viewportSize.width / (2 * zoom),
+      item.bounds.center.dy - viewportSize.height / (2 * zoom),
+    );
+    editorController.transformCubit.teleport(targetPos);
+  }
+
+  if (editorController.saveCubit.state.embedding?.editable == false) {
+    return null;
+  }
+
+  final matched = findMatchingSourceRenderer(
+    editorController.rendererCubit.renderers,
+    item,
+  );
+  if (matched == null) return null;
+
+  SelectTool selectTool = SelectTool();
+  for (final tool in currentState.info.tools) {
+    if (tool is SelectTool) {
+      selectTool = tool;
+      break;
+    }
+  }
+
+  final handler = await editorController.toolCubit.changeTemporaryHandler(
+    context,
+    editorController,
+    selectTool,
+    bloc: bloc,
+    temporaryState: TemporaryState.removeAfterClick,
+  );
+  if (!context.mounted || bloc.isClosed || editorController.isClosed) {
+    return matched;
+  }
+  if (handler is SelectHandler) {
+    await handler.selectElements(bloc, {matched}, returnOnClear: true);
+  }
+  return matched;
 }
 
 /// Compact Notewise floating page-counter pill (`1 / 3  +`) shown in the

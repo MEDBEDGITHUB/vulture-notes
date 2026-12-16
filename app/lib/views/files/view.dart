@@ -7,6 +7,7 @@ import 'package:butterfly/dialogs/collaboration/connect.dart';
 import 'package:butterfly/dialogs/file_system/create_note.dart';
 import 'package:butterfly/dialogs/file_system/move.dart';
 import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/models/folder_meta.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/document_state.dart';
 import 'package:butterfly/theme_design.dart';
@@ -42,6 +43,7 @@ class FilesView extends StatefulWidget {
   final String? externalSearch;
   final bool showLocationBar;
   final VoidCallback? onNewNote;
+  final VoidCallback? onFoldersChanged;
 
   const FilesView({
     super.key,
@@ -58,6 +60,7 @@ class FilesView extends StatefulWidget {
     this.externalSearch,
     this.showLocationBar = true,
     this.onNewNote,
+    this.onFoldersChanged,
   });
 
   @override
@@ -120,6 +123,7 @@ class FilesViewState extends State<FilesView> {
   @override
   void didUpdateWidget(covariant FilesView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    var shouldReload = false;
     if (oldWidget.remote != widget.remote) {
       final storageChanged = _remote?.identifier != widget.remote?.identifier;
       _remote = widget.remote;
@@ -127,8 +131,24 @@ class FilesViewState extends State<FilesView> {
         _locationController.clear();
         _selectedFiles.clear();
       }
+      shouldReload = true;
+    }
+    if (widget.initialPath != oldWidget.initialPath &&
+        (widget.initialPath ?? '') != _locationController.text) {
+      _locationController.text = widget.initialPath ?? '';
+      shouldReload = true;
+    }
+    if (shouldReload) {
       _setFilesStream();
     }
+  }
+
+  void navigateToPath(String path) {
+    if (!mounted || _locationController.text == path) return;
+    setState(() {
+      _locationController.text = path;
+      _setFilesStream();
+    });
   }
 
   String getLocalizedNameOfSortBy(SortBy sortBy) => switch (sortBy) {
@@ -205,7 +225,8 @@ class FilesViewState extends State<FilesView> {
     final newPath = '$path/$name';
     final directory = await _documentSystem.createDirectory(newPath);
     if (!mounted) return;
-    _updateAsset(directory.location, directory);
+    _updateAsset(directory.location, directory, notifyFoldersChanged: false);
+    widget.onFoldersChanged?.call();
   }
 
   void _changeSortBy(SortBy sortBy) {
@@ -274,19 +295,30 @@ class FilesViewState extends State<FilesView> {
 
   void _updateAsset(
     AssetLocation original,
-    FileSystemEntity<NoteFile>? replacement,
-  ) {
+    FileSystemEntity<NoteFile>? replacement, {
+    bool notifyFoldersChanged = true,
+  }) {
     if (!mounted) return;
     final directory = _filesStream?.valueOrNull;
     if (directory is! FileSystemDirectory<NoteFile> ||
         directory.remote != original.remote ||
         _documentSystem.normalizePath(directory.path) !=
             _documentSystem.normalizePath(original.parent)) {
+      if (notifyFoldersChanged &&
+          replacement is FileSystemDirectory<NoteFile>) {
+        widget.onFoldersChanged?.call();
+      }
       return;
     }
     // A pending refresh must not overwrite a successful file change.
     _filesSubscription?.cancel();
     _filesSubscription = null;
+    final originalAsset = directory.assets
+        .where((asset) => asset.location == original)
+        .firstOrNull;
+    final affectsDirectory =
+        originalAsset is FileSystemDirectory<NoteFile> ||
+        replacement is FileSystemDirectory<NoteFile>;
     final assets = directory.assets
         .where((asset) => asset.location != original)
         .toList();
@@ -300,6 +332,21 @@ class FilesViewState extends State<FilesView> {
     final updated = directory.withAssets(assets);
     _filesStream!.add(updated);
     _loadFileDates(updated);
+    if (affectsDirectory) {
+      if (originalAsset is FileSystemDirectory<NoteFile> &&
+          replacement is FileSystemDirectory<NoteFile> &&
+          original.path != replacement.path) {
+        unawaited(
+          FolderMetaStore.instance.renamePath(original.path, replacement.path),
+        );
+      } else if (originalAsset is FileSystemDirectory<NoteFile> &&
+          replacement == null) {
+        unawaited(FolderMetaStore.instance.removePath(original.path));
+      }
+      if (notifyFoldersChanged) {
+        widget.onFoldersChanged?.call();
+      }
+    }
   }
 
   Future<void> _createFile(
@@ -849,21 +896,8 @@ class FilesViewState extends State<FilesView> {
                         leadingIcon: const PhosphorIcon(
                           PhosphorIconsLight.folder,
                         ),
+                        onPressed: createFolderDialog,
                         child: Text(AppLocalizations.of(context).newFolder),
-                        onPressed: () async {
-                          final name = await showDialog<String>(
-                            context: context,
-                            builder: (context) => NameDialog(
-                              validator: defaultFileNameValidator(context),
-                            ),
-                          );
-                          if (name == null) return;
-                          final path = _locationController.text;
-                          final newPath = '$path/$name';
-                          final directory = await _documentSystem
-                              .createDirectory(newPath);
-                          _updateAsset(directory.location, directory);
-                        },
                       ),
                       MenuItemButton(
                         onPressed: () async => _createFile(

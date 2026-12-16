@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/helpers/color.dart';
 import 'package:butterfly/theme_design.dart';
@@ -9,6 +11,10 @@ import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly_api/butterfly_text.dart' as txt;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+export 'package:butterfly/handlers/handler.dart'
+    show PendingQuickLabelController;
 
 /// Quick 1-tap text labels for Stereometry diagrams.
 const List<String> kStereometryQuickLabels = [
@@ -162,6 +168,63 @@ class _QuickLabelsBarState extends State<QuickLabelsBar> {
     widget.onLabelInserted?.call();
   }
 
+  EditorController? _resolveEditorController(BuildContext context) {
+    try {
+      return context.read<EditorController>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _activateStampToolIfAvailable(BuildContext context) {
+    final bloc = _resolveBloc(context);
+    final controller = _resolveEditorController(context);
+    if (bloc == null || controller == null || bloc.isClosed) return;
+    if (controller.toolCubit.state.handler is StampHandler) return;
+    final state = bloc.state;
+    if (state is! DocumentLoadSuccess) return;
+    final tools = state.info.tools;
+    final stampIndex = tools.indexWhere((tool) => tool is StampTool);
+    if (stampIndex >= 0) {
+      controller.toolCubit.resetSelection();
+      unawaited(
+        controller.toolCubit.changeTool(
+          controller,
+          bloc,
+          index: stampIndex,
+          context: context,
+        ),
+      );
+    } else {
+      final stampTool = StampTool(id: createUniqueId());
+      bloc.add(ToolCreated(stampTool));
+      unawaited(
+        controller.toolCubit.changeTool(
+          controller,
+          bloc,
+          index: tools.length,
+          handler: Handler.fromTool(stampTool),
+          context: context,
+        ),
+      );
+    }
+  }
+
+  void _handleChipTap(BuildContext context, String label) {
+    final pendingController = PendingQuickLabelController.instance;
+    if (!pendingController.isTapToPlaceEnabled) {
+      _insertLabel(context, label);
+      return;
+    }
+    if (pendingController.pendingLabel.value == label) {
+      pendingController.clear();
+      return;
+    }
+    final colors = NoteColors.of(context);
+    pendingController.arm(label, inkColor: colors.ink);
+    _activateStampToolIfAvailable(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = NoteColors.of(context);
@@ -169,33 +232,131 @@ class _QuickLabelsBarState extends State<QuickLabelsBar> {
         Localizations.maybeLocaleOf(context)?.languageCode.toLowerCase() ==
         'ru';
     final padding = widget.compact ? 6.0 : kSpace2;
+    final pendingController = PendingQuickLabelController.instance;
 
-    return SingleChildScrollView(
-      key: const Key('quick-labels-bar'),
-      padding: EdgeInsets.all(padding),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildSection(
-            context: context,
-            colors: colors,
-            sectionId: 'stereometry',
-            title: isRu ? 'Стереометрия' : 'Stereometry',
-            labels: kStereometryQuickLabels,
+    return ValueListenableBuilder<bool>(
+      valueListenable: pendingController.tapToPlaceMode,
+      builder: (context, tapToPlaceMode, _) {
+        return ValueListenableBuilder<String?>(
+          valueListenable: pendingController.pendingLabel,
+          builder: (context, pendingLabel, _) {
+            return SingleChildScrollView(
+              key: const Key('quick-labels-bar'),
+              padding: EdgeInsets.all(padding),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildTapModeBar(
+                    colors: colors,
+                    isRu: isRu,
+                    tapToPlaceMode: tapToPlaceMode,
+                    pendingLabel: pendingLabel,
+                  ),
+                  SizedBox(height: widget.compact ? 6 : kSpace2),
+                  _buildSection(
+                    context: context,
+                    colors: colors,
+                    sectionId: 'stereometry',
+                    title: isRu ? 'Стереометрия' : 'Stereometry',
+                    labels: kStereometryQuickLabels,
+                    tapToPlaceMode: tapToPlaceMode,
+                    pendingLabel: pendingLabel,
+                  ),
+                  SizedBox(height: widget.compact ? 6 : kSpace2),
+                  Divider(height: 1, thickness: 1, color: colors.border),
+                  SizedBox(height: widget.compact ? 6 : kSpace2),
+                  _buildSection(
+                    context: context,
+                    colors: colors,
+                    sectionId: 'chemistry',
+                    title: isRu ? 'Химия' : 'Chemistry',
+                    labels: kChemistryQuickLabels,
+                    tapToPlaceMode: tapToPlaceMode,
+                    pendingLabel: pendingLabel,
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildTapModeBar({
+    required NoteColors colors,
+    required bool isRu,
+    required bool tapToPlaceMode,
+    required String? pendingLabel,
+  }) {
+    final labelText = isRu ? 'Тап на холст' : 'Tap to place';
+    return Row(
+      children: [
+        InkWell(
+          key: const Key('quick-labels-tap-mode-toggle'),
+          borderRadius: BorderRadius.circular(kRadiusChip),
+          onTap: () =>
+              PendingQuickLabelController.instance.toggleTapToPlaceMode(),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: tapToPlaceMode ? colors.accentSoft : colors.surfaceSunken,
+              borderRadius: BorderRadius.circular(kRadiusChip),
+              border: Border.all(
+                color: tapToPlaceMode ? colors.accent : colors.border,
+              ),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.compact ? 7 : 9,
+                vertical: widget.compact ? 3 : 4,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PhosphorIcon(
+                    PhosphorIconsLight.crosshairSimple,
+                    size: widget.compact ? 11 : 12,
+                    color: tapToPlaceMode
+                        ? colors.accent
+                        : colors.textSecondary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    labelText,
+                    style: TextStyle(
+                      fontSize: widget.compact ? 10 : 11,
+                      fontWeight: tapToPlaceMode
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                      color: tapToPlaceMode
+                          ? colors.accent
+                          : colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          SizedBox(height: widget.compact ? 6 : kSpace2),
-          Divider(height: 1, thickness: 1, color: colors.border),
-          SizedBox(height: widget.compact ? 6 : kSpace2),
-          _buildSection(
-            context: context,
-            colors: colors,
-            sectionId: 'chemistry',
-            title: isRu ? 'Химия' : 'Chemistry',
-            labels: kChemistryQuickLabels,
+        ),
+        if (tapToPlaceMode && pendingLabel != null) ...[
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              isRu
+                  ? 'Нажмите на холст: $pendingLabel'
+                  : 'Tap canvas: $pendingLabel',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: widget.compact ? 10 : 11,
+                fontWeight: FontWeight.w500,
+                color: colors.accent,
+              ),
+            ),
           ),
         ],
-      ),
+      ],
     );
   }
 
@@ -205,6 +366,8 @@ class _QuickLabelsBarState extends State<QuickLabelsBar> {
     required String sectionId,
     required String title,
     required List<String> labels,
+    required bool tapToPlaceMode,
+    required String? pendingLabel,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,8 +391,9 @@ class _QuickLabelsBarState extends State<QuickLabelsBar> {
                 key: Key('quick-label-$sectionId-$label'),
                 label: label,
                 compact: widget.compact,
+                selected: tapToPlaceMode && pendingLabel == label,
                 colors: colors,
-                onTap: () => _insertLabel(context, label),
+                onTap: () => _handleChipTap(context, label),
               ),
           ],
         ),
@@ -241,6 +405,7 @@ class _QuickLabelsBarState extends State<QuickLabelsBar> {
 class _QuickLabelChip extends StatelessWidget {
   final String label;
   final bool compact;
+  final bool selected;
   final NoteColors colors;
   final VoidCallback onTap;
 
@@ -248,6 +413,7 @@ class _QuickLabelChip extends StatelessWidget {
     super.key,
     required this.label,
     required this.compact,
+    required this.selected,
     required this.colors,
     required this.onTap,
   });
@@ -256,9 +422,12 @@ class _QuickLabelChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceSunken,
+        color: selected ? colors.accentSoft : colors.surfaceSunken,
         borderRadius: BorderRadius.circular(kRadiusCard),
-        border: Border.all(color: colors.border),
+        border: Border.all(
+          color: selected ? colors.accent : colors.border,
+          width: selected ? 1.5 : 1,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(kRadiusCard),
@@ -273,7 +442,7 @@ class _QuickLabelChip extends StatelessWidget {
             style: TextStyle(
               fontSize: compact ? 11.5 : 13,
               fontWeight: FontWeight.w600,
-              color: colors.textPrimary,
+              color: selected ? colors.accent : colors.textPrimary,
             ),
           ),
         ),
