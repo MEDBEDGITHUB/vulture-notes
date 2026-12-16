@@ -194,6 +194,20 @@ class FilesViewState extends State<FilesView> {
     );
   }
 
+  Future<void> createFolderDialog() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) =>
+          NameDialog(validator: defaultFileNameValidator(context)),
+    );
+    if (name == null || !mounted) return;
+    final path = _locationController.text;
+    final newPath = '$path/$name';
+    final directory = await _documentSystem.createDirectory(newPath);
+    if (!mounted) return;
+    _updateAsset(directory.location, directory);
+  }
+
   void _changeSortBy(SortBy sortBy) {
     setState(() => _sortBy = sortBy);
     _settingsCubit.changeSortBy(sortBy);
@@ -361,8 +375,25 @@ class FilesViewState extends State<FilesView> {
 
     return BlocListener<SettingsCubit, ButterflySettings>(
       listenWhen: (previous, current) =>
-          previous.showThumbnails != current.showThumbnails,
-      listener: (_, _) => reloadFileSystem(),
+          previous.showThumbnails != current.showThumbnails ||
+          previous.sortBy != current.sortBy ||
+          previous.sortOrder != current.sortOrder,
+      listener: (_, settings) {
+        final sortChanged =
+            _sortBy != settings.sortBy || _sortOrder != settings.sortOrder;
+        if (sortChanged) {
+          setState(() {
+            _sortBy = settings.sortBy;
+            _sortOrder = settings.sortOrder;
+          });
+          final directory = _filesStream?.valueOrNull;
+          if (directory is FileSystemDirectory<NoteFile>) {
+            _loadFileDates(directory);
+          }
+          return;
+        }
+        reloadFileSystem();
+      },
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isDesktop = constraints.maxWidth > LeapBreakpoints.medium;

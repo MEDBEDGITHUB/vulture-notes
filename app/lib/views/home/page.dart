@@ -142,6 +142,9 @@ class _HomePageState extends State<HomePage> {
             searchController: _searchController,
             onSearchChanged: (value) => setState(() => _searchQuery = value),
             onNewPressed: _openNewNoteDialog,
+            onNewFolderPressed: _section == LibrarySection.folders
+                ? () => _filesViewKey.currentState?.createFolderDialog()
+                : null,
           ),
         Expanded(
           child: _buildMainContent(context, isMobile: !isTabletOrDesktop),

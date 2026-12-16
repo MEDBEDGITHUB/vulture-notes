@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -14,8 +17,133 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 export 'package:butterfly/theme_design.dart' show kToolbarStrokeWidthPresets;
+
+/// Viewport width below which [EditToolbar] switches to its compact pill layout
+/// so portrait mode and the 360 px side panel never clip controls.
+const double kCompactPillWidthThreshold = 520.0;
+
+/// One of the 3 customizable quick-access Pen preset slots in the floating pill.
+///
+/// When [rgb] is `null`, the slot resolves dynamically to a theme-adaptive
+/// default color from [NoteColors] (ink, accent blue, or red).
+class PenPresetSlot {
+  final (int r, int g, int b)? rgb;
+  final double strokeWidth;
+
+  const PenPresetSlot({this.rgb, required this.strokeWidth});
+
+  Color resolveColor(NoteColors noteColors, Brightness brightness, int index) {
+    final custom = rgb;
+    if (custom != null) {
+      return Color.fromARGB(255, custom.$1, custom.$2, custom.$3);
+    }
+    return switch (index) {
+      0 => noteColors.ink,
+      1 => noteColors.accent,
+      _ =>
+        brightness == Brightness.dark
+            ? NoteColors.inkRedDark
+            : NoteColors.inkRedLight,
+    };
+  }
+
+  Map<String, Object?> toJson() => {
+    if (rgb != null) 'r': rgb!.$1,
+    if (rgb != null) 'g': rgb!.$2,
+    if (rgb != null) 'b': rgb!.$3,
+    'w': strokeWidth,
+  };
+
+  static PenPresetSlot fromJson(
+    Map<String, Object?> json,
+    PenPresetSlot fallback,
+  ) {
+    final r = (json['r'] as num?)?.toInt();
+    final g = (json['g'] as num?)?.toInt();
+    final b = (json['b'] as num?)?.toInt();
+    final w = (json['w'] as num?)?.toDouble() ?? fallback.strokeWidth;
+    final hasRgb = r != null && g != null && b != null;
+    return PenPresetSlot(
+      rgb: hasRgb ? (r.clamp(0, 255), g.clamp(0, 255), b.clamp(0, 255)) : null,
+      strokeWidth: w.clamp(0.5, 24.0),
+    );
+  }
+}
+
+/// Manages the 3 persisted quick Pen preset slots (`SharedPreferences`).
+class PenPresetsController {
+  static const String prefsKey = 'vulture_pen_presets';
+  static const List<PenPresetSlot> defaultSlots = [
+    PenPresetSlot(strokeWidth: 1.8),
+    PenPresetSlot(strokeWidth: 2.2),
+    PenPresetSlot(strokeWidth: 2.2),
+  ];
+
+  static final PenPresetsController instance = PenPresetsController._();
+  PenPresetsController._();
+
+  final ValueNotifier<List<PenPresetSlot>> slots = ValueNotifier(
+    List<PenPresetSlot>.unmodifiable(defaultSlots),
+  );
+  bool _loaded = false;
+
+  Future<void> ensureLoaded() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(prefsKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List || decoded.length != defaultSlots.length) return;
+      final parsed = <PenPresetSlot>[];
+      for (var i = 0; i < defaultSlots.length; i++) {
+        final item = decoded[i];
+        if (item is Map) {
+          parsed.add(
+            PenPresetSlot.fromJson(
+              item.cast<String, Object?>(),
+              defaultSlots[i],
+            ),
+          );
+        } else {
+          parsed.add(defaultSlots[i]);
+        }
+      }
+      slots.value = List<PenPresetSlot>.unmodifiable(parsed);
+    } catch (_) {
+      // Safe fallback when SharedPreferences is unavailable.
+    }
+  }
+
+  Future<void> saveSlot(int index, SRGBColor color, double strokeWidth) async {
+    if (index < 0 || index >= defaultSlots.length) return;
+    final next = List<PenPresetSlot>.from(slots.value);
+    next[index] = PenPresetSlot(
+      rgb: (color.r, color.g, color.b),
+      strokeWidth: strokeWidth.clamp(0.5, 24.0),
+    );
+    slots.value = List<PenPresetSlot>.unmodifiable(next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        prefsKey,
+        jsonEncode(next.map((e) => e.toJson()).toList()),
+      );
+    } catch (_) {
+      // Safe in-memory fallback when SharedPreferences is unavailable.
+    }
+  }
+
+  @visibleForTesting
+  void resetForTest({List<PenPresetSlot>? initial}) {
+    _loaded = false;
+    slots.value = List<PenPresetSlot>.unmodifiable(initial ?? defaultSlots);
+  }
+}
 
 enum _NotewisePillSlot { pen, highlighter, eraser, select, shape, text, stamp }
 
@@ -48,6 +176,7 @@ class _EditToolbarState extends State<EditToolbar> {
   void initState() {
     super.initState();
     EraserFilterController.instance.ensureLoaded();
+    unawaited(PenPresetsController.instance.ensureLoaded());
   }
 
   @override
@@ -449,6 +578,12 @@ class _EditToolbarState extends State<EditToolbar> {
                               : popoverContent;
                         }
 
+                        final maxWidth = constraints.maxWidth.isFinite
+                            ? constraints.maxWidth
+                            : MediaQuery.sizeOf(context).width;
+                        final compactPill =
+                            maxWidth < kCompactPillWidthThreshold;
+
                         return Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.center,
@@ -462,6 +597,7 @@ class _EditToolbarState extends State<EditToolbar> {
                               activeSlot: activeSlot,
                               noteColors: noteColors,
                               hasFullScreenMenu: hasFullScreenMenu,
+                              compact: compactPill,
                             ),
                             ?popoverWidget,
                           ],
@@ -488,11 +624,16 @@ class _EditToolbarState extends State<EditToolbar> {
     required _NotewisePillSlot? activeSlot,
     required NoteColors noteColors,
     required bool hasFullScreenMenu,
+    required bool compact,
   }) {
     final l10n = AppLocalizations.of(context);
+    final brightness = Theme.of(context).brightness;
     final quickColors = _quickColorsFor(context, noteColors, activeTool);
     final activeColor = _toolColor(activeTool);
     final activeWidth = _toolStrokeWidth(activeTool);
+    final isRu =
+        Localizations.maybeLocaleOf(context)?.languageCode.toLowerCase() ==
+        'ru';
 
     final toolSpecs =
         <
@@ -597,67 +738,160 @@ class _EditToolbarState extends State<EditToolbar> {
 
               _PillDivider(color: noteColors.border),
 
-              // 3 quick color dots + palette button
-              for (var i = 0; i < quickColors.length; i++)
-                _PillColorDot(
-                  key: Key('pill-color-dot-$i'),
-                  color: quickColors[i],
-                  selected:
-                      activeColor != null &&
-                      _colorsMatch(activeColor, srgbFromColor(quickColors[i])),
+              if (compact)
+                _PillCompactStyleButton(
+                  key: const Key('pill-compact-style-button'),
+                  color: activeColor != null
+                      ? activeColor.toColor()
+                      : noteColors.ink,
+                  strokeWidth: activeWidth ?? kDefaultBallpointStrokeWidth,
+                  selected: _popoverOpen,
                   noteColors: noteColors,
-                  onTap: () => _applyColorToTool(
+                  tooltip: isRu ? 'Цвет и толщина' : 'Color & stroke',
+                  onTap: () {
+                    if (activeSlot != null &&
+                        _slotSupportsPopover(activeSlot)) {
+                      setState(() => _popoverOpen = !_popoverOpen);
+                    } else {
+                      _onSlotPressed(
+                        context,
+                        bloc,
+                        cubit,
+                        tools,
+                        activeTool,
+                        _NotewisePillSlot.pen,
+                        noteColors,
+                      );
+                    }
+                  },
+                )
+              else ...[
+                // 3 customizable Pen preset slots (1-tap apply, long-press save)
+                ValueListenableBuilder<List<PenPresetSlot>>(
+                  valueListenable: PenPresetsController.instance.slots,
+                  builder: (context, penSlots, _) {
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < penSlots.length; i++)
+                          Builder(
+                            builder: (context) {
+                              final preset = penSlots[i];
+                              final slotColor = preset.resolveColor(
+                                noteColors,
+                                brightness,
+                                i,
+                              );
+                              final isActivePreset =
+                                  activeSlot == _NotewisePillSlot.pen &&
+                                  activeColor != null &&
+                                  _colorsMatch(
+                                    activeColor,
+                                    srgbFromColor(slotColor),
+                                  ) &&
+                                  activeWidth != null &&
+                                  (activeWidth - preset.strokeWidth).abs() <
+                                      0.25;
+                              return _PillPenPresetButton(
+                                key: Key('pill-pen-slot-$i'),
+                                color: slotColor,
+                                strokeWidth: preset.strokeWidth,
+                                selected: isActivePreset,
+                                noteColors: noteColors,
+                                tooltip: isRu
+                                    ? 'Ручка ${i + 1} (${preset.strokeWidth.toStringAsFixed(1)} px · удержание сохраняет)'
+                                    : 'Pen ${i + 1} (${preset.strokeWidth.toStringAsFixed(1)} px · long-press to save)',
+                                onTap: () => _applyPenPresetSlot(
+                                  context: context,
+                                  bloc: bloc,
+                                  cubit: cubit,
+                                  tools: tools,
+                                  noteColors: noteColors,
+                                  color: slotColor,
+                                  strokeWidth: preset.strokeWidth,
+                                ),
+                                onLongPress: () => _saveCurrentPenToSlot(
+                                  context: context,
+                                  tools: tools,
+                                  activeTool: activeTool,
+                                  noteColors: noteColors,
+                                  slotIndex: i,
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    );
+                  },
+                ),
+
+                _PillDivider(color: noteColors.border),
+
+                // 3 quick color dots + palette button
+                for (var i = 0; i < quickColors.length; i++)
+                  _PillColorDot(
+                    key: Key('pill-color-dot-$i'),
+                    color: quickColors[i],
+                    selected:
+                        activeColor != null &&
+                        _colorsMatch(
+                          activeColor,
+                          srgbFromColor(quickColors[i]),
+                        ),
+                    noteColors: noteColors,
+                    onTap: () => _applyColorToTool(
+                      bloc,
+                      cubit,
+                      tools,
+                      activeTool,
+                      srgbFromColor(quickColors[i]),
+                    ),
+                  ),
+                IconButton(
+                  key: const Key('pill-color-palette-button'),
+                  tooltip: l10n.colorToolbar,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
+                  padding: EdgeInsets.zero,
+                  icon: PhosphorIcon(
+                    PhosphorIconsLight.palette,
+                    size: 18,
+                    color: noteColors.textSecondary,
+                  ),
+                  onPressed: () => _openColorPaletteDialog(
+                    context,
                     bloc,
                     cubit,
                     tools,
                     activeTool,
-                    srgbFromColor(quickColors[i]),
+                    noteColors,
                   ),
                 ),
-              IconButton(
-                key: const Key('pill-color-palette-button'),
-                tooltip: l10n.colorToolbar,
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
-                ),
-                padding: EdgeInsets.zero,
-                icon: PhosphorIcon(
-                  PhosphorIconsLight.palette,
-                  size: 18,
-                  color: noteColors.textSecondary,
-                ),
-                onPressed: () => _openColorPaletteDialog(
-                  context,
-                  bloc,
-                  cubit,
-                  tools,
-                  activeTool,
-                  noteColors,
-                ),
-              ),
 
-              _PillDivider(color: noteColors.border),
+                _PillDivider(color: noteColors.border),
 
-              // 3 quick stroke width dots (1.5, 3.0, 6.0)
-              for (var i = 0; i < kToolbarStrokeWidthPresets.length; i++)
-                _PillWidthDot(
-                  key: Key('pill-width-dot-$i'),
-                  strokeWidth: kToolbarStrokeWidthPresets[i],
-                  visualDiameter: dotVisualSizes[i],
-                  selected:
-                      activeWidth != null &&
-                      (activeWidth - kToolbarStrokeWidthPresets[i]).abs() <
-                          0.25,
-                  noteColors: noteColors,
-                  onTap: () => _applyStrokeWidthToTool(
-                    bloc,
-                    cubit,
-                    tools,
-                    activeTool,
-                    kToolbarStrokeWidthPresets[i],
+                // 3 quick stroke width dots (1.5, 3.0, 6.0)
+                for (var i = 0; i < kToolbarStrokeWidthPresets.length; i++)
+                  _PillWidthDot(
+                    key: Key('pill-width-dot-$i'),
+                    strokeWidth: kToolbarStrokeWidthPresets[i],
+                    visualDiameter: dotVisualSizes[i],
+                    selected:
+                        activeWidth != null &&
+                        (activeWidth - kToolbarStrokeWidthPresets[i]).abs() <
+                            0.25,
+                    noteColors: noteColors,
+                    onTap: () => _applyStrokeWidthToTool(
+                      bloc,
+                      cubit,
+                      tools,
+                      activeTool,
+                      kToolbarStrokeWidthPresets[i],
+                    ),
                   ),
-                ),
+              ],
 
               if (hasFullScreenMenu) ...[
                 _PillDivider(color: noteColors.border),
@@ -672,6 +906,93 @@ class _EditToolbarState extends State<EditToolbar> {
         ),
       ),
     );
+  }
+
+  Future<void> _applyPenPresetSlot({
+    required BuildContext context,
+    required DocumentBloc bloc,
+    required EditorController cubit,
+    required List<Tool> tools,
+    required NoteColors noteColors,
+    required Color color,
+    required double strokeWidth,
+  }) async {
+    setState(() => _popoverOpen = false);
+    final srgb = srgbFromColor(color).withValues(a: 255);
+    var penIndex = _findSlotIndex(tools, _NotewisePillSlot.pen);
+    PenTool pen;
+    if (penIndex >= 0) {
+      pen = tools[penIndex] as PenTool;
+      final updated = pen.copyWith(
+        property: pen.property.copyWith(
+          strokeWidth: strokeWidth,
+          paint: ElementPaint.solid(color: srgb, blur: pen.property.paint.blur),
+        ),
+      );
+      bloc.add(ToolsChanged([updated]));
+    } else {
+      pen = _createDefaultToolForSlot(
+        _NotewisePillSlot.pen,
+        noteColors,
+      ) as PenTool;
+      pen = pen.copyWith(
+        property: pen.property.copyWith(
+          strokeWidth: strokeWidth,
+          paint: ElementPaint.solid(color: srgb, blur: pen.property.paint.blur),
+        ),
+      );
+      bloc.add(ToolCreated(pen));
+      penIndex = tools.length;
+    }
+    cubit.toolCubit.resetSelection();
+    await cubit.toolCubit.changeTool(
+      cubit,
+      bloc,
+      index: penIndex,
+      context: context,
+    );
+  }
+
+  Future<void> _saveCurrentPenToSlot({
+    required BuildContext context,
+    required List<Tool> tools,
+    required Tool? activeTool,
+    required NoteColors noteColors,
+    required int slotIndex,
+  }) async {
+    PenTool? pen;
+    if (activeTool is PenTool &&
+        !DocumentDefaults.isHighlighterTool(activeTool)) {
+      pen = activeTool;
+    } else {
+      final penIndex = _findSlotIndex(tools, _NotewisePillSlot.pen);
+      if (penIndex >= 0) {
+        pen = tools[penIndex] as PenTool;
+      }
+    }
+    final color =
+        pen?.property.paint.previewColor ?? srgbFromColor(noteColors.ink);
+    final width = pen?.property.strokeWidth ?? kDefaultBallpointStrokeWidth;
+    await PenPresetsController.instance.saveSlot(slotIndex, color, width);
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger != null) {
+      final isRu =
+          Localizations.maybeLocaleOf(context)?.languageCode.toLowerCase() ==
+          'ru';
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(milliseconds: 1400),
+            content: Text(
+              isRu
+                  ? 'Слот ручки ${slotIndex + 1} сохранён'
+                  : 'Pen slot ${slotIndex + 1} saved',
+            ),
+          ),
+        );
+    }
   }
 
   bool _colorsMatch(SRGBColor a, SRGBColor b) =>
@@ -690,6 +1011,140 @@ class _PillDivider extends StatelessWidget {
       height: 22,
       margin: const EdgeInsets.symmetric(horizontal: kSpace2),
       color: color,
+    );
+  }
+}
+
+class _PillPenPresetButton extends StatelessWidget {
+  final Color color;
+  final double strokeWidth;
+  final bool selected;
+  final NoteColors noteColors;
+  final String tooltip;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  const _PillPenPresetButton({
+    super.key,
+    required this.color,
+    required this.strokeWidth,
+    required this.selected,
+    required this.noteColors,
+    required this.tooltip,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final barWidth = (strokeWidth * 3.0).clamp(6.0, 16.0);
+    final barHeight = (strokeWidth * 0.85).clamp(2.0, 4.5);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 1),
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            width: 34,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? noteColors.accentSoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(18),
+              border: selected ? Border.all(color: noteColors.accent) : null,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PhosphorIcon(
+                  selected
+                      ? PhosphorIconsFill.penNibStraight
+                      : PhosphorIconsLight.penNibStraight,
+                  size: 16,
+                  color: color,
+                ),
+                const SizedBox(height: 2),
+                Container(
+                  width: barWidth,
+                  height: barHeight,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PillCompactStyleButton extends StatelessWidget {
+  final Color color;
+  final double strokeWidth;
+  final bool selected;
+  final NoteColors noteColors;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _PillCompactStyleButton({
+    super.key,
+    required this.color,
+    required this.strokeWidth,
+    required this.selected,
+    required this.noteColors,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dotSize = (strokeWidth * 1.4 + 4.0).clamp(6.0, 14.0);
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: selected ? noteColors.accentSoft : noteColors.surfaceSunken,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? noteColors.accent : noteColors.border,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: noteColors.border),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                width: dotSize,
+                height: dotSize,
+                decoration: BoxDecoration(
+                  color: noteColors.textPrimary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -9,8 +9,10 @@ import 'package:butterfly/api/save.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/dialogs/collaboration/dialog.dart';
+import 'package:butterfly/dialogs/export/batch.dart';
 import 'package:butterfly/dialogs/import/add.dart';
 import 'package:butterfly/models/paper_settings.dart';
+import 'package:butterfly/services/batch_export.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/network.dart';
 import 'package:butterfly/theme_design.dart';
@@ -893,6 +895,51 @@ class MainPopupMenu extends StatelessWidget {
                           ),
                           SubmenuButton(
                             menuChildren: [
+                              MenuItemButton(
+                                key: const Key('overflow-export-a4-pdf'),
+                                leadingIcon: const PhosphorIcon(
+                                  PhosphorIconsLight.filePdf,
+                                  textDirection: .ltr,
+                                ),
+                                onPressed: () {
+                                  final bloc = context.read<DocumentBloc>();
+                                  final docState = bloc.state;
+                                  if (docState is DocumentLoadSuccess) {
+                                    final pagedAreas =
+                                        PaperSettings.pagedAreasOf(
+                                          docState.page,
+                                        );
+                                    final areaPresets = [
+                                      for (final area in pagedAreas)
+                                        AreaPreset(
+                                          page: docState.pageName,
+                                          name: area.name,
+                                          area: area,
+                                        ),
+                                    ];
+                                    showExportDialog(
+                                      context,
+                                      bloc: bloc,
+                                      format: ExportFormat.pdf,
+                                      areas: areaPresets.isNotEmpty
+                                          ? areaPresets
+                                          : null,
+                                    );
+                                    return;
+                                  }
+                                  Actions.maybeInvoke<PdfExportIntent>(
+                                    context,
+                                    const PdfExportIntent(),
+                                  );
+                                },
+                                child: Text(
+                                  Localizations.maybeLocaleOf(context)
+                                              ?.languageCode ==
+                                          'ru'
+                                      ? 'Экспорт в PDF (A4)'
+                                      : 'Export A4 PDF',
+                                ),
+                              ),
                               MenuItemButton(
                                 leadingIcon: const PhosphorIcon(
                                   PhosphorIconsLight.archive,

@@ -213,6 +213,7 @@ class _LibraryTopBar extends StatelessWidget {
   final TextEditingController searchController;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onNewPressed;
+  final VoidCallback? onNewFolderPressed;
 
   const _LibraryTopBar({
     required this.title,
@@ -220,10 +221,20 @@ class _LibraryTopBar extends StatelessWidget {
     required this.searchController,
     required this.onSearchChanged,
     required this.onNewPressed,
+    this.onNewFolderPressed,
   });
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildContent(
+        context,
+        compact: isMobile || constraints.maxWidth < 540,
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, {required bool compact}) {
     final noteColors = NoteColors.of(context);
     final isRu = Localizations.maybeLocaleOf(context)?.languageCode == 'ru';
 
@@ -279,6 +290,134 @@ class _LibraryTopBar extends StatelessWidget {
       ),
     );
 
+    final sortButton = BlocBuilder<SettingsCubit, ButterflySettings>(
+      buildWhen: (previous, current) =>
+          previous.sortBy != current.sortBy ||
+          previous.sortOrder != current.sortOrder,
+      builder: (context, settings) {
+        final cubit = context.read<SettingsCubit>();
+        return Container(
+          height: 40,
+          decoration: BoxDecoration(
+            color: noteColors.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: noteColors.border),
+          ),
+          child: PopupMenuButton<String>(
+            key: const Key('library-sort-button'),
+            tooltip: AppLocalizations.of(context).sortBy,
+            color: noteColors.surface,
+            onSelected: (value) {
+              switch (value) {
+                case 'modified':
+                  cubit.changeSortBy(SortBy.modified);
+                case 'name':
+                  cubit.changeSortBy(SortBy.name);
+                case 'created':
+                  cubit.changeSortBy(SortBy.created);
+                case 'toggle_order':
+                  cubit.changeSortOrder(
+                    settings.sortOrder == SortOrder.ascending
+                        ? SortOrder.descending
+                        : SortOrder.ascending,
+                  );
+              }
+            },
+            itemBuilder: (context) => [
+              CheckedPopupMenuItem<String>(
+                key: const Key('library-sort-modified'),
+                value: 'modified',
+                checked: settings.sortBy == SortBy.modified,
+                child: Text(isRu ? 'По дате изменения' : 'By date modified'),
+              ),
+              CheckedPopupMenuItem<String>(
+                key: const Key('library-sort-name'),
+                value: 'name',
+                checked: settings.sortBy == SortBy.name,
+                child: Text(isRu ? 'По имени' : 'By name'),
+              ),
+              CheckedPopupMenuItem<String>(
+                key: const Key('library-sort-created'),
+                value: 'created',
+                checked: settings.sortBy == SortBy.created,
+                child: Text(isRu ? 'По дате создания' : 'By date created'),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem<String>(
+                key: const Key('library-sort-order-toggle'),
+                value: 'toggle_order',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PhosphorIcon(
+                      settings.sortOrder == SortOrder.ascending
+                          ? PhosphorIconsLight.sortAscending
+                          : PhosphorIconsLight.sortDescending,
+                      size: 16,
+                      color: noteColors.textSecondary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      settings.sortOrder == SortOrder.ascending
+                          ? (isRu ? 'По возрастанию' : 'Ascending')
+                          : (isRu ? 'По убыванию' : 'Descending'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PhosphorIcon(
+                    settings.sortOrder == SortOrder.ascending
+                        ? PhosphorIconsLight.sortAscending
+                        : PhosphorIconsLight.sortDescending,
+                    size: 18,
+                    color: noteColors.textPrimary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    final newFolderButton = onNewFolderPressed == null
+        ? null
+        : OutlinedButton.icon(
+            key: const Key('library-new-folder-button'),
+            onPressed: onNewFolderPressed,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: noteColors.textPrimary,
+              backgroundColor: noteColors.surface,
+              side: BorderSide(color: noteColors.border),
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(
+                horizontal: kSpace3,
+                vertical: 10,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: PhosphorIcon(
+              PhosphorIconsLight.folderPlus,
+              size: 16,
+              color: noteColors.textPrimary,
+            ),
+            label: Text(
+              isRu ? 'Папка' : 'Folder',
+              style: TextTheme.of(context).labelLarge?.copyWith(
+                color: noteColors.textPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          );
+
     final viewToggle = BlocBuilder<SettingsCubit, ButterflySettings>(
       buildWhen: (previous, current) => previous.gridView != current.gridView,
       builder: (context, settings) {
@@ -324,7 +463,7 @@ class _LibraryTopBar extends StatelessWidget {
       ),
     );
 
-    if (isMobile) {
+    if (compact) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(kSpace4, kSpace3, kSpace4, kSpace2),
         child: Column(
@@ -335,13 +474,21 @@ class _LibraryTopBar extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextTheme.of(context).titleLarge?.copyWith(
                       color: noteColors.textPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
+                sortButton,
+                const SizedBox(width: kSpace2),
                 viewToggle,
+                if (newFolderButton != null) ...[
+                  const SizedBox(width: kSpace2),
+                  newFolderButton,
+                ],
                 const SizedBox(width: kSpace2),
                 newButton,
               ],
@@ -374,8 +521,14 @@ class _LibraryTopBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: kSpace3),
+          const SizedBox(width: kSpace2),
+          sortButton,
+          const SizedBox(width: kSpace2),
           viewToggle,
+          if (newFolderButton != null) ...[
+            const SizedBox(width: kSpace2),
+            newFolderButton,
+          ],
           const SizedBox(width: kSpace3),
           newButton,
         ],

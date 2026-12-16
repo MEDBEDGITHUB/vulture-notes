@@ -474,10 +474,12 @@ void main() {
   test(
     'tapped stamp centers sourceRect.center at tap point (not top-left)',
     () async {
+      StampSnapController.instance.resetForTest(enabled: false);
       final stamp = _svgStamp('flask', width: 80, height: 60);
       final handler = StampHandler(StampTool(component: stamp));
       final h = _createHarness(handler: handler);
       addTearDown(() {
+        StampSnapController.instance.resetForTest();
         handler.dispose(h.bloc);
         h.assets.dispose();
         h.transform.close();
@@ -501,6 +503,49 @@ void main() {
       );
       expect(placedCenter.dx, closeTo(tapPoint.dx, 0.01));
       expect(placedCenter.dy, closeTo(tapPoint.dy, 0.01));
+    },
+  );
+
+  test('tapped stamp snaps center to 8 px grid when StampSnapController is enabled', () async {
+    StampSnapController.instance.resetForTest(enabled: true);
+    final stamp = _svgStamp('flask', width: 80, height: 60);
+    final handler = StampHandler(StampTool(component: stamp));
+    final h = _createHarness(handler: handler);
+    addTearDown(() {
+      StampSnapController.instance.resetForTest();
+      handler.dispose(h.bloc);
+      h.assets.dispose();
+      h.transform.close();
+    });
+
+    const tapPoint = Offset(203, 150);
+    await handler.onTapUp(
+      TapUpDetails(localPosition: tapPoint, kind: .stylus),
+      h.context,
+    );
+
+    final placed =
+        (h.events.single as ElementsCreated).elements.single as SvgElement;
+    final placedCenter = Offset(
+      placed.position.x + placed.width / 2,
+      placed.position.y + placed.height / 2,
+    );
+    expect(placedCenter.dx, closeTo(200, 0.01));
+    expect(placedCenter.dy, closeTo(152, 0.01));
+    expect(StampSnapController.instance.lastPlacedStampCenter, placedCenter);
+  });
+
+  test(
+    'snapStampAngle snaps chemistry bonds to 30° and other stamps to 15°',
+    () {
+      expect(
+        snapStampAngle(0.49, isChemistryBond: true),
+        closeTo(30 * 3.141592653589793 / 180, 1e-6),
+      );
+      expect(
+        snapStampAngle(0.24, isChemistryBond: false),
+        closeTo(15 * 3.141592653589793 / 180, 1e-6),
+      );
     },
   );
 

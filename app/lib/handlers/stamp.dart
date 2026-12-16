@@ -1,5 +1,94 @@
 part of 'handler.dart';
 
+const double kStampSnapGridPx = 8.0;
+const double kStampAngleStepDegrees = 15.0;
+const double kChemistryBondAngleStepDegrees = 30.0;
+
+/// Snaps a single canvas coordinate [value] to the stamp placement grid
+/// (`8.0 px` by default).
+double snapStampCoordinate(double value, {double grid = kStampSnapGridPx}) =>
+    (value / grid).round() * grid;
+
+/// Snaps a canvas [Offset] to the stamp placement grid (`8.0 px` by default).
+Offset snapStampOffset(Offset offset, {double grid = kStampSnapGridPx}) =>
+    Offset(
+      snapStampCoordinate(offset.dx, grid: grid),
+      snapStampCoordinate(offset.dy, grid: grid),
+    );
+
+/// Snaps [radians] to 30° increments when [isChemistryBond] is true, or to 15°
+/// increments for all other stamps.
+double snapStampAngle(double radians, {bool isChemistryBond = false}) {
+  final stepDegrees = isChemistryBond
+      ? kChemistryBondAngleStepDegrees
+      : kStampAngleStepDegrees;
+  final stepRadians = stepDegrees * pi / 180.0;
+  return (radians / stepRadians).round() * stepRadians;
+}
+
+/// Manages the 8px grid snap preference for [StampHandler], persisted in
+/// [SharedPreferences] under `'vulture_stamp_snap'` with a safe in-memory
+/// fallback when persistence is unavailable (e.g. unit tests).
+class StampSnapController {
+  static const String prefsKey = 'vulture_stamp_snap';
+
+  static final StampSnapController instance = StampSnapController();
+
+  final ValueNotifier<bool> snapEnabled;
+  Offset? lastPlacedStampCenter;
+  bool _loaded = false;
+  Future<void>? _loading;
+
+  StampSnapController({bool initialEnabled = true})
+    : snapEnabled = ValueNotifier<bool>(initialEnabled);
+
+  bool get enabled => snapEnabled.value;
+
+  Future<void> ensureLoaded() {
+    if (_loaded) return Future.value();
+    return _loading ??= _loadInternal();
+  }
+
+  Future<void> _loadInternal() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getBool(prefsKey);
+      _loaded = true;
+      if (saved != null && snapEnabled.value != saved) {
+        snapEnabled.value = saved;
+      }
+    } catch (_) {
+      // Safe fallback when SharedPreferences is unavailable (e.g. unit tests).
+      _loaded = true;
+    } finally {
+      _loading = null;
+    }
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    _loaded = true;
+    if (snapEnabled.value != enabled) {
+      snapEnabled.value = enabled;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(prefsKey, enabled);
+    } catch (_) {
+      // Safe fallback when SharedPreferences is unavailable.
+    }
+  }
+
+  Future<void> toggle() => setEnabled(!snapEnabled.value);
+
+  @visibleForTesting
+  void resetForTest({bool enabled = true}) {
+    _loaded = false;
+    _loading = null;
+    snapEnabled.value = enabled;
+    lastPlacedStampCenter = null;
+  }
+}
+
 class StampHandler extends PastingHandler<StampTool> {
   Rect rect = .zero;
   List<Renderer<PadElement>>? _elements;
@@ -153,10 +242,19 @@ class StampHandler extends PastingHandler<StampTool> {
     final sourceAnchor = isPointPlacement
         ? sourceRect.center
         : sourceRect.topLeft;
+    final snapEnabled = StampSnapController.instance.enabled;
+    final targetOrigin = snapEnabled && isPointPlacement
+        ? snapStampOffset(rect.topLeft)
+        : rect.topLeft;
+    if (isPointPlacement) {
+      StampSnapController.instance.lastPlacedStampCenter = targetOrigin;
+    } else {
+      StampSnapController.instance.lastPlacedStampCenter = rect.center;
+    }
 
     Offset applyScaleAndTranslate(Offset original) {
       final relative = original - sourceAnchor;
-      return Offset(relative.dx * scaleX, relative.dy * scaleY) + rect.topLeft;
+      return Offset(relative.dx * scaleX, relative.dy * scaleY) + targetOrigin;
     }
 
     return elements

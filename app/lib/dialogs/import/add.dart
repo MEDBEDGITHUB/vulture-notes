@@ -357,6 +357,23 @@ class _AddDialogState extends State<AddDialog> {
       );
     }
 
+    Widget buildScanImportTile() {
+      final isRu =
+          Localizations.maybeLocaleOf(context)?.languageCode.toLowerCase() ==
+          'ru';
+      return BoxTile(
+        key: const Key('add-import-scan-tile'),
+        size: _tileSize,
+        title: Text(isRu ? 'Скан' : 'Scan', textAlign: .center),
+        icon: const PhosphorIcon(PhosphorIconsLight.scan, textDirection: .ltr),
+        onTap: () async {
+          final bloc = context.read<DocumentBloc>();
+          Navigator.of(context).pop();
+          await showScanDocumentWizard(context, bloc);
+        },
+      );
+    }
+
     Widget buildImport(ImportType type) {
       return BoxTile(
         size: _tileSize,
@@ -401,16 +418,31 @@ class _AddDialogState extends State<AddDialog> {
                   snapshot.data ?? const (<ImportType>[], <PackItem<Tool>>[]);
               final search = value.text.trim().toLowerCase();
 
-              final importItems = imports
-                  .where((type) => _packFilter == null)
-                  .where(
-                    (type) => type
-                        .getLocalizedName(context)
-                        .toLowerCase()
-                        .contains(search),
-                  )
-                  .map(buildImport)
-                  .toList();
+              final importItems = <Widget>[];
+              final showScanTile =
+                  _packFilter == null &&
+                  (search.isEmpty ||
+                      'scan'.contains(search) ||
+                      'скан'.contains(search));
+              var insertedScanTile = false;
+              for (final type in imports) {
+                if (_packFilter != null) continue;
+                if (type == ImportType.camera &&
+                    showScanTile &&
+                    !insertedScanTile) {
+                  importItems.add(buildScanImportTile());
+                  insertedScanTile = true;
+                }
+                if (type
+                    .getLocalizedName(context)
+                    .toLowerCase()
+                    .contains(search)) {
+                  importItems.add(buildImport(type));
+                }
+              }
+              if (showScanTile && !insertedScanTile) {
+                importItems.add(buildScanImportTile());
+              }
 
               final toolPresets = presets
                   .where(

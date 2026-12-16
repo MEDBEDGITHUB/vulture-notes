@@ -25,7 +25,11 @@ import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/network.dart';
 import 'package:butterfly/views/agent_panel/agent_panel.dart';
 import 'package:butterfly/views/agent_panel/agent_panel_source.dart';
+import 'package:butterfly/views/agent_panel/notebook_agent_source.dart';
 import 'package:butterfly/views/app_bar.dart';
+import 'package:butterfly/views/home/paged_manager_sheet.dart';
+import 'package:butterfly/views/sources/sources_hub.dart';
+import 'package:butterfly/views/toolbar/quick_labels_bar.dart';
 import 'package:butterfly/views/view/reading_mode.dart';
 import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly/views/toolbar/components.dart';
@@ -169,7 +173,22 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _ownsAgentPanelSource = widget.agentPanelSource == null;
-    _agentPanelSource = widget.agentPanelSource ?? StubAgentPanelSource();
+    _agentPanelSource =
+        widget.agentPanelSource ??
+        NotebookAgentSource(
+          documentProvider: () {
+            final s = _runtime?.bloc.state;
+            return s is DocumentLoadSuccess ? s.data : null;
+          },
+          activePageProvider: () {
+            final s = _runtime?.bloc.state;
+            return s is DocumentLoadSuccess ? s.page : null;
+          },
+          activePageNameProvider: () {
+            final s = _runtime?.bloc.state;
+            return s is DocumentLoadSuccess ? s.pageName : null;
+          },
+        );
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
     _closeSubscription = onPreventClose(context, _preventClose);
@@ -183,6 +202,110 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
     final runtime = _runtime;
     if (runtime == null || runtime.editorController.isClosed) return;
     unawaited(runtime.editorController.togglePenEraser());
+  }
+
+  void _handleAgentAsk(String query) {
+    final source = _agentPanelSource;
+    if (source is NotebookAgentSource) {
+      unawaited(source.ask(query));
+    }
+  }
+
+  void _jumpToNotebookTarget({
+    String? pageName,
+    String? areaName,
+    Rect? bounds,
+  }) {
+    final runtime = _runtime;
+    if (runtime == null || runtime.bloc.isClosed) return;
+    final state = runtime.bloc.state;
+    if (state is! DocumentLoadSuccess) return;
+
+    if (pageName != null && pageName.isNotEmpty && pageName != state.pageName) {
+      runtime.bloc.add(PageChanged(pageName));
+    }
+
+    final viewportSize =
+        runtime
+            .editorController
+            .rendererCubit
+            .state
+            .cameraViewport
+            .viewportSize ??
+        MediaQuery.maybeSizeOf(context) ??
+        const Size(800, 600);
+    final transform = runtime.transformCubit.state;
+
+    if (areaName != null && areaName.isNotEmpty) {
+      final pagedAreas = PaperSettings.pagedAreasOf(state.page);
+      for (final area in pagedAreas) {
+        if (area.name == areaName) {
+          final targetPos = computePagedTargetCameraPosition(
+            targetArea: area,
+            transform: transform,
+            viewportSize: viewportSize,
+          );
+          runtime.transformCubit.teleport(targetPos);
+          return;
+        }
+      }
+    }
+
+    if (bounds != null && !bounds.isEmpty) {
+      final zoom = transform.size <= 0 ? 1.0 : transform.size;
+      final targetPos = Offset(
+        bounds.center.dx - viewportSize.width / (2 * zoom),
+        bounds.center.dy - viewportSize.height / (2 * zoom),
+      );
+      runtime.transformCubit.teleport(targetPos);
+    }
+  }
+
+  void _handleAgentSourceTap(AgentSource source) {
+    _jumpToNotebookTarget(
+      pageName: source.pageName,
+      areaName: source.areaName,
+      bounds: source.bounds,
+    );
+  }
+
+  void _handleSelectSourceItem(SourceItem item) {
+    _jumpToNotebookTarget(
+      pageName: item.pageRealName,
+      areaName: item.areaName,
+      bounds: item.bounds,
+    );
+  }
+
+  void _handleInsertAgentSuggestion(AgentAnswer answer) {
+    final suggestion = answer.suggestion?.trim();
+    if (suggestion == null || suggestion.isEmpty) return;
+    final runtime = _runtime;
+    if (runtime == null || runtime.bloc.isClosed) return;
+    final state = runtime.bloc.state;
+    if (state is! DocumentLoadSuccess) return;
+
+    final viewportSize =
+        MediaQuery.maybeSizeOf(context) ?? const Size(800, 600);
+    final centerScreen = Offset(
+      viewportSize.width / 2,
+      viewportSize.height / 2,
+    );
+    final canvasPos = runtime.transformCubit.state.localToGlobal(centerScreen);
+    final element = createQuickLabelElement(
+      label: suggestion,
+      position: canvasPos,
+      colors: NoteColors.of(context),
+      collection: state.currentCollection,
+      fontSize: 16.0,
+    );
+    runtime.bloc.add(
+      ElementsCreated(
+        [element],
+        pageName: state.pageName,
+        layer: state.currentLayer,
+      ),
+    );
   }
 
   @override
@@ -945,6 +1068,16 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                       onCloseAgentPanel: () => setState(
                                         () => _agentPanelOpen = false,
                                       ),
+                                      onAgentAsk:
+                                          _agentPanelSource
+                                              is NotebookAgentSource
+                                          ? _handleAgentAsk
+                                          : null,
+                                      onAgentSourceTap: _handleAgentSourceTap,
+                                      onInsertAgentSuggestion:
+                                          _handleInsertAgentSuggestion,
+                                      onSelectSourceItem:
+                                          _handleSelectSourceItem,
                                       readingMode: _readingMode,
                                       floatingStampsOpen: _floatingStampsOpen,
                                       onPinStamps: () => setState(
@@ -1207,6 +1340,10 @@ class _MainBody extends StatelessWidget {
     required this.agentPanelOpen,
     required this.agentPanelSource,
     required this.onCloseAgentPanel,
+    this.onAgentAsk,
+    this.onAgentSourceTap,
+    this.onInsertAgentSuggestion,
+    this.onSelectSourceItem,
     required this.readingMode,
     required this.floatingStampsOpen,
     required this.onPinStamps,
@@ -1217,6 +1354,10 @@ class _MainBody extends StatelessWidget {
   final bool agentPanelOpen;
   final AgentPanelSource agentPanelSource;
   final VoidCallback onCloseAgentPanel;
+  final ValueChanged<String>? onAgentAsk;
+  final ValueChanged<AgentSource>? onAgentSourceTap;
+  final ValueChanged<AgentAnswer>? onInsertAgentSuggestion;
+  final ValueChanged<SourceItem>? onSelectSourceItem;
   final bool readingMode;
   final bool floatingStampsOpen;
   final VoidCallback onPinStamps;
@@ -1349,6 +1490,22 @@ class _MainBody extends StatelessWidget {
         state is DocumentLoadSuccess &&
         inputState.hideUi == .visible;
 
+    final Widget? sourcesView = showAgentPanel && onSelectSourceItem != null
+        ? BlocBuilder<DocumentBloc, DocumentState>(
+            builder: (context, docState) {
+              if (docState is! DocumentLoadSuccess) {
+                return const SizedBox.shrink();
+              }
+              return SourcesHubView.fromNoteData(
+                data: docState.data,
+                currentPage: docState.page,
+                currentPageName: docState.pageName,
+                onSelectSource: onSelectSourceItem!,
+              );
+            },
+          )
+        : null;
+
     if (readingMode && state is DocumentLoadSuccess) {
       final pageTitle = state.pageName.trim().isNotEmpty
           ? state.pageName
@@ -1357,6 +1514,10 @@ class _MainBody extends StatelessWidget {
         isOpen: showAgentPanel,
         source: agentPanelSource,
         onCollapse: onCloseAgentPanel,
+        onAsk: onAgentAsk,
+        onSourceTap: onAgentSourceTap,
+        onInsert: onInsertAgentSuggestion,
+        sourcesView: sourcesView,
         child: ReadingModeView.fromPage(title: pageTitle, page: state.page),
       );
     }
@@ -1365,6 +1526,10 @@ class _MainBody extends StatelessWidget {
       isOpen: showAgentPanel,
       source: agentPanelSource,
       onCollapse: onCloseAgentPanel,
+      onAsk: onAgentAsk,
+      onSourceTap: onAgentSourceTap,
+      onInsert: onInsertAgentSuggestion,
+      sourcesView: sourcesView,
       child: Stack(
         children: [
           MainViewViewport(
@@ -1635,32 +1800,16 @@ class _PagedModePageCounterPillState extends State<PagedModePageCounterPill>
     super.dispose();
   }
 
-  void _addPageAndPan(BuildContext context) {
-    if (_addPageDebouncing) return;
+  void _panToArea(BuildContext context, Area targetArea) {
     final bloc = context.read<DocumentBloc>();
-    final liveState = bloc.state;
-    if (liveState is! DocumentLoadSuccess) return;
-    if (!PaperSettings.isPagedMode(liveState.page)) return;
-
-    _addPageDebouncing = true;
-    _addPageDebounceTimer?.cancel();
-    _addPageDebounceTimer = Timer(_addPageDebounce, () {
-      _addPageDebouncing = false;
-    });
-
     final transformCubit = context.read<TransformCubit>();
     final controller = context.read<EditorController>();
     final viewportSize =
         controller.rendererCubit.state.cameraViewport.viewportSize ??
         MediaQuery.sizeOf(context);
-    final nextArea = PaperSettings.createNextPagedArea(liveState.page.areas);
-    bloc.add(
-      AreasCreated([AreaPreset(page: liveState.pageName, area: nextArea)]),
-    );
-
     final startPos = transformCubit.state.position;
     final targetPos = computePagedTargetCameraPosition(
-      targetArea: nextArea,
+      targetArea: targetArea,
       transform: transformCubit.state,
       viewportSize: viewportSize,
     );
@@ -1679,6 +1828,26 @@ class _PagedModePageCounterPillState extends State<PagedModePageCounterPill>
         );
       }),
     );
+  }
+
+  void _addPageAndPan(BuildContext context) {
+    if (_addPageDebouncing) return;
+    final bloc = context.read<DocumentBloc>();
+    final liveState = bloc.state;
+    if (liveState is! DocumentLoadSuccess) return;
+    if (!PaperSettings.isPagedMode(liveState.page)) return;
+
+    _addPageDebouncing = true;
+    _addPageDebounceTimer?.cancel();
+    _addPageDebounceTimer = Timer(_addPageDebounce, () {
+      _addPageDebouncing = false;
+    });
+
+    final nextArea = PaperSettings.createNextPagedArea(liveState.page.areas);
+    bloc.add(
+      AreasCreated([AreaPreset(page: liveState.pageName, area: nextArea)]),
+    );
+    _panToArea(context, nextArea);
   }
 
   @override
@@ -1721,12 +1890,36 @@ class _PagedModePageCounterPillState extends State<PagedModePageCounterPill>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      '$currentPage / ${pagedAreas.length}',
-                      key: const Key('paged-page-counter-label'),
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: noteColors.textPrimary,
-                        fontWeight: FontWeight.w600,
+                    Tooltip(
+                      message: 'Менеджер страниц',
+                      child: InkWell(
+                        key: const Key('paged-page-counter-open-manager'),
+                        borderRadius: BorderRadius.circular(kRadiusChip),
+                        onTap: () {
+                          final bloc = context.read<DocumentBloc>();
+                          unawaited(
+                            showPagedManagerSheet(
+                              context,
+                              bloc: bloc,
+                              onJumpToPage: (area) => _panToArea(context, area),
+                            ),
+                          );
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: kSpace1,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            '$currentPage / ${pagedAreas.length}',
+                            key: const Key('paged-page-counter-label'),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: noteColors.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
                       ),
                     ),
                     if (editable) ...[

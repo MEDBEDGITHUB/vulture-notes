@@ -1,3 +1,5 @@
+import 'dart:ui' show Rect;
+
 import 'package:flutter/foundation.dart';
 
 /// Citation pointing to a page and short quote from the notebook.
@@ -5,8 +7,19 @@ import 'package:flutter/foundation.dart';
 class AgentSource {
   final int pageNumber;
   final String quote;
+  final String? pageName;
+  final String? elementId;
+  final String? areaName;
+  final Rect? bounds;
 
-  const AgentSource({required this.pageNumber, required this.quote});
+  const AgentSource({
+    required this.pageNumber,
+    required this.quote,
+    this.pageName,
+    this.elementId,
+    this.areaName,
+    this.bounds,
+  });
 
   bool get isValid => pageNumber > 0 && quote.trim().isNotEmpty;
 
@@ -17,11 +30,16 @@ class AgentSource {
     if (identical(this, other)) return true;
     return other is AgentSource &&
         other.pageNumber == pageNumber &&
-        other.quote == quote;
+        other.quote == quote &&
+        other.pageName == pageName &&
+        other.elementId == elementId &&
+        other.areaName == areaName &&
+        other.bounds == bounds;
   }
 
   @override
-  int get hashCode => Object.hash(pageNumber, quote);
+  int get hashCode =>
+      Object.hash(pageNumber, quote, pageName, elementId, areaName, bounds);
 }
 
 /// A single answer produced by an [AgentPanelSource].
@@ -66,14 +84,16 @@ class AgentPanelState {
   final bool isLoading;
   final int readingPageCount;
   final List<AgentAnswer> answers;
+  final String? emptyMessage;
 
   const AgentPanelState({
     this.isLoading = false,
     this.readingPageCount = 0,
     this.answers = const [],
+    this.emptyMessage,
   });
 
-  const AgentPanelState.empty()
+  const AgentPanelState.empty({this.emptyMessage})
     : isLoading = false,
       readingPageCount = 0,
       answers = const [];
@@ -81,11 +101,13 @@ class AgentPanelState {
   const AgentPanelState.loading({required int pageCount})
     : isLoading = true,
       readingPageCount = pageCount,
-      answers = const [];
+      answers = const [],
+      emptyMessage = null;
 
   const AgentPanelState.ready(this.answers)
     : isLoading = false,
-      readingPageCount = 0;
+      readingPageCount = 0,
+      emptyMessage = null;
 
   String get readingStatusLine =>
       'reading $readingPageCount ${readingPageCount == 1 ? 'page' : 'pages'}';
@@ -110,8 +132,7 @@ class StubAgentPanelSource extends AgentPanelSource {
           'more collisions exceed the activation energy.',
       source: AgentSource(
         pageNumber: 12,
-        quote:
-            'At 30 °C the measured rate constant reached 2.1× the 20 °C baseline.',
+        quote: 'At 30 °C the measured rate constant reached 2.1× the 20 °C baseline.',
       ),
     ),
     AgentAnswer(
@@ -136,8 +157,7 @@ class StubAgentPanelSource extends AgentPanelSource {
           'endpoint indicator differed.',
       source: AgentSource(
         pageNumber: 9,
-        quote:
-            'Prepared 0.1 M phosphate buffer, pH 7.2, shared across runs A and B.',
+        quote: 'Prepared 0.1 M phosphate buffer, pH 7.2, shared across runs A and B.',
       ),
     ),
   ];

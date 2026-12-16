@@ -39,6 +39,7 @@ import 'package:barcode/barcode.dart' hide BarcodeType;
 
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../actions/paste.dart';
 import '../actions/select.dart';
@@ -46,9 +47,12 @@ import '../actions/full_screen.dart';
 import '../api/save.dart';
 import '../cubits/editor_controller.dart';
 import '../dialogs/import/camera.dart';
+import '../dialogs/import/scan_dialog.dart';
 import '../models/eraser_filter.dart';
 import '../models/label.dart';
+import '../models/paper_settings.dart';
 import '../models/viewport.dart';
+import '../services/scan_session.dart';
 import '../renderers/cursors/eraser.dart';
 import '../renderers/cursors/label.dart';
 import '../renderers/renderer.dart';

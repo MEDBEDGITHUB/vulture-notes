@@ -11,6 +11,8 @@ const double kAgentPanelWidth = 360.0;
 const String _kEmptyStateText =
     'Reads your notebook and answers with page sources.';
 
+enum AgentPanelTab { reader, sources }
+
 /// Hosts [child] alongside a collapsible right-hand [AgentPanel].
 ///
 /// The panel sits beside [child] in a [Row] rather than floating over it, so
@@ -22,6 +24,10 @@ class AgentPanelHost extends StatelessWidget {
   final VoidCallback onCollapse;
   final ValueChanged<AgentAnswer>? onInsert;
   final ValueChanged<AgentAnswer>? onDismiss;
+  final ValueChanged<String>? onAsk;
+  final ValueChanged<AgentSource>? onSourceTap;
+  final Widget? sourcesView;
+  final AgentPanelTab initialTab;
   final String title;
 
   const AgentPanelHost({
@@ -32,6 +38,10 @@ class AgentPanelHost extends StatelessWidget {
     required this.onCollapse,
     this.onInsert,
     this.onDismiss,
+    this.onAsk,
+    this.onSourceTap,
+    this.sourcesView,
+    this.initialTab = AgentPanelTab.reader,
     this.title = 'Reader',
   });
 
@@ -48,6 +58,10 @@ class AgentPanelHost extends StatelessWidget {
             onCollapse: onCollapse,
             onInsert: onInsert,
             onDismiss: onDismiss,
+            onAsk: onAsk,
+            onSourceTap: onSourceTap,
+            sourcesView: sourcesView,
+            initialTab: initialTab,
             title: title,
           ),
       ],
@@ -64,6 +78,10 @@ class AgentPanel extends StatefulWidget {
   final VoidCallback onCollapse;
   final ValueChanged<AgentAnswer>? onInsert;
   final ValueChanged<AgentAnswer>? onDismiss;
+  final ValueChanged<String>? onAsk;
+  final ValueChanged<AgentSource>? onSourceTap;
+  final Widget? sourcesView;
+  final AgentPanelTab initialTab;
   final String title;
 
   const AgentPanel({
@@ -72,6 +90,10 @@ class AgentPanel extends StatefulWidget {
     required this.onCollapse,
     this.onInsert,
     this.onDismiss,
+    this.onAsk,
+    this.onSourceTap,
+    this.sourcesView,
+    this.initialTab = AgentPanelTab.reader,
     this.title = 'Reader',
   });
 
@@ -81,12 +103,40 @@ class AgentPanel extends StatefulWidget {
 
 class _AgentPanelState extends State<AgentPanel> {
   final Set<String> _dismissedSuggestionIds = <String>{};
+  final TextEditingController _queryController = TextEditingController();
+  late AgentPanelTab _activeTab;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeTab = widget.sourcesView == null
+        ? AgentPanelTab.reader
+        : widget.initialTab;
+  }
+
+  @override
+  void didUpdateWidget(covariant AgentPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sourcesView == null && _activeTab == AgentPanelTab.sources) {
+      _activeTab = AgentPanelTab.reader;
+    }
+  }
+
+  @override
+  void dispose() {
+    _queryController.dispose();
+    super.dispose();
+  }
 
   void _handleDismiss(AgentAnswer answer) {
     setState(() {
       _dismissedSuggestionIds.add(answer.id);
     });
     widget.onDismiss?.call(answer);
+  }
+
+  void _submitQuery() {
+    widget.onAsk?.call(_queryController.text);
   }
 
   @override
@@ -112,13 +162,19 @@ class _AgentPanelState extends State<AgentPanel> {
               children: [
                 _buildHeader(noteColors),
                 Divider(height: 1, thickness: 1, color: noteColors.border),
-                Expanded(
-                  child: ValueListenableBuilder<AgentPanelState>(
-                    valueListenable: widget.source.state,
-                    builder: (context, panelState, _) =>
-                        _buildBody(panelState, noteColors),
+                if (_activeTab == AgentPanelTab.sources &&
+                    widget.sourcesView != null)
+                  Expanded(child: widget.sourcesView!)
+                else ...[
+                  if (widget.onAsk != null) _buildQueryBar(noteColors),
+                  Expanded(
+                    child: ValueListenableBuilder<AgentPanelState>(
+                      valueListenable: widget.source.state,
+                      builder: (context, panelState, _) =>
+                          _buildBody(panelState, noteColors),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -128,24 +184,66 @@ class _AgentPanelState extends State<AgentPanel> {
   }
 
   Widget _buildHeader(NoteColors noteColors) {
+    final hasSourcesTab = widget.sourcesView != null;
+    final isRu =
+        Localizations.maybeLocaleOf(context)?.languageCode.toLowerCase() ==
+        'ru';
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         textDirection: TextDirection.ltr,
         children: [
-          Expanded(
-            child: Text(
-              widget.title,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-                color: noteColors.textPrimary,
+          if (hasSourcesTab)
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: noteColors.surfaceSunken,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: noteColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Expanded(
+                      child: _PanelTabChip(
+                        key: const Key('agent-panel-tab-reader'),
+                        label: widget.title,
+                        selected: _activeTab == AgentPanelTab.reader,
+                        noteColors: noteColors,
+                        onTap: () =>
+                            setState(() => _activeTab = AgentPanelTab.reader),
+                      ),
+                    ),
+                    Expanded(
+                      child: _PanelTabChip(
+                        key: const Key('agent-panel-tab-sources'),
+                        label: isRu ? 'Источники' : 'Sources',
+                        selected: _activeTab == AgentPanelTab.sources,
+                        noteColors: noteColors,
+                        onTap: () =>
+                            setState(() => _activeTab = AgentPanelTab.sources),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            )
+          else
+            Expanded(
+              child: Text(
+                widget.title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  height: 1.3,
+                  color: noteColors.textPrimary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
+          const SizedBox(width: 8),
           IconButton(
             key: const Key('agent-panel-collapse'),
             onPressed: widget.onCollapse,
@@ -157,6 +255,69 @@ class _AgentPanelState extends State<AgentPanel> {
             ),
             constraints: const BoxConstraints.tightFor(width: 32, height: 32),
             padding: EdgeInsets.zero,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQueryBar(NoteColors noteColors) {
+    final isRu =
+        Localizations.maybeLocaleOf(context)?.languageCode.toLowerCase() ==
+        'ru';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: noteColors.border)),
+      ),
+      child: Row(
+        textDirection: TextDirection.ltr,
+        children: [
+          Expanded(
+            child: TextField(
+              key: const Key('agent-panel-query-input'),
+              controller: _queryController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _submitQuery(),
+              style: TextStyle(fontSize: 13, color: noteColors.textPrimary),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: isRu
+                    ? 'Спросить по конспекту…'
+                    : 'Ask about this notebook…',
+                hintStyle: TextStyle(
+                  fontSize: 13,
+                  color: noteColors.textTertiary,
+                ),
+                filled: true,
+                fillColor: noteColors.surfaceSunken,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: noteColors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: noteColors.accent),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          IconButton(
+            key: const Key('agent-panel-query-submit'),
+            onPressed: _submitQuery,
+            tooltip: isRu ? 'Найти' : 'Ask',
+            constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+            padding: EdgeInsets.zero,
+            icon: PhosphorIcon(
+              PhosphorIconsLight.arrowRight,
+              size: 18,
+              color: noteColors.accent,
+            ),
           ),
         ],
       ),
@@ -189,7 +350,7 @@ class _AgentPanelState extends State<AgentPanel> {
       return Padding(
         padding: const EdgeInsets.all(16),
         child: Text(
-          _kEmptyStateText,
+          panelState.emptyMessage ?? _kEmptyStateText,
           key: const Key('agent-panel-empty-state'),
           style: TextStyle(
             fontSize: 14,
@@ -217,6 +378,7 @@ class _AgentPanelState extends State<AgentPanel> {
           answer: answer,
           noteColors: noteColors,
           showSuggestion: showSuggestion,
+          onSourceTap: widget.onSourceTap,
           onInsert: widget.onInsert == null
               ? null
               : () => widget.onInsert!(answer),
@@ -227,10 +389,53 @@ class _AgentPanelState extends State<AgentPanel> {
   }
 }
 
+class _PanelTabChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final NoteColors noteColors;
+  final VoidCallback onTap;
+
+  const _PanelTabChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.noteColors,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? noteColors.surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          border: selected ? Border.all(color: noteColors.border) : null,
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? noteColors.textPrimary : noteColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AgentAnswerTile extends StatelessWidget {
   final AgentAnswer answer;
   final NoteColors noteColors;
   final bool showSuggestion;
+  final ValueChanged<AgentSource>? onSourceTap;
   final VoidCallback? onInsert;
   final VoidCallback onDismiss;
 
@@ -238,6 +443,7 @@ class _AgentAnswerTile extends StatelessWidget {
     required this.answer,
     required this.noteColors,
     required this.showSuggestion,
+    this.onSourceTap,
     required this.onInsert,
     required this.onDismiss,
   });
@@ -249,6 +455,19 @@ class _AgentAnswerTile extends StatelessWidget {
     if (source == null || !source.isValid) {
       return const SizedBox.shrink();
     }
+
+    final citationText = Text(
+      source.formatted,
+      style: TextStyle(
+        fontSize: 12,
+        height: 1.3,
+        color: noteColors.accent,
+        decoration: onSourceTap != null ? TextDecoration.underline : null,
+        decorationColor: noteColors.accent,
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -262,12 +481,18 @@ class _AgentAnswerTile extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          source.formatted,
-          style: TextStyle(fontSize: 12, height: 1.3, color: noteColors.accent),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
+        if (onSourceTap != null)
+          InkWell(
+            key: Key('agent-source-link-${answer.id}'),
+            onTap: () => onSourceTap!(source),
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: citationText,
+            ),
+          )
+        else
+          citationText,
         if (showSuggestion) ...[
           const SizedBox(height: 12),
           _SuggestionCard(
