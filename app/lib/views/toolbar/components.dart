@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:butterfly/api/file_system.dart';
+import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/dialogs/packs/bundled.dart';
 import 'package:butterfly/dialogs/packs/components.dart';
 import 'package:butterfly/handlers/handler.dart';
@@ -247,12 +249,25 @@ Future<StampTool?> showStampPickerPopover(
   required StampTool currentTool,
   required ValueChanged<StampTool> onSelected,
   VoidCallback? onPin,
+  VoidCallback? onExitTapeMode,
 }) {
   ButterflyFileSystem? fileSystem;
   try {
     fileSystem = context.read<ButterflyFileSystem>();
   } catch (_) {
     fileSystem = null;
+  }
+  DocumentBloc? documentBloc;
+  try {
+    documentBloc = context.read<DocumentBloc>();
+  } catch (_) {
+    documentBloc = null;
+  }
+  EditorController? editorController;
+  try {
+    editorController = context.read<EditorController>();
+  } catch (_) {
+    editorController = null;
   }
   return showDialog<StampTool>(
     context: context,
@@ -264,12 +279,25 @@ Future<StampTool?> showStampPickerPopover(
       child: StampPickerPopover(
         currentTool: currentTool,
         fileSystem: fileSystem,
+        documentBloc: documentBloc,
+        editorController: editorController,
+        onExitTapeMode: onExitTapeMode,
         onPin: onPin == null
             ? null
             : () {
                 Navigator.of(dialogContext).pop();
                 onPin();
               },
+        onLabelInserted: () {
+          if (Navigator.of(dialogContext).canPop()) {
+            Navigator.of(dialogContext).pop();
+          }
+        },
+        onLabelArmed: (_) {
+          if (Navigator.of(dialogContext).canPop()) {
+            Navigator.of(dialogContext).pop();
+          }
+        },
         onSelected: (updatedTool) {
           onSelected(updatedTool);
           Navigator.of(dialogContext).pop(updatedTool);
@@ -367,6 +395,11 @@ class StampPickerPopover extends StatelessWidget {
   final ValueChanged<StampTool> onSelected;
   final VoidCallback? onPin;
   final ButterflyFileSystem? fileSystem;
+  final DocumentBloc? documentBloc;
+  final EditorController? editorController;
+  final VoidCallback? onExitTapeMode;
+  final VoidCallback? onLabelInserted;
+  final ValueChanged<String>? onLabelArmed;
 
   const StampPickerPopover({
     super.key,
@@ -374,6 +407,11 @@ class StampPickerPopover extends StatelessWidget {
     required this.onSelected,
     this.onPin,
     this.fileSystem,
+    this.documentBloc,
+    this.editorController,
+    this.onExitTapeMode,
+    this.onLabelInserted,
+    this.onLabelArmed,
   });
 
   @override
@@ -432,6 +470,10 @@ class StampPickerPopover extends StatelessWidget {
                           width: 28,
                           height: 28,
                         ),
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(28, 28),
+                        ),
                         padding: EdgeInsets.zero,
                         icon: PhosphorIcon(
                           PhosphorIconsLight.pushPin,
@@ -448,6 +490,10 @@ class StampPickerPopover extends StatelessWidget {
                         constraints: const BoxConstraints.tightFor(
                           width: 28,
                           height: 28,
+                        ),
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(28, 28),
                         ),
                         padding: EdgeInsets.zero,
                         icon: PhosphorIcon(
@@ -466,6 +512,11 @@ class StampPickerPopover extends StatelessWidget {
                   currentTool: currentTool,
                   onSelected: onSelected,
                   fileSystem: fileSystem,
+                  documentBloc: documentBloc,
+                  editorController: editorController,
+                  onExitTapeMode: onExitTapeMode,
+                  onLabelInserted: onLabelInserted,
+                  onLabelArmed: onLabelArmed,
                   crossAxisCount: 4,
                   gridPadding: 8,
                   tileIconSize: 28,
@@ -498,6 +549,7 @@ class FloatingStampsPanel extends StatefulWidget {
   final StampTool currentTool;
   final ValueChanged<StampTool> onSelected;
   final VoidCallback onClose;
+  final VoidCallback? onExitTapeMode;
   final ButterflyFileSystem? fileSystem;
   final Offset initialPosition;
   final String? initialPack;
@@ -507,6 +559,7 @@ class FloatingStampsPanel extends StatefulWidget {
     required this.currentTool,
     required this.onSelected,
     required this.onClose,
+    this.onExitTapeMode,
     this.fileSystem,
     this.initialPosition = const Offset(16, 80),
     this.initialPack,
@@ -640,12 +693,20 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
                                 behavior: HitTestBehavior.opaque,
                                 onPanUpdate: (details) {
                                   setState(() {
+                                    final currentLeft = _position.dx.clamp(
+                                      minLeft,
+                                      maxLeft,
+                                    );
+                                    final currentTop = _position.dy.clamp(
+                                      minTop,
+                                      maxTop,
+                                    );
                                     _position = Offset(
-                                      (clampedLeft + details.delta.dx).clamp(
+                                      (currentLeft + details.delta.dx).clamp(
                                         minLeft,
                                         maxLeft,
                                       ),
-                                      (clampedTop + details.delta.dy).clamp(
+                                      (currentTop + details.delta.dy).clamp(
                                         minTop,
                                         maxTop,
                                       ),
@@ -694,6 +755,11 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
                                               width: 24,
                                               height: 24,
                                             ),
+                                        style: IconButton.styleFrom(
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          minimumSize: const Size(24, 24),
+                                        ),
                                         padding: EdgeInsets.zero,
                                         icon: PhosphorIcon(
                                           PhosphorIconsLight.arrowsInSimple,
@@ -713,6 +779,11 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
                                               width: 24,
                                               height: 24,
                                             ),
+                                        style: IconButton.styleFrom(
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          minimumSize: const Size(24, 24),
+                                        ),
                                         padding: EdgeInsets.zero,
                                         icon: PhosphorIcon(
                                           PhosphorIconsLight.x,
@@ -735,6 +806,7 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
                               child: _StampPickerBody(
                                 currentTool: widget.currentTool,
                                 onSelected: widget.onSelected,
+                                onExitTapeMode: widget.onExitTapeMode,
                                 fileSystem: widget.fileSystem,
                                 componentsFuture: _componentsFuture,
                                 selectedPack: _selectedPack,
@@ -761,27 +833,43 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
                               key: const Key('floating-stamps-resize-handle'),
                               behavior: HitTestBehavior.opaque,
                               onPanUpdate: (details) {
+                                final currentLeft = _position.dx.clamp(
+                                  minLeft,
+                                  maxLeft,
+                                );
+                                final currentTop = _position.dy.clamp(
+                                  minTop,
+                                  maxTop,
+                                );
                                 final maxAllowedWidth = math.max(
                                   FloatingStampsPanel.minWidth,
                                   math.min(
                                     FloatingStampsPanel.maxWidth,
-                                    maxWidth - clampedLeft - 8.0,
+                                    maxWidth - currentLeft - 8.0,
                                   ),
                                 );
                                 final maxAllowedHeight = math.max(
                                   FloatingStampsPanel.minHeight,
                                   math.min(
                                     FloatingStampsPanel.maxHeight,
-                                    maxHeight - clampedTop - 8.0,
+                                    maxHeight - currentTop - 8.0,
                                   ),
                                 );
                                 setState(() {
+                                  final currentWidth = _size.width.clamp(
+                                    FloatingStampsPanel.minWidth,
+                                    maxAllowedWidth,
+                                  );
+                                  final currentHeight = _size.height.clamp(
+                                    FloatingStampsPanel.minHeight,
+                                    maxAllowedHeight,
+                                  );
                                   _size = Size(
-                                    (panelWidth + details.delta.dx).clamp(
+                                    (currentWidth + details.delta.dx).clamp(
                                       FloatingStampsPanel.minWidth,
                                       maxAllowedWidth,
                                     ),
-                                    (panelHeight + details.delta.dy).clamp(
+                                    (currentHeight + details.delta.dy).clamp(
                                       FloatingStampsPanel.minHeight,
                                       maxAllowedHeight,
                                     ),
@@ -789,8 +877,8 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
                                 });
                               },
                               child: SizedBox(
-                                width: 18,
-                                height: 18,
+                                width: 22,
+                                height: 22,
                                 child: CustomPaint(
                                   painter: _ResizeHandlePainter(
                                     colors.textTertiary,
@@ -862,12 +950,20 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
                         behavior: HitTestBehavior.opaque,
                         onPanUpdate: (details) {
                           setState(() {
+                            final currentLeft = _position.dx.clamp(
+                              minLeft,
+                              maxLeft,
+                            );
+                            final currentTop = _position.dy.clamp(
+                              minTop,
+                              maxTop,
+                            );
                             _position = Offset(
-                              (clampedLeft + details.delta.dx).clamp(
+                              (currentLeft + details.delta.dx).clamp(
                                 minLeft,
                                 maxLeft,
                               ),
-                              (clampedTop + details.delta.dy).clamp(
+                              (currentTop + details.delta.dy).clamp(
                                 minTop,
                                 maxTop,
                               ),
@@ -966,11 +1062,15 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
                                       ),
                                       child: InkWell(
                                         borderRadius: BorderRadius.circular(8),
-                                        onTap: () => widget.onSelected(
-                                          widget.currentTool.copyWith(
-                                            component: named,
-                                          ),
-                                        ),
+                                        onTap: () {
+                                          PendingQuickLabelController.instance
+                                              .clear();
+                                          widget.onSelected(
+                                            widget.currentTool.copyWith(
+                                              component: named,
+                                            ),
+                                          );
+                                        },
                                         child: SizedBox(
                                           width: 34,
                                           height: 34,
@@ -1011,6 +1111,10 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
                               width: 28,
                               height: 24,
                             ),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              minimumSize: const Size(28, 24),
+                            ),
                             padding: EdgeInsets.zero,
                             icon: PhosphorIcon(
                               PhosphorIconsLight.arrowsOutSimple,
@@ -1025,6 +1129,10 @@ class _FloatingStampsPanelState extends State<FloatingStampsPanel> {
                             constraints: const BoxConstraints.tightFor(
                               width: 28,
                               height: 24,
+                            ),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              minimumSize: const Size(28, 24),
                             ),
                             padding: EdgeInsets.zero,
                             icon: PhosphorIcon(
@@ -1080,6 +1188,11 @@ class _StampPickerBody extends StatefulWidget {
   final StampTool currentTool;
   final ValueChanged<StampTool> onSelected;
   final ButterflyFileSystem? fileSystem;
+  final DocumentBloc? documentBloc;
+  final EditorController? editorController;
+  final VoidCallback? onExitTapeMode;
+  final VoidCallback? onLabelInserted;
+  final ValueChanged<String>? onLabelArmed;
   final Future<List<PackItem<ButterflyComponent>>>? componentsFuture;
   final String? selectedPack;
   final ValueChanged<String>? onPackChanged;
@@ -1094,6 +1207,11 @@ class _StampPickerBody extends StatefulWidget {
     required this.currentTool,
     required this.onSelected,
     this.fileSystem,
+    this.documentBloc,
+    this.editorController,
+    this.onExitTapeMode,
+    this.onLabelInserted,
+    this.onLabelArmed,
     this.componentsFuture,
     this.selectedPack,
     this.onPackChanged,
@@ -1311,6 +1429,10 @@ class _StampPickerBodyState extends State<_StampPickerBody> {
                             child: InkWell(
                               borderRadius: BorderRadius.circular(999),
                               onTap: () {
+                                if (activePack != entry.key &&
+                                    _searchController.text.isNotEmpty) {
+                                  _searchController.clear();
+                                }
                                 setState(() => _localSelectedPack = entry.key);
                                 widget.onPackChanged?.call(entry.key);
                               },
@@ -1398,7 +1520,16 @@ class _StampPickerBodyState extends State<_StampPickerBody> {
                 ),
                 if (isLabelsTab) ...[
                   Divider(height: 1, thickness: 1, color: colors.border),
-                  Expanded(child: QuickLabelsBar(compact: widget.compact)),
+                  Expanded(
+                    child: QuickLabelsBar(
+                      documentBloc: widget.documentBloc,
+                      editorController: widget.editorController,
+                      onExitTapeMode: widget.onExitTapeMode,
+                      onLabelInserted: widget.onLabelInserted,
+                      onLabelArmed: widget.onLabelArmed,
+                      compact: widget.compact,
+                    ),
+                  ),
                 ] else ...[
                   Padding(
                     padding: EdgeInsets.fromLTRB(
@@ -1532,11 +1663,15 @@ class _StampPickerBodyState extends State<_StampPickerBody> {
                                     ),
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(8),
-                                      onTap: () => widget.onSelected(
-                                        widget.currentTool.copyWith(
-                                          component: named,
-                                        ),
-                                      ),
+                                      onTap: () {
+                                        PendingQuickLabelController.instance
+                                            .clear();
+                                        widget.onSelected(
+                                          widget.currentTool.copyWith(
+                                            component: named,
+                                          ),
+                                        );
+                                      },
                                       onLongPress: () =>
                                           PinnedStampsStore.toggle(pinKey),
                                       child: SizedBox(
@@ -1611,9 +1746,14 @@ class _StampPickerBodyState extends State<_StampPickerBody> {
                                 selected: isSelected,
                                 pinned: isPinned,
                                 colors: colors,
-                                onTap: () => widget.onSelected(
-                                  widget.currentTool.copyWith(component: named),
-                                ),
+                                onTap: () {
+                                  PendingQuickLabelController.instance.clear();
+                                  widget.onSelected(
+                                    widget.currentTool.copyWith(
+                                      component: named,
+                                    ),
+                                  );
+                                },
                                 onTogglePin: () =>
                                     PinnedStampsStore.toggle(pinKey),
                               );

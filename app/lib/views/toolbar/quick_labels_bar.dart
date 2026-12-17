@@ -86,15 +86,21 @@ TextElement createQuickLabelElement({
 /// canvas center (or next to the last placed stamp) via [DocumentBloc].
 class QuickLabelsBar extends StatefulWidget {
   final DocumentBloc? documentBloc;
+  final EditorController? editorController;
   final ValueChanged<TextElement>? onLabelCreated;
   final VoidCallback? onLabelInserted;
+  final ValueChanged<String>? onLabelArmed;
+  final VoidCallback? onExitTapeMode;
   final bool compact;
 
   const QuickLabelsBar({
     super.key,
     this.documentBloc,
+    this.editorController,
     this.onLabelCreated,
     this.onLabelInserted,
+    this.onLabelArmed,
+    this.onExitTapeMode,
     this.compact = false,
   });
 
@@ -116,28 +122,36 @@ class _QuickLabelsBarState extends State<QuickLabelsBar> {
 
   Offset _resolveInsertionPosition(BuildContext context, DocumentBloc? bloc) {
     final step = _insertCount % 4;
-    final lastStamp = StampSnapController.instance.lastPlacedStampCenter;
-    Offset rawPos;
-    if (lastStamp != null) {
-      rawPos = lastStamp + Offset(24.0 + step * 20.0, -16.0);
-    } else {
-      final viewportSize =
-          MediaQuery.maybeSizeOf(context) ?? const Size(800, 600);
-      final screenCenter = Offset(
-        viewportSize.width / 2,
-        viewportSize.height / 2,
-      );
-      Offset canvasCenter = screenCenter;
-      if (bloc != null) {
-        try {
-          canvasCenter = bloc.editorController.transformCubit.state
-              .localToGlobal(screenCenter);
-        } catch (_) {
-          canvasCenter = screenCenter;
-        }
+    final controller = _resolveEditorController(context);
+    final viewportSize =
+        controller?.rendererCubit.state.cameraViewport.viewportSize ??
+        MediaQuery.maybeSizeOf(context) ??
+        const Size(800, 600);
+    final screenCenter = Offset(
+      viewportSize.width / 2,
+      viewportSize.height / 2,
+    );
+    Offset canvasCenter = screenCenter;
+    Rect? visibleRect;
+    final transform =
+        controller?.transformCubit.state ??
+        bloc?.editorController.transformCubit.state;
+    if (transform != null) {
+      try {
+        canvasCenter = transform.localToGlobal(screenCenter);
+        visibleRect = transform.localToGlobalRect(Offset.zero & viewportSize);
+      } catch (_) {
+        canvasCenter = screenCenter;
       }
-      rawPos = canvasCenter + Offset(step * 24.0, 0);
     }
+
+    final lastStamp = StampSnapController.instance.lastPlacedStampCenter;
+    final useLastStamp =
+        lastStamp != null &&
+        (visibleRect == null || visibleRect.contains(lastStamp));
+    final Offset rawPos = useLastStamp
+        ? lastStamp + Offset(24.0 + step * 20.0, -16.0)
+        : canvasCenter + Offset(step * 24.0, 0);
     return StampSnapController.instance.snapEnabled.value
         ? snapStampOffset(rawPos)
         : rawPos;
@@ -169,9 +183,18 @@ class _QuickLabelsBarState extends State<QuickLabelsBar> {
   }
 
   EditorController? _resolveEditorController(BuildContext context) {
+    if (widget.editorController != null) return widget.editorController;
     try {
       return context.read<EditorController>();
     } catch (_) {
+      final bloc = widget.documentBloc;
+      if (bloc != null) {
+        try {
+          return bloc.editorController;
+        } catch (_) {
+          return null;
+        }
+      }
       return null;
     }
   }
@@ -180,7 +203,16 @@ class _QuickLabelsBarState extends State<QuickLabelsBar> {
     final bloc = _resolveBloc(context);
     final controller = _resolveEditorController(context);
     if (bloc == null || controller == null || bloc.isClosed) return;
-    if (controller.toolCubit.state.handler is StampHandler) return;
+    if (controller.toolCubit.state.handler is StampHandler) {
+      if (controller.toolCubit.state.temporaryHandler != null) {
+        controller.toolCubit.resetTemporaryHandler(
+          bloc,
+          true,
+          controller.rendererCubit,
+        );
+      }
+      return;
+    }
     final state = bloc.state;
     if (state is! DocumentLoadSuccess) return;
     final tools = state.info.tools;
@@ -192,12 +224,14 @@ class _QuickLabelsBarState extends State<QuickLabelsBar> {
           controller,
           bloc,
           index: stampIndex,
+          handler: Handler.fromTool(tools[stampIndex]),
           context: context,
         ),
       );
     } else {
       final stampTool = StampTool(id: createUniqueId());
       bloc.add(ToolCreated(stampTool));
+      controller.toolCubit.resetSelection();
       unawaited(
         controller.toolCubit.changeTool(
           controller,
@@ -220,9 +254,11 @@ class _QuickLabelsBarState extends State<QuickLabelsBar> {
       pendingController.clear();
       return;
     }
+    widget.onExitTapeMode?.call();
     final colors = NoteColors.of(context);
     pendingController.arm(label, inkColor: colors.ink);
     _activateStampToolIfAvailable(context);
+    widget.onLabelArmed?.call(label);
   }
 
   @override

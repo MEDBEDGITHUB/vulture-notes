@@ -319,6 +319,7 @@ class _EditToolbarState extends State<EditToolbar> {
 
     // Mode / panel toggles hosted by ProjectPage
     if (slot == PillToolId.tape) {
+      PendingQuickLabelController.instance.clear();
       setState(() => _popoverOpen = false);
       widget.onToggleTapeMode?.call();
       return;
@@ -377,12 +378,19 @@ class _EditToolbarState extends State<EditToolbar> {
       if (stampIndex >= 0) {
         stampTool = tools[stampIndex] as StampTool;
         cubit.toolCubit.resetSelection();
-        await cubit.toolCubit.changeTool(
-          cubit,
-          bloc,
-          index: stampIndex,
-          context: context,
-        );
+        final alreadyActiveStamp =
+            cubit.toolCubit.state.index == stampIndex &&
+            cubit.toolCubit.state.temporaryHandler == null &&
+            cubit.toolCubit.state.handler is StampHandler;
+        if (!alreadyActiveStamp) {
+          await cubit.toolCubit.changeTool(
+            cubit,
+            bloc,
+            index: stampIndex,
+            handler: Handler.fromTool(stampTool),
+            context: context,
+          );
+        }
       } else {
         stampTool = _createDefaultToolForSlot(
           PillToolId.stamp,
@@ -405,13 +413,52 @@ class _EditToolbarState extends State<EditToolbar> {
       await showStampPickerPopover(
         context,
         currentTool: stampTool,
+        onExitTapeMode: widget.onExitTapeMode,
         onSelected: (updated) {
-          bloc.add(ToolsChanged([updated]));
+          PendingQuickLabelController.instance.clear();
+          widget.onExitTapeMode?.call();
+          final latestState = bloc.state;
+          final latestTools = latestState is DocumentLoadSuccess
+              ? latestState.info.tools
+              : tools;
+          final latestStampIndex = _findSlotIndex(
+            latestTools,
+            PillToolId.stamp,
+          );
+          final targetTool = latestStampIndex >= 0
+              ? (latestTools[latestStampIndex] as StampTool).copyWith(
+                  component: updated.component,
+                )
+              : updated;
+          bloc.add(ToolsChanged([targetTool]));
+          final effectiveIndex = latestStampIndex >= 0
+              ? latestStampIndex
+              : stampIndex;
+          final alreadyOnStamp =
+              cubit.toolCubit.state.index == effectiveIndex &&
+              cubit.toolCubit.state.temporaryHandler == null &&
+              cubit.toolCubit.state.handler is StampHandler;
+          if (alreadyOnStamp) {
+            (cubit.toolCubit.state.handler as StampHandler).data = targetTool;
+          } else {
+            cubit.toolCubit.resetSelection();
+            unawaited(
+              cubit.toolCubit.changeTool(
+                cubit,
+                bloc,
+                index: effectiveIndex,
+                handler: Handler.fromTool(targetTool),
+                context: context,
+              ),
+            );
+          }
         },
         onPin: widget.onPinStamps,
       );
       return;
     }
+
+    PendingQuickLabelController.instance.clear();
 
     if (currentSlot == slot) {
       if (_slotSupportsPopover(slot)) {
@@ -523,6 +570,7 @@ class _EditToolbarState extends State<EditToolbar> {
       }
     }
     if (updated != null) {
+      PendingQuickLabelController.instance.clear();
       widget.onExitTapeMode?.call();
       bloc.add(ToolsChanged([updated]));
       if (switchToIndex != null) {
@@ -585,6 +633,7 @@ class _EditToolbarState extends State<EditToolbar> {
       }
     }
     if (updated != null) {
+      PendingQuickLabelController.instance.clear();
       widget.onExitTapeMode?.call();
       bloc.add(ToolsChanged([updated]));
       if (switchToIndex != null) {
@@ -1426,6 +1475,7 @@ class _EditToolbarState extends State<EditToolbar> {
     required Color color,
     required double strokeWidth,
   }) async {
+    PendingQuickLabelController.instance.clear();
     widget.onExitTapeMode?.call();
     setState(() => _popoverOpen = false);
     final srgb = srgbFromColor(color).withValues(a: 255);

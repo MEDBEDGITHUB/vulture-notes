@@ -1817,37 +1817,17 @@ class _MainBody extends StatelessWidget {
         return FloatingStampsPanel(
           currentTool: currentStampTool,
           onClose: onCloseFloatingStamps,
+          onExitTapeMode: onExitTapeMode,
           onSelected: (updated) {
-            final bloc = context.read<DocumentBloc>();
-            final cubit = context.read<EditorController>();
-            final latestState = bloc.state;
-            if (latestState is! DocumentLoadSuccess) return;
-            final latestTools = latestState.info.tools;
-            final stampIndex = latestTools.indexWhere((t) => t is StampTool);
-            if (stampIndex >= 0) {
-              bloc.add(ToolsChanged([updated]));
-              if (cubit.toolCubit.state.index != stampIndex) {
-                cubit.toolCubit.resetSelection();
-                unawaited(
-                  cubit.toolCubit.changeTool(
-                    cubit,
-                    bloc,
-                    index: stampIndex,
-                    context: context,
-                  ),
-                );
-              }
-            } else {
-              bloc.add(ToolCreated(updated));
-              unawaited(
-                cubit.toolCubit.changeTool(
-                  cubit,
-                  bloc,
-                  index: latestTools.length,
-                  context: context,
-                ),
-              );
-            }
+            unawaited(
+              applyFloatingStampSelection(
+                bloc: context.read<DocumentBloc>(),
+                cubit: context.read<EditorController>(),
+                updated: updated,
+                context: context,
+                onExitTapeMode: onExitTapeMode,
+              ),
+            );
           },
         );
       },
@@ -2157,6 +2137,61 @@ class _AudioStrokeSeekListenerState extends State<_AudioStrokeSeekListener> {
           },
         );
       },
+    );
+  }
+}
+
+/// Applies a stamp selected from [FloatingStampsPanel] synchronously to both
+/// [DocumentBloc] and [EditorController.toolCubit], clearing any armed quick
+/// label, exiting tape mode, replacing stale temporary handlers, and creating
+/// a [StampTool] when the document does not have one yet.
+@visibleForTesting
+Future<void> applyFloatingStampSelection({
+  required DocumentBloc bloc,
+  required EditorController cubit,
+  required StampTool updated,
+  BuildContext? context,
+  VoidCallback? onExitTapeMode,
+}) async {
+  PendingQuickLabelController.instance.clear();
+  onExitTapeMode?.call();
+  if (bloc.isClosed || cubit.isClosed) return;
+  final latestState = bloc.state;
+  if (latestState is! DocumentLoadSuccess) return;
+  final latestTools = latestState.info.tools;
+  final stampIndex = latestTools.indexWhere((t) => t is StampTool);
+  if (stampIndex >= 0) {
+    final existing = latestTools[stampIndex] as StampTool;
+    final targetTool = existing.copyWith(component: updated.component);
+    bloc.add(ToolsChanged([targetTool]));
+    final alreadyOnStamp =
+        cubit.toolCubit.state.index == stampIndex &&
+        cubit.toolCubit.state.temporaryHandler == null &&
+        cubit.toolCubit.state.handler is StampHandler;
+    if (alreadyOnStamp) {
+      (cubit.toolCubit.state.handler as StampHandler).data = targetTool;
+    } else {
+      cubit.toolCubit.resetSelection();
+      await cubit.toolCubit.changeTool(
+        cubit,
+        bloc,
+        index: stampIndex,
+        handler: Handler.fromTool(targetTool),
+        context: context,
+      );
+    }
+  } else {
+    final created = updated.id != null
+        ? updated
+        : updated.copyWith(id: createUniqueId());
+    bloc.add(ToolCreated(created));
+    cubit.toolCubit.resetSelection();
+    await cubit.toolCubit.changeTool(
+      cubit,
+      bloc,
+      index: latestTools.length,
+      handler: Handler.fromTool(created),
+      context: context,
     );
   }
 }

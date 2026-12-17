@@ -10,13 +10,85 @@ class SelectHandler extends Handler<SelectTool> {
   double _rectangleSelectionRotation = 0;
   List<Offset>? _lassoFreeSelection;
   ({Offset position, SelectionTransformCorner? corner})? _pendingTransform;
+  ({Offset position, int vertexIndex})? _pendingVertexDrag;
+  Renderer<PadElement>? _vertexDragStartRenderer;
+  PadElement? _previewVertexElement;
+  int? _activeVertexIndex;
+  bool _hoveringVertex = false;
   final _submittedTransforms =
       <String, List<Renderer<PadElement> Function()>>{};
 
   SelectHandler(super.data);
 
+  @visibleForTesting
+  int? get activeVertexIndex => _activeVertexIndex;
+
   bool get _isMovingSelection =>
       _selectionManager.isTransforming && !_duplicate;
+
+  Renderer<PadElement>? get _vertexEditableSelectedRenderer {
+    if (_selected.length != 1) return null;
+    final renderer = _selected.single;
+    return isVertexEditableElement(renderer.element) ? renderer : null;
+  }
+
+  int? _hitSelectedVertex(Offset globalPos, double scale) {
+    final editable = _vertexEditableSelectedRenderer;
+    if (editable == null) return null;
+    return hitTestVertexIndex(
+      elementVertexPositions(editable.element),
+      globalPos,
+      scale,
+    );
+  }
+
+  void _clearVertexDrag() {
+    _pendingVertexDrag = null;
+    _vertexDragStartRenderer = null;
+    _previewVertexElement = null;
+    _activeVertexIndex = null;
+  }
+
+  Offset _snapVertexGlobalPosition(Offset globalPos, EventContext context) {
+    final camera = context.getCameraTransform();
+    return camera.localToGlobal(
+      PointerManipulationHandler.calculatePointerPosition(
+        context.getToolState(),
+        camera.globalToLocal(globalPos),
+        context.viewportSize,
+        camera,
+      ),
+    );
+  }
+
+  bool _submitVertexDrag(DocumentBloc bloc, {String? pageName}) {
+    final startRenderer = _vertexDragStartRenderer;
+    final updated = _previewVertexElement;
+    final wasActive = _activeVertexIndex != null;
+    _clearVertexDrag();
+    if (!wasActive || startRenderer == null || updated == null) return false;
+    if (bloc.embedding?.editable == false) return false;
+    final original = startRenderer.element;
+    final id = original.id;
+    if (id == null || original == updated) return true;
+    final updatedRenderer = Renderer.fromInstance(updated, startRenderer.layer);
+    _selected
+      ..clear()
+      ..add(updatedRenderer);
+    (_submittedTransforms[id] ??= []).add(
+      () => Renderer.fromInstance(updated, startRenderer.layer),
+    );
+    final resolvedPageName =
+        pageName ??
+        (bloc.state is DocumentLoadSuccess ? bloc.state.pageName : null);
+    bloc.add(
+      ElementsChanged({
+        id: [updated],
+      }, pageName: resolvedPageName),
+    );
+    _updateSelectionRect();
+    return true;
+  }
 
   void transform(
     DocumentBloc bloc,
@@ -26,6 +98,7 @@ class SelectHandler extends Handler<SelectTool> {
     Offset? position,
   }) {
     _clearFreeSelection();
+    _clearVertexDrag();
     _selected = next ?? _selected;
     _submitTransform(bloc);
     _updateSelectionRect(-bloc.editorController.transformCubit.state.rotation);
@@ -37,17 +110,21 @@ class SelectHandler extends Handler<SelectTool> {
   @override
   Map<String, RendererState> get rendererStates => {
     for (final id in _submittedTransforms.keys) id: RendererState.hidden,
+    if (_activeVertexIndex != null && _vertexDragStartRenderer != null)
+      _vertexDragStartRenderer!.id: RendererState.hidden,
     if (_isMovingSelection)
       for (final renderer in _selected) renderer.id: RendererState.hidden,
   };
 
   @override
   Future<void> resetInput(DocumentBloc bloc) async {
+    _submitVertexDrag(bloc);
     _submitTransform(bloc);
     _rectangleFreeSelectionStart = null;
     _rectangleFreeSelection = null;
     _lassoFreeSelection = null;
     _pendingTransform = null;
+    _hoveringVertex = false;
     _selectionManager.reset();
     await bloc.refresh(allowBake: false);
   }
@@ -68,6 +145,12 @@ class SelectHandler extends Handler<SelectTool> {
         .toList();
     _updateSelectionRect();
     return changed;
+  }
+
+  @override
+  void onDocumentRestored(DocumentBloc bloc) {
+    _clearVertexDrag();
+    _submittedTransforms.clear();
   }
 
   @override
@@ -216,25 +299,46 @@ class SelectHandler extends Handler<SelectTool> {
   ]) {
     _syncSelectionRotation(editorController.transformCubit.state);
     final isMoving = _isMovingSelection;
+    final isDraggingVertex =
+        _activeVertexIndex != null && _previewVertexElement != null;
     final movingIds = isMoving ? _selected.map((e) => e.id).toSet() : null;
+    final draggingVertexId = isDraggingVertex
+        ? _vertexDragStartRenderer?.id
+        : null;
     final foregrounds = <Renderer>[
       for (final entry in _submittedTransforms.entries)
-        if (movingIds?.contains(entry.key) != true) entry.value.last(),
+        if (movingIds?.contains(entry.key) != true &&
+            entry.key != draggingVertexId)
+          entry.value.last(),
     ];
-    // At the start of a drag, draw the originals in the foreground until
-    // the pointer moves. The main layer already hides them.
-    foregrounds.addAll(
-      _getTransformPreviews()?.map((build) => build()) ??
-          (isMoving ? _selected : []),
-    );
-    final selectionRect = getSelectionRect();
+    if (isDraggingVertex) {
+      foregrounds.add(Renderer.fromInstance(_previewVertexElement!));
+      foregrounds.add(
+        VertexHandlesForegroundRenderer(
+          _previewVertexElement!,
+          activeVertexIndex: _activeVertexIndex,
+        ),
+      );
+    } else {
+      // At the start of a drag, draw the originals in the foreground until
+      // the pointer moves. The main layer already hides them.
+      foregrounds.addAll(
+        _getTransformPreviews()?.map((build) => build()) ??
+            (isMoving ? _selected : []),
+      );
+      final selectionRect = getSelectionRect();
+      if (selectionRect != null) {
+        foregrounds.add(
+          _selectionManager.createRenderer(showMovementGuide: true),
+        );
+      }
+      final editable = _vertexEditableSelectedRenderer;
+      if (editable != null && !_selectionManager.isTransforming) {
+        foregrounds.add(VertexHandlesForegroundRenderer(editable.element));
+      }
+    }
     final settings = editorController.settingsCubit.state;
     final scheme = getThemeData(settings.design, false).colorScheme;
-    if (selectionRect != null) {
-      foregrounds.add(
-        _selectionManager.createRenderer(showMovementGuide: true),
-      );
-    }
     if (_rectangleFreeSelection != null) {
       foregrounds.add(_rectangleFreeSelection!);
     }
@@ -294,6 +398,7 @@ class SelectHandler extends Handler<SelectTool> {
 
   @override
   void onTapUp(TapUpDetails details, EventContext context) async {
+    _pendingVertexDrag = null;
     final transform = context.getCameraTransform();
     _syncSelectionRotation(transform);
     final globalPos = transform.localToGlobal(details.localPosition);
@@ -335,6 +440,10 @@ class SelectHandler extends Handler<SelectTool> {
     final transform = context.getCameraTransform();
     _syncSelectionRotation(transform);
     final globalPos = transform.localToGlobal(localPosition);
+    if (_hitSelectedVertex(globalPos, transform.size) != null) {
+      context.refreshForegrounds();
+      return;
+    }
     if (_selectionManager.contains(globalPos)) {
       _selectionManager.toggleTransformMode();
       context.refresh();
@@ -451,6 +560,8 @@ class SelectHandler extends Handler<SelectTool> {
   bool onScaleStart(ScaleStartDetails details, EventContext context) {
     final pendingTransform = _pendingTransform;
     _pendingTransform = null;
+    final pendingVertex = _pendingVertexDrag;
+    _pendingVertexDrag = null;
     final toolState = context.getToolState();
     final inputState = context.getInputState();
     if (inputState.buttons == kSecondaryMouseButton &&
@@ -460,6 +571,27 @@ class SelectHandler extends Handler<SelectTool> {
     final cameraTransform = context.getCameraTransform();
     _syncSelectionRotation(cameraTransform);
     final globalPos = cameraTransform.localToGlobal(details.localFocalPoint);
+    final editable = _vertexEditableSelectedRenderer;
+    final vertexHit =
+        pendingVertex?.vertexIndex ??
+        _hitSelectedVertex(globalPos, cameraTransform.size);
+    if (editable != null && vertexHit != null) {
+      _clearFreeSelection();
+      _activeVertexIndex = vertexHit;
+      _vertexDragStartRenderer = editable;
+      _previewVertexElement = editable.element;
+      if (pendingVertex != null && pendingVertex.position != globalPos) {
+        final snappedGlobal = _snapVertexGlobalPosition(globalPos, context);
+        _previewVertexElement = updateElementVertex(
+          editable.element,
+          vertexHit,
+          snappedGlobal,
+          constrainLine: context.isShiftPressed,
+        );
+      }
+      context.refreshForegrounds();
+      return true;
+    }
     final shouldTransform = _selectionManager.shouldTransform(
       globalPos,
       cameraTransform.size,
@@ -486,10 +618,26 @@ class SelectHandler extends Handler<SelectTool> {
   }
 
   @override
+  void onScaleStartAbort(ScaleStartDetails details, EventContext context) {
+    if (_activeVertexIndex != null || _pendingVertexDrag != null) {
+      _clearVertexDrag();
+      context.refreshForegrounds();
+    }
+    super.onScaleStartAbort(details, context);
+  }
+
+  @override
   bool canChange(PointerDownEvent event, EventContext context) {
     final cameraTransform = context.getCameraTransform();
     _syncSelectionRotation(cameraTransform);
     final globalPos = cameraTransform.localToGlobal(event.localPosition);
+    final vertexHit = _hitSelectedVertex(globalPos, cameraTransform.size);
+    if (vertexHit != null) {
+      _pendingVertexDrag = (position: globalPos, vertexIndex: vertexHit);
+      _pendingTransform = null;
+      return false;
+    }
+    _pendingVertexDrag = null;
     final selectionRect = getSelectionRect();
     final shouldTransform = _selectionManager.shouldTransform(
       globalPos,
@@ -542,6 +690,17 @@ class SelectHandler extends Handler<SelectTool> {
       details.localFocalPoint,
     );
     if (details.pointerCount > 1) return;
+    if (_activeVertexIndex != null && _vertexDragStartRenderer != null) {
+      final snappedGlobal = _snapVertexGlobalPosition(globalPos, context);
+      _previewVertexElement = updateElementVertex(
+        _vertexDragStartRenderer!.element,
+        _activeVertexIndex!,
+        snappedGlobal,
+        constrainLine: context.isShiftPressed,
+      );
+      context.refreshForegrounds();
+      return;
+    }
     if (_selectionManager.isTransforming) {
       _updateTransformPosition(globalPos, context);
       context.refreshForegrounds();
@@ -569,12 +728,23 @@ class SelectHandler extends Handler<SelectTool> {
 
   @override
   void dispose(DocumentBloc bloc) {
+    _submitVertexDrag(bloc);
     _submitTransform(bloc);
   }
 
   @override
   Future<void> onScaleEnd(ScaleEndDetails details, EventContext context) async {
     _pendingTransform = null;
+    _pendingVertexDrag = null;
+
+    if (_activeVertexIndex != null) {
+      _submitVertexDrag(
+        context.getDocumentBloc(),
+        pageName: context.getState()?.pageName,
+      );
+      await context.refreshForegrounds();
+      return;
+    }
 
     final locks = context.getViewState().locks;
 
@@ -631,6 +801,7 @@ class SelectHandler extends Handler<SelectTool> {
     final transform = context.getCameraTransform();
     _syncSelectionRotation(transform);
     final globalPos = transform.localToGlobal(event.localPosition);
+    _hoveringVertex = _hitSelectedVertex(globalPos, transform.size) != null;
     _selectionManager
       ..updateCurrentPosition(globalPos)
       ..updateCursor(
@@ -647,7 +818,11 @@ class SelectHandler extends Handler<SelectTool> {
   }
 
   @override
-  MouseCursor? get cursor => _selectionManager.cursor;
+  MouseCursor? get cursor {
+    if (_activeVertexIndex != null) return SystemMouseCursors.grabbing;
+    if (_hoveringVertex) return SystemMouseCursors.grab;
+    return _selectionManager.cursor;
+  }
 
   Future<void> copySelection(
     DocumentBloc bloc,
@@ -762,6 +937,7 @@ class SelectHandler extends Handler<SelectTool> {
     final state = bloc.state;
     if (state is! DocumentLoadSuccess) return;
     _clearFreeSelection();
+    _clearVertexDrag();
     _selected
       ..clear()
       ..addAll(elements);
@@ -787,6 +963,7 @@ class SelectHandler extends Handler<SelectTool> {
   }
 
   void clearSelection(DocumentBloc bloc) {
+    _clearVertexDrag();
     _selected.clear();
     _updateSelectionRect();
     if (_returnToPreviousTool(bloc)) return;

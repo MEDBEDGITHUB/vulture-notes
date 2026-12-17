@@ -79,6 +79,9 @@ class SourceItem {
   /// Optional lecture audio timestamp in milliseconds for jump-to-audio.
   final int? audioPositionMs;
 
+  /// Sorted manual timestamped markers attached to an audio recording.
+  final List<AudioMarker> audioMarkers;
+
   const SourceItem({
     required this.id,
     required this.elementId,
@@ -99,7 +102,35 @@ class SourceItem {
     this.isScan = false,
     this.audioRecordingId,
     this.audioPositionMs,
+    this.audioMarkers = const [],
   });
+
+  /// Returns a copy targeting a specific audio timestamp (e.g., tapping a
+  /// marker pill inside Sources Hub to jump directly to that moment).
+  SourceItem withAudioPosition(int positionMs) {
+    return SourceItem(
+      id: id,
+      elementId: elementId,
+      elementIndex: elementIndex,
+      kind: kind,
+      pageNumber: pageNumber,
+      pageRealName: pageRealName,
+      pageTitle: pageTitle,
+      areaName: areaName,
+      label: label,
+      snippet: snippet,
+      fileName: fileName,
+      sizeLabel: sizeLabel,
+      byteSize: byteSize,
+      ocrText: ocrText,
+      textContent: textContent,
+      isScan: isScan,
+      bounds: bounds,
+      audioRecordingId: audioRecordingId,
+      audioPositionMs: positionMs < 0 ? 0 : positionMs,
+      audioMarkers: audioMarkers,
+    );
+  }
 
   bool get hasOcr => ocrText != null && ocrText!.trim().isNotEmpty;
 
@@ -119,6 +150,8 @@ class SourceItem {
       ?textContent,
       if (isScan) 'scan',
       if (kind == SourceKind.audio) 'audio lecture аудио лекция',
+      if (kind == SourceKind.audio && audioMarkers.isNotEmpty)
+        'marker markers метка метки',
       kind.name,
     ].join(' ').toLowerCase();
     return tokens.every(haystack.contains);
@@ -218,7 +251,8 @@ List<SourceItem> extractNotebookSources(
         data,
         rec.assetName,
       )?.length;
-      final markerText = rec.markers
+      final sortedMarkers = NoteAudioStore.sortMarkers(rec.markers);
+      final markerText = sortedMarkers
           .map(
             (m) =>
                 '[${NoteAudioStore.formatTimestamp(m.positionMs)}] ${m.label}',
@@ -236,13 +270,13 @@ List<SourceItem> extractNotebookSources(
       final snippetSource = rec.transcript.isNotEmpty
           ? '[${NoteAudioStore.formatTimestamp(rec.transcript.first.startMs)}] '
                 '${rec.transcript.first.text}'
-          : (rec.markers.isNotEmpty
-                ? '${NoteAudioStore.formatTimestamp(rec.markers.first.positionMs)} '
-                      '· ${rec.markers.first.label}'
+          : (sortedMarkers.isNotEmpty
+                ? '${NoteAudioStore.formatTimestamp(sortedMarkers.first.positionMs)} '
+                      '· ${sortedMarkers.first.label}'
                 : null);
       final sizeParts = <String>[
         NoteAudioStore.formatTimestamp(rec.durationMs),
-        if (rec.markers.isNotEmpty) '${rec.markers.length} markers',
+        if (sortedMarkers.isNotEmpty) '${sortedMarkers.length} markers',
         if (rec.transcript.isNotEmpty) 'Transcript',
         if (byteSize != null) _formatBytes(byteSize),
       ];
@@ -266,6 +300,7 @@ List<SourceItem> extractNotebookSources(
           bounds: Rect.zero,
           audioRecordingId: rec.id,
           audioPositionMs: 0,
+          audioMarkers: sortedMarkers,
         ),
       );
     }
@@ -837,6 +872,12 @@ class _SourcesHubViewState extends State<SourcesHubView> {
                               item: pageItems[i],
                               noteColors: noteColors,
                               onTap: () => widget.onSelectSource(pageItems[i]),
+                              onTapAudioMarker: (marker) =>
+                                  widget.onSelectSource(
+                                    pageItems[i].withAudioPosition(
+                                      marker.positionMs,
+                                    ),
+                                  ),
                             ),
                           ],
                         ],
@@ -854,11 +895,13 @@ class _SourceRowTile extends StatelessWidget {
   final SourceItem item;
   final NoteColors noteColors;
   final VoidCallback onTap;
+  final ValueChanged<AudioMarker>? onTapAudioMarker;
 
   const _SourceRowTile({
     required this.item,
     required this.noteColors,
     required this.onTap,
+    this.onTapAudioMarker,
   });
 
   PhosphorIconData get _icon {
@@ -949,6 +992,80 @@ class _SourceRowTile extends StatelessWidget {
                         color: noteColors.textTertiary,
                       ),
                     ),
+                    if (item.kind == SourceKind.audio &&
+                        item.audioMarkers.isNotEmpty) ...[
+                      const SizedBox(height: kSpace2),
+                      Wrap(
+                        spacing: kSpace1,
+                        runSpacing: kSpace1,
+                        children: [
+                          for (final marker in item.audioMarkers)
+                            InkWell(
+                              key: Key(
+                                'source-audio-marker-${item.audioRecordingId}-${marker.id}',
+                              ),
+                              borderRadius: BorderRadius.circular(kRadiusChip),
+                              onTap: () => onTapAudioMarker?.call(marker),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 240,
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: kSpace2,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: noteColors.surface,
+                                    borderRadius: BorderRadius.circular(
+                                      kRadiusChip,
+                                    ),
+                                    border: Border.all(
+                                      color: noteColors.border,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      PhosphorIcon(
+                                        PhosphorIconsFill.bookmarkSimple,
+                                        size: 11,
+                                        color: noteColors.accent,
+                                      ),
+                                      const SizedBox(width: kSpace1),
+                                      Text(
+                                        NoteAudioStore.formatTimestamp(
+                                          marker.positionMs,
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: noteColors.accent,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: kSpace1),
+                                      Flexible(
+                                        child: Text(
+                                          marker.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: noteColors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

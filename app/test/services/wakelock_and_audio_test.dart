@@ -605,6 +605,325 @@ void main() {
         expect(closed, isTrue);
       },
     );
+
+    testWidgets(
+      'adds, renames, and deletes live markers during recording and persists them into .bfly on stop',
+      (tester) async {
+        AudioSessionController.instance.debugDisableTicker = true;
+        AudioSessionController.instance.debugMethodCallHandler =
+            (method, args) async {
+              if (method == 'stopRecording') {
+                return <String, Object?>{
+                  'bytes': Uint8List.fromList([11, 22, 33, 44]),
+                  'durationMs': 42000,
+                };
+              }
+              return true;
+            };
+
+        var docData = DocumentDefaults.createDocument(name: 'Live Markers');
+        var recordings = NoteAudioStore.readRecordings(docData);
+
+        await tester.pumpWidget(
+          StatefulBuilder(
+            builder: (context, setState) {
+              return MaterialApp(
+                theme: getThemeData('Classic', false),
+                home: Scaffold(
+                  body: Center(
+                    child: SizedBox(
+                      width: 680,
+                      child: AudioBar(
+                        recordings: recordings,
+                        loadAudioBytes: (asset) async =>
+                            NoteAudioStore.readAudioBytes(docData, asset),
+                        onSaveRecording: (meta, bytes) async {
+                          docData = NoteAudioStore.upsertRecording(
+                            docData,
+                            meta,
+                            audioBytes: bytes,
+                          );
+                          setState(() {
+                            recordings = NoteAudioStore.readRecordings(docData);
+                          });
+                        },
+                        onClose: () {},
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+        await tester.pump();
+
+        // Start recording
+        await tester.tap(find.byKey(const Key('audio-bar-record')));
+        await tester.pumpAndSettle();
+        expect(AudioSessionController.instance.isRecording, isTrue);
+
+        // Advance recording position to 14s and tap "+ Метка"
+        AudioSessionController.instance.setTestState(positionMs: 14000);
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('audio-bar-add-marker')));
+        await tester.pumpAndSettle();
+
+        // Compact marker strip + count badge + inline confirmation appear immediately (drawer still closed!)
+        expect(find.byKey(const Key('audio-bar-drawer')), findsNothing);
+        expect(find.byKey(const Key('audio-bar-marker-strip')), findsOneWidget);
+        expect(find.byKey(const Key('audio-bar-marker-count')), findsOneWidget);
+        expect(
+          find.byKey(const Key('audio-bar-marker-feedback')),
+          findsOneWidget,
+        );
+        expect(find.text('Метка 1'), findsOneWidget);
+
+        // Add a second marker at 28s
+        AudioSessionController.instance.setTestState(positionMs: 28000);
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('audio-bar-add-marker')));
+        await tester.pumpAndSettle();
+        expect(AudioSessionController.instance.liveMarkers.length, 2);
+
+        final firstMarker = AudioSessionController.instance.liveMarkers.first;
+        final secondMarker = AudioSessionController.instance.liveMarkers.last;
+
+        // Tap first live marker pill to rename it while recording continues
+        await tester.tap(
+          find.byKey(Key('audio-strip-marker-${firstMarker.id}')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('audio-marker-edit-dialog')),
+          findsOneWidget,
+        );
+        expect(AudioSessionController.instance.isRecording, isTrue);
+
+        await tester.tap(find.byKey(const Key('audio-marker-preset-Формула')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('audio-marker-save-btn')));
+        await tester.pumpAndSettle();
+        expect(find.text('Формула'), findsOneWidget);
+
+        // Delete second live marker while recording continues
+        await tester.tap(
+          find.byKey(Key('audio-strip-marker-${secondMarker.id}')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('audio-marker-delete-btn')));
+        await tester.pumpAndSettle();
+        expect(AudioSessionController.instance.liveMarkers.length, 1);
+        expect(AudioSessionController.instance.isRecording, isTrue);
+
+        // Stop recording -> persists into .bfly and survives export/reload
+        await tester.tap(find.byKey(const Key('audio-bar-stop-record')));
+        await tester.pumpAndSettle();
+        expect(AudioSessionController.instance.isRecording, isFalse);
+
+        final reloaded = NoteData.fromData(docData.exportAsBytes());
+        final savedRecs = NoteAudioStore.readRecordings(reloaded);
+        expect(savedRecs.length, 1);
+        expect(savedRecs.single.markers.length, 1);
+        expect(savedRecs.single.markers.single.label, 'Формула');
+        expect(savedRecs.single.markers.single.positionMs, 14000);
+
+        // After stopping, scrubber with marker tick dot is visible immediately
+        expect(find.byKey(const Key('audio-bar-scrubber')), findsOneWidget);
+        expect(
+          find.byKey(
+            Key('audio-scrubber-tick-${savedRecs.single.markers.single.id}'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'adds markers during playback, seeks on marker tap from stopped/paused states, and renames/deletes saved markers',
+      (tester) async {
+        AudioSessionController.instance.debugDisableTicker = true;
+        final seekCalls = <int>[];
+        AudioSessionController.instance.debugMethodCallHandler =
+            (method, args) async {
+              switch (method) {
+                case 'playAudio':
+                  return <String, Object?>{'durationMs': 120000};
+                case 'seekAudio':
+                  seekCalls.add(args?['positionMs'] as int? ?? -1);
+                  return true;
+                default:
+                  return true;
+              }
+            };
+
+        var recordings = [
+          AudioRecordingMeta(
+            id: 'lec_play',
+            assetName: NoteAudioStore.assetNameForId('lec_play'),
+            title: 'Матанализ',
+            createdAt: DateTime.utc(2026, 12, 17, 9, 0),
+            durationMs: 120000,
+            markers: const [
+              AudioMarker(id: 'm_late', positionMs: 65000, label: 'Интеграл'),
+            ],
+          ),
+        ];
+        final savedHistory = <AudioRecordingMeta>[];
+
+        await tester.pumpWidget(
+          StatefulBuilder(
+            builder: (context, setState) {
+              return MaterialApp(
+                theme: getThemeData('Classic', false),
+                home: Scaffold(
+                  body: Center(
+                    child: SizedBox(
+                      width: 680,
+                      child: AudioBar(
+                        recordings: recordings,
+                        loadAudioBytes: (_) async =>
+                            Uint8List.fromList([5, 6, 7, 8]),
+                        onSaveRecording: (meta, bytes) async {
+                          savedHistory.add(meta);
+                          setState(() {
+                            recordings = [meta];
+                          });
+                        },
+                        onClose: () {},
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+        await tester.pump();
+
+        // 1. From STOPPED state, tapping marker chip loads recording & starts playback at exact positionMs!
+        expect(AudioSessionController.instance.isPlaying, isFalse);
+        await tester.tap(find.byKey(const Key('audio-strip-marker-m_late')));
+        await tester.pumpAndSettle();
+        expect(AudioSessionController.instance.isPlaying, isTrue);
+        expect(AudioSessionController.instance.positionMs, 65000);
+
+        // 2. Seek back to 15s while playing and tap "+ Метка" -> inserts sorted BEFORE 65s & persists immediately!
+        await AudioSessionController.instance.seekTo(15000);
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('audio-bar-add-marker')));
+        await tester.pumpAndSettle();
+
+        expect(savedHistory, isNotEmpty);
+        expect(recordings.single.markers.length, 2);
+        expect(recordings.single.markers[0].positionMs, 15000);
+        expect(recordings.single.markers[1].positionMs, 65000);
+        final addedMarker = recordings.single.markers.first;
+
+        // 3. Pause playback, then tap the 65s marker -> seeks to 65000 and resumes playback!
+        await AudioSessionController.instance.pausePlayback();
+        await tester.pump();
+        expect(AudioSessionController.instance.isPlaybackPaused, isTrue);
+
+        await tester.tap(find.byKey(const Key('audio-strip-marker-m_late')));
+        await tester.pumpAndSettle();
+        expect(AudioSessionController.instance.isPlaying, isTrue);
+        expect(AudioSessionController.instance.isPlaybackPaused, isFalse);
+        expect(AudioSessionController.instance.positionMs, 65000);
+        expect(seekCalls, contains(65000));
+
+        // 4. Rename the newly added marker via edit pencil icon -> persists via onSaveRecording
+        await tester.tap(
+          find.byKey(Key('audio-strip-marker-edit-${addedMarker.id}')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('audio-marker-rename-input')),
+          'Предел функции',
+        );
+        await tester.tap(find.byKey(const Key('audio-marker-save-btn')));
+        await tester.pumpAndSettle();
+        expect(recordings.single.markers.first.label, 'Предел функции');
+        expect(find.text('Предел функции'), findsOneWidget);
+
+        // 5. Delete the renamed marker via long-press dialog -> persists via onSaveRecording
+        await tester.longPress(
+          find.byKey(Key('audio-strip-marker-${addedMarker.id}')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('audio-marker-delete-btn')));
+        await tester.pumpAndSettle();
+        expect(recordings.single.markers.length, 1);
+        expect(recordings.single.markers.single.id, 'm_late');
+
+        await AudioSessionController.instance.stopAll();
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'renders scrubber, marker ticks, and marker strip cleanly without overflow on narrow (360px) and tablet (720px) viewports',
+      (tester) async {
+        final rec = AudioRecordingMeta(
+          id: 'r_layout',
+          assetName: NoteAudioStore.assetNameForId('r_layout'),
+          title: 'Физика: Квантовая механика',
+          createdAt: DateTime.utc(2026, 12, 17, 11, 0),
+          durationMs: 240000,
+          markers: const [
+            AudioMarker(id: 'mk_a', positionMs: 12000, label: 'Постулаты Бора'),
+            AudioMarker(
+              id: 'mk_b',
+              positionMs: 95000,
+              label: 'Соотношение неопределённостей Гейзенберга',
+            ),
+            AudioMarker(id: 'mk_c', positionMs: 185000, label: 'К экзамену'),
+          ],
+        );
+
+        for (final viewportWidth in [360.0, 720.0]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: getThemeData('Classic', false),
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: viewportWidth,
+                    child: AudioBar(
+                      recordings: [rec],
+                      loadAudioBytes: (_) async =>
+                          Uint8List.fromList([1, 2, 3]),
+                      onSaveRecording: (_, _) async {},
+                      onClose: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.byKey(const Key('audio-bar-scrubber')), findsOneWidget);
+          expect(
+            find.byKey(const Key('audio-bar-marker-strip')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('audio-scrubber-tick-mk_a')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('audio-scrubber-tick-mk_b')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('audio-scrubber-tick-mk_c')),
+            findsOneWidget,
+          );
+        }
+      },
+    );
   });
 
   group('Sources Hub & AI Reader Audio Indexing', () {
@@ -678,6 +997,19 @@ void main() {
         await tester.pumpAndSettle();
         expect(tapped?.kind, SourceKind.audio);
         expect(tapped?.audioRecordingId, 'chem_lec');
+        expect(tapped?.audioPositionMs, 0);
+
+        // Tapping a marker pill under the audio source jumps straight to that marker timestamp
+        final markerChip = find.byKey(
+          const Key('source-audio-marker-chem_lec-mk1'),
+        );
+        expect(markerChip, findsOneWidget);
+        expect(find.text('00:45'), findsOneWidget);
+        await tester.tap(markerChip);
+        await tester.pumpAndSettle();
+        expect(tapped?.kind, SourceKind.audio);
+        expect(tapped?.audioRecordingId, 'chem_lec');
+        expect(tapped?.audioPositionMs, 45000);
 
         // 2. NotebookAgentSource (AI Reader) index check
         final index = indexNotebookDocument(data);

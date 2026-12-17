@@ -207,7 +207,7 @@ class AudioRecordingMeta {
       title: rawTitle.isNotEmpty ? rawTitle : 'Лекция',
       createdAt: parsedCreatedAt,
       durationMs: durationMs < 0 ? 0 : durationMs,
-      markers: List<AudioMarker>.unmodifiable(markers),
+      markers: NoteAudioStore.sortMarkers(markers),
       transcript: List<TranscriptSegment>.unmodifiable(transcript),
     );
   }
@@ -317,18 +317,48 @@ class NoteAudioStore {
     AudioRecordingMeta meta, {
     Uint8List? audioBytes,
   }) {
+    final normalizedMeta = meta.copyWith(markers: sortMarkers(meta.markers));
     final existing = List<AudioRecordingMeta>.from(readRecordings(data));
-    final idx = existing.indexWhere((r) => r.id == meta.id);
+    final idx = existing.indexWhere((r) => r.id == normalizedMeta.id);
     if (idx >= 0) {
-      existing[idx] = meta;
+      existing[idx] = normalizedMeta;
     } else {
-      existing.add(meta);
+      existing.add(normalizedMeta);
     }
     var updated = writeRecordings(data, existing);
     if (audioBytes != null) {
-      updated = writeAudioBytes(updated, meta.assetName, audioBytes);
+      updated = writeAudioBytes(updated, normalizedMeta.assetName, audioBytes);
     }
     return updated;
+  }
+
+  /// Deduplicates [markers] by `id` (keeping the latest version) and returns an
+  /// unmodifiable list sorted ascending by `positionMs`.
+  static List<AudioMarker> sortMarkers(Iterable<AudioMarker> markers) {
+    final byId = <String, ({int order, AudioMarker marker})>{};
+    var order = 0;
+    for (final marker in markers) {
+      final existing = byId[marker.id];
+      byId[marker.id] = (order: existing?.order ?? order++, marker: marker);
+    }
+    final entries = byId.values.toList()
+      ..sort((a, b) {
+        final posCmp = a.marker.positionMs.compareTo(b.marker.positionMs);
+        if (posCmp != 0) return posCmp;
+        return a.order.compareTo(b.order);
+      });
+    return List<AudioMarker>.unmodifiable(entries.map((e) => e.marker));
+  }
+
+  /// Generates the next clean default Russian marker label (`Метка 1`,
+  /// `Метка 2`, ...) avoiding collisions with [existing] markers.
+  static String nextDefaultMarkerLabel(Iterable<AudioMarker> existing) {
+    final usedLabels = {for (final m in existing) m.label.trim()};
+    var index = existing.length + 1;
+    while (usedLabels.contains('Метка $index')) {
+      index++;
+    }
+    return 'Метка $index';
   }
 
   /// Removes a recording and its `.m4a` asset from [data].
@@ -511,10 +541,12 @@ class AudioSessionController extends ChangeNotifier {
       return;
     }
 
+    final knownDuration = _readInt(tag['durationMs'], 0);
     await playRecording(
       recordingId: recId,
       audioBytes: bytes,
       startPositionMs: safeMs,
+      knownDurationMs: knownDuration > 0 ? knownDuration : null,
     );
   }
 
@@ -611,10 +643,11 @@ class AudioSessionController extends ChangeNotifier {
     final resolvedTitle = (title != null && title.trim().isNotEmpty)
         ? title.trim()
         : (_activeRecordingTitle ?? 'Лекция');
-    final recordedMarkers = List<AudioMarker>.unmodifiable(_liveMarkers);
+    final recordedMarkers = NoteAudioStore.sortMarkers(_liveMarkers);
     var filePath = _activeRecordingFilePath;
     var nativeDurationMs = fallbackDuration;
 
+    Uint8List? audioBytes;
     try {
       final raw = await _invokeNative('stopRecording');
       if (raw is Map) {
@@ -627,13 +660,23 @@ class AudioSessionController extends ChangeNotifier {
         if (reportedPath != null && reportedPath.trim().isNotEmpty) {
           filePath = reportedPath.trim();
         }
+        final reportedBytes = map['bytes'];
+        if (reportedBytes is Uint8List) {
+          audioBytes = reportedBytes;
+        } else if (reportedBytes is List) {
+          audioBytes = Uint8List.fromList(reportedBytes.cast<int>());
+        }
       }
     } catch (_) {
       // Proceed with fallback duration/path.
     }
 
-    Uint8List? audioBytes;
-    if (filePath != null && filePath.isNotEmpty) {
+    if (recordedMarkers.isNotEmpty &&
+        recordedMarkers.last.positionMs > nativeDurationMs) {
+      nativeDurationMs = recordedMarkers.last.positionMs;
+    }
+
+    if (audioBytes == null && filePath != null && filePath.isNotEmpty) {
       final file = File(filePath);
       try {
         if (await file.exists()) {
@@ -669,25 +712,55 @@ class AudioSessionController extends ChangeNotifier {
 
   /// Adds a manual timestamped marker at the current recording or playback
   /// position and returns it.
-  AudioMarker? addMarker({String? label}) {
+  AudioMarker? addMarker({String? label, int? positionMs}) {
     if (!_isRecording && !_isPlaying && !_isPlaybackPaused) {
       return null;
     }
-    final ms = _isRecording ? _currentLiveRecordingMs() : _positionMs;
+    final rawMs =
+        positionMs ?? (_isRecording ? _currentLiveRecordingMs() : _positionMs);
+    final ms = rawMs < 0 ? 0 : rawMs;
     _markerCounter++;
     final markerLabel = (label != null && label.trim().isNotEmpty)
         ? label.trim()
-        : 'Метка ${NoteAudioStore.formatTimestamp(ms)}';
+        : (_isRecording
+              ? NoteAudioStore.nextDefaultMarkerLabel(_liveMarkers)
+              : 'Метка $_markerCounter');
     final marker = AudioMarker(
       id: 'mk_${DateTime.now().toUtc().millisecondsSinceEpoch}_$_markerCounter',
       positionMs: ms,
       label: markerLabel,
     );
     if (_isRecording) {
-      _liveMarkers.add(marker);
+      final sorted = NoteAudioStore.sortMarkers([..._liveMarkers, marker]);
+      _liveMarkers
+        ..clear()
+        ..addAll(sorted);
       _safeNotify();
     }
     return marker;
+  }
+
+  /// Renames an in-progress live marker during active recording without
+  /// interrupting recording.
+  AudioMarker? renameLiveMarker(String markerId, String newLabel) {
+    final trimmed = newLabel.trim();
+    if (trimmed.isEmpty) return null;
+    final idx = _liveMarkers.indexWhere((m) => m.id == markerId);
+    if (idx < 0) return null;
+    final updated = _liveMarkers[idx].copyWith(label: trimmed);
+    _liveMarkers[idx] = updated;
+    _safeNotify();
+    return updated;
+  }
+
+  /// Removes an in-progress live marker during active recording without
+  /// interrupting recording.
+  bool removeLiveMarker(String markerId) {
+    final before = _liveMarkers.length;
+    _liveMarkers.removeWhere((m) => m.id == markerId);
+    if (_liveMarkers.length == before) return false;
+    _safeNotify();
+    return true;
   }
 
   /// Starts playback of [audioBytes] for [recordingId] starting at
@@ -927,6 +1000,7 @@ class AudioSessionController extends ChangeNotifier {
     int? positionMs,
     int? durationMs,
     double? playbackRate,
+    List<AudioMarker>? liveMarkers,
   }) {
     if (isRecording != null) _isRecording = isRecording;
     if (isRecordingPaused != null) _isRecordingPaused = isRecordingPaused;
@@ -940,6 +1014,11 @@ class AudioSessionController extends ChangeNotifier {
     }
     if (durationMs != null) _durationMs = durationMs;
     if (playbackRate != null) _playbackRate = playbackRate;
+    if (liveMarkers != null) {
+      _liveMarkers
+        ..clear()
+        ..addAll(NoteAudioStore.sortMarkers(liveMarkers));
+    }
     _safeNotify();
   }
 

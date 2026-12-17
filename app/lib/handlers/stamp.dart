@@ -3,6 +3,7 @@ part of 'handler.dart';
 const double kStampSnapGridPx = 8.0;
 const double kStampAngleStepDegrees = 15.0;
 const double kChemistryBondAngleStepDegrees = 30.0;
+const double kStampTapDragThresholdPx = 16.0;
 
 /// Snaps a single canvas coordinate [value] to the stamp placement grid
 /// (`8.0 px` by default).
@@ -174,6 +175,8 @@ class StampHandler extends PastingHandler<StampTool> {
   bool _disposed = false;
   double _rotationRadians = 0;
   double _dragRotationRadians = 0;
+  Offset? _lastTransformedCenter;
+  bool _lastTransformWasQuickLabel = false;
 
   StampHandler(super.data);
 
@@ -215,12 +218,12 @@ class StampHandler extends PastingHandler<StampTool> {
   set data(StampTool value) {
     final previous = super.data;
     super.data = value;
+    if (value.component != null) {
+      PendingQuickLabelController.instance.clear();
+    }
     if (previous.component != value.component) {
       _rotationRadians = 0;
       _clearLoadedComponent();
-      if (value.component != null) {
-        PendingQuickLabelController.instance.clear();
-      }
     }
   }
 
@@ -236,6 +239,9 @@ class StampHandler extends PastingHandler<StampTool> {
     _elements = null;
     _loadedComponent = null;
     _dragRotationRadians = 0;
+    _firstPos = null;
+    _secondPos = null;
+    _hoverPos = null;
     rect = Rect.zero;
     resetPreparedPaste();
   }
@@ -303,6 +309,7 @@ class StampHandler extends PastingHandler<StampTool> {
   void dispose(DocumentBloc bloc) {
     _disposed = true;
     _clearLoadedComponent();
+    PendingQuickLabelController.instance.clear();
     super.dispose(bloc);
   }
 
@@ -312,7 +319,12 @@ class StampHandler extends PastingHandler<StampTool> {
     onChanged: (value) {
       final state = bloc.state;
       if (state is! DocumentLoaded) return;
-      bloc.add(ToolsChanged([data.copyWith(component: value)]));
+      if (value != null) {
+        PendingQuickLabelController.instance.clear();
+      }
+      final updated = data.copyWith(component: value);
+      data = updated;
+      bloc.add(ToolsChanged([updated]));
     },
   );
   @override
@@ -334,20 +346,39 @@ class StampHandler extends PastingHandler<StampTool> {
   }
 
   @override
+  void onPointerExit(PointerExitEvent event, EventContext context) {
+    if (_hoverPos != null) {
+      _hoverPos = null;
+      context.refreshForegrounds();
+    }
+    super.onPointerExit(event, context);
+  }
+
+  @override
   void resetInput(DocumentBloc bloc) {
     _dragRotationRadians = 0;
+    _hoverPos = null;
+    _firstPos = null;
+    _secondPos = null;
     super.resetInput(bloc);
   }
 
   @override
   Future<void> onTapUp(TapUpDetails details, EventContext context) async {
     _dragRotationRadians = 0;
+    _lastTransformedCenter = null;
+    _lastTransformWasQuickLabel = false;
     final hadPendingLabel =
         PendingQuickLabelController.instance.hasPendingLabel;
     await super.onTapUp(details, context);
-    if (hadPendingLabel) {
+    if (hadPendingLabel && _lastTransformWasQuickLabel) {
       PendingQuickLabelController.instance.clear();
+    } else if (!hadPendingLabel && _lastTransformedCenter != null) {
+      StampSnapController.instance.lastPlacedStampCenter =
+          _lastTransformedCenter;
     }
+    _lastTransformedCenter = null;
+    _lastTransformWasQuickLabel = false;
   }
 
   @override
@@ -362,6 +393,31 @@ class StampHandler extends PastingHandler<StampTool> {
       _dragRotationRadians = snapAngleForCurrentStamp(details.rotation);
     }
     super.onScaleUpdate(details, context);
+  }
+
+  @override
+  Future<void> onScaleEnd(ScaleEndDetails details, EventContext context) async {
+    _lastTransformedCenter = null;
+    _lastTransformWasQuickLabel = false;
+    final hadPendingLabel =
+        PendingQuickLabelController.instance.hasPendingLabel;
+    final hadPlacement = currentlyPasting;
+    await _preparePaste(context);
+    if (hadPlacement && !_disposed) {
+      _createElements(context.getDocumentBloc(), context);
+    }
+    if (hadPlacement && hadPendingLabel && _lastTransformWasQuickLabel) {
+      PendingQuickLabelController.instance.clear();
+    } else if (hadPlacement &&
+        !hadPendingLabel &&
+        _lastTransformedCenter != null) {
+      StampSnapController.instance.lastPlacedStampCenter =
+          _lastTransformedCenter;
+    }
+    _dragRotationRadians = 0;
+    _lastTransformedCenter = null;
+    _lastTransformWasQuickLabel = false;
+    super.onScaleEnd(details, context);
   }
 
   @override
@@ -393,10 +449,14 @@ class StampHandler extends PastingHandler<StampTool> {
         PendingQuickLabelController.instance.pendingLabel.value;
     if (pendingLabel != null && pendingLabel.isNotEmpty) {
       final snapEnabled = StampSnapController.instance.enabled;
-      final position = snapEnabled
-          ? snapStampOffset(rect.topLeft)
-          : rect.topLeft;
+      final isExactPoint =
+          rect.width.abs() < precisionErrorTolerance &&
+          rect.height.abs() < precisionErrorTolerance;
+      final rawAnchor = isExactPoint ? rect.topLeft : rect.center;
+      final position = snapEnabled ? snapStampOffset(rawAnchor) : rawAnchor;
       final ink = PendingQuickLabelController.instance.pendingInk;
+      _lastTransformWasQuickLabel = true;
+      _lastTransformedCenter = null;
       return [
         TextElement(
           id: createUniqueId(),
@@ -418,26 +478,36 @@ class StampHandler extends PastingHandler<StampTool> {
       ];
     }
 
+    _lastTransformWasQuickLabel = false;
     final elements = _elements;
-    if (elements == null || elements.isEmpty) return [];
+    if (elements == null || elements.isEmpty) {
+      _lastTransformedCenter = null;
+      return [];
+    }
 
     final sourceRect = this.rect;
-    final (scaleX, scaleY) = calculateScale(sourceRect, rect);
-    final isPointPlacement =
+    final rawViewportScale = cubit.transformCubit.state.size;
+    final viewportScale = rawViewportScale.isFinite && rawViewportScale > 0
+        ? rawViewportScale
+        : 1.0;
+    final maxScreenExtent =
+        max(rect.width.abs(), rect.height.abs()) * viewportScale;
+    final isPointPlacement = maxScreenExtent < kStampTapDragThresholdPx;
+    final (scaleX, scaleY) = isPointPlacement
+        ? (1.0, 1.0)
+        : calculateScale(sourceRect, rect);
+    final isExactPoint =
         rect.width.abs() < precisionErrorTolerance &&
         rect.height.abs() < precisionErrorTolerance;
+    final pointAnchor = isExactPoint ? rect.topLeft : rect.center;
     final sourceAnchor = isPointPlacement
         ? sourceRect.center
         : sourceRect.topLeft;
     final snapEnabled = StampSnapController.instance.enabled;
-    final targetOrigin = snapEnabled && isPointPlacement
-        ? snapStampOffset(rect.topLeft)
+    final targetOrigin = isPointPlacement
+        ? (snapEnabled ? snapStampOffset(pointAnchor) : pointAnchor)
         : rect.topLeft;
-    if (isPointPlacement) {
-      StampSnapController.instance.lastPlacedStampCenter = targetOrigin;
-    } else {
-      StampSnapController.instance.lastPlacedStampCenter = rect.center;
-    }
+    _lastTransformedCenter = isPointPlacement ? targetOrigin : rect.center;
 
     final effectiveRotationRadians = rotationRadians;
     final rotationDegrees = effectiveRotationRadians * 180.0 / pi;
@@ -467,7 +537,10 @@ class StampHandler extends PastingHandler<StampTool> {
                   ?.element ??
               renderer.element;
         })
-        .map((element) => element.copyWith(id: createUniqueId()))
+        .map(
+          (element) =>
+              element.copyWith(id: createUniqueId(), collection: collection),
+        )
         .toList();
   }
 }

@@ -51,6 +51,7 @@ import '../dialogs/import/scan_dialog.dart';
 import '../models/eraser_filter.dart';
 import '../models/label.dart';
 import '../models/paper_settings.dart';
+import '../models/tape_model.dart';
 import '../models/viewport.dart';
 import '../services/scan_session.dart';
 import '../renderers/cursors/eraser.dart';
