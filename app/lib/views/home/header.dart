@@ -120,6 +120,16 @@ class _NotewiseSidebar extends StatelessWidget {
                     ),
                     const SizedBox(height: kSpace1),
                     _SidebarNavItem(
+                      key: const Key('sidebar-nav-bookmarks'),
+                      label: isRu ? 'Закладки' : 'Bookmarks',
+                      icon: PhosphorIconsLight.bookmarkSimple,
+                      selectedIcon: PhosphorIconsFill.bookmarkSimple,
+                      selected: selectedSection == LibrarySection.bookmarks,
+                      collapsed: !showLabels,
+                      onTap: () => onSectionSelected(LibrarySection.bookmarks),
+                    ),
+                    const SizedBox(height: kSpace1),
+                    _SidebarNavItem(
                       key: const Key('sidebar-nav-folders'),
                       label: isRu ? 'Папки' : 'Folders',
                       icon: PhosphorIconsLight.folder,

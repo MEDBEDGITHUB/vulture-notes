@@ -1,7 +1,13 @@
 package ru.tgrk.vulturenotes;
 
+import android.Manifest;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.media.MediaRecorder;
+import android.media.PlaybackParams;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
@@ -9,6 +15,7 @@ import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -25,7 +32,10 @@ import io.flutter.plugin.common.MethodChannel;
 public class MainActivity extends FlutterActivity {
     private static final String CHANNEL = "linwood.dev/butterfly";
     private static final String STYLUS_CHANNEL = "linwood.dev/butterfly/stylus";
+    private static final String WAKELOCK_CHANNEL = "ru.tgrk.vulturenotes/wakelock";
+    private static final String AUDIO_CHANNEL = "ru.tgrk.vulturenotes/audio";
     private static final String STYLUS_LOG_TAG = "VultureStylus";
+    private static final int REQUEST_CODE_RECORD_AUDIO = 4201;
     // 350ms debounce prevents Huawei M-Pencil rapid double-events (~200-300ms apart)
     // from double-toggling Pen -> Eraser -> Pen.
     private static final long STYLUS_DEBOUNCE_MS = 350L;
@@ -50,6 +60,20 @@ public class MainActivity extends FlutterActivity {
     private MethodChannel stylusChannel;
     private long lastStylusEventTimeMs = 0L;
     private boolean lastHoverStylusButtonDown = false;
+    @Nullable
+    private MediaRecorder audioRecorder;
+    @Nullable
+    private MediaPlayer audioPlayer;
+    @Nullable
+    private String currentRecordingPath;
+    private long recordingStartElapsedMs = 0L;
+    private long recordingAccumulatedMs = 0L;
+    private boolean recordingPaused = false;
+    private float currentPlaybackRate = 1.0f;
+    @Nullable
+    private MethodChannel.Result pendingRecordResult;
+    @Nullable
+    private String pendingRecordPath;
 
     @Override
     @Nullable
@@ -139,13 +163,391 @@ public class MainActivity extends FlutterActivity {
                 flutterEngine.getDartExecutor().getBinaryMessenger(),
                 STYLUS_CHANNEL
         );
+        new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), WAKELOCK_CHANNEL)
+                .setMethodCallHandler((call, result) -> {
+                    if (!"setEnabled".equals(call.method)) {
+                        result.notImplemented();
+                        return;
+                    }
+                    boolean enabled = false;
+                    if (call.arguments instanceof Boolean) {
+                        enabled = (Boolean) call.arguments;
+                    } else if (call.arguments instanceof Map) {
+                        Object raw = ((Map<?, ?>) call.arguments).get("enabled");
+                        if (raw instanceof Boolean) {
+                            enabled = (Boolean) raw;
+                        }
+                    }
+                    final boolean keepAwake = enabled;
+                    runOnUiThread(() -> {
+                        if (keepAwake) {
+                            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        } else {
+                            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        }
+                        result.success(true);
+                    });
+                });
+        new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), AUDIO_CHANNEL)
+                .setMethodCallHandler(this::handleAudioMethodCall);
     }
 
     @Override
     public void cleanUpFlutterEngine(@NonNull FlutterEngine flutterEngine) {
         stylusChannel = null;
         lastHoverStylusButtonDown = false;
+        releaseAudioResources();
         super.cleanUpFlutterEngine(flutterEngine);
+    }
+
+    @Override
+    protected void onDestroy() {
+        releaseAudioResources();
+        super.onDestroy();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode,
+            @NonNull String[] permissions,
+            @NonNull int[] grantResults
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_CODE_RECORD_AUDIO && pendingRecordResult != null) {
+            MethodChannel.Result result = pendingRecordResult;
+            String path = pendingRecordPath;
+            pendingRecordResult = null;
+            pendingRecordPath = null;
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted && path != null) {
+                startMediaRecorder(path, result);
+            } else {
+                result.error("PERMISSION_DENIED", "Microphone permission denied", null);
+            }
+        }
+    }
+
+    private void handleAudioMethodCall(
+            @NonNull io.flutter.plugin.common.MethodCall call,
+            @NonNull MethodChannel.Result result
+    ) {
+        Map<?, ?> args = call.arguments instanceof Map ? (Map<?, ?>) call.arguments : null;
+        switch (call.method) {
+            case "startRecording": {
+                String path = args != null && args.get("path") instanceof String
+                        ? (String) args.get("path")
+                        : null;
+                if (path == null || path.isEmpty()) {
+                    result.error("INVALID_ARGS", "Recording path is required", null);
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                        && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    if (pendingRecordResult != null) {
+                        pendingRecordResult.error(
+                                "PERMISSION_CANCELLED",
+                                "Superseded by newer recording request",
+                                null
+                        );
+                    }
+                    pendingRecordResult = result;
+                    pendingRecordPath = path;
+                    requestPermissions(
+                            new String[]{Manifest.permission.RECORD_AUDIO},
+                            REQUEST_CODE_RECORD_AUDIO
+                    );
+                    return;
+                }
+                startMediaRecorder(path, result);
+                break;
+            }
+            case "pauseRecording": {
+                if (audioRecorder != null && !recordingPaused
+                        && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    try {
+                        audioRecorder.pause();
+                        recordingAccumulatedMs += Math.max(
+                                0L,
+                                SystemClock.elapsedRealtime() - recordingStartElapsedMs
+                        );
+                        recordingPaused = true;
+                    } catch (Exception ignored) {
+                        // Keep consistent state on OEM quirks.
+                    }
+                }
+                result.success(true);
+                break;
+            }
+            case "resumeRecording": {
+                if (audioRecorder != null && recordingPaused
+                        && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    try {
+                        audioRecorder.resume();
+                        recordingStartElapsedMs = SystemClock.elapsedRealtime();
+                        recordingPaused = false;
+                    } catch (Exception ignored) {
+                        // Keep consistent state on OEM quirks.
+                    }
+                }
+                result.success(true);
+                break;
+            }
+            case "stopRecording": {
+                long durationMs = getActiveRecordingDurationMs();
+                String path = currentRecordingPath != null ? currentRecordingPath : "";
+                stopAndReleaseRecorder();
+                Map<String, Object> payload = new HashMap<>();
+                payload.put("path", path);
+                payload.put("durationMs", (int) Math.max(0L, durationMs));
+                result.success(payload);
+                break;
+            }
+            case "playAudio": {
+                String path = args != null && args.get("path") instanceof String
+                        ? (String) args.get("path")
+                        : null;
+                if (path == null || path.isEmpty()) {
+                    result.error("INVALID_ARGS", "Audio path is required", null);
+                    return;
+                }
+                int positionMs = getIntArg(args, "positionMs", 0);
+                float rate = getFloatArg(args, "rate", 1.0f);
+                playMediaFile(path, positionMs, rate, result);
+                break;
+            }
+            case "pauseAudio": {
+                if (audioPlayer != null && audioPlayer.isPlaying()) {
+                    audioPlayer.pause();
+                }
+                result.success(true);
+                break;
+            }
+            case "resumeAudio": {
+                if (audioPlayer != null && !audioPlayer.isPlaying()) {
+                    applyPlaybackRate(audioPlayer, currentPlaybackRate, true);
+                    if (!audioPlayer.isPlaying()) {
+                        audioPlayer.start();
+                    }
+                }
+                result.success(true);
+                break;
+            }
+            case "stopAudio": {
+                stopAndReleasePlayer();
+                result.success(true);
+                break;
+            }
+            case "seekAudio": {
+                int positionMs = getIntArg(args, "positionMs", 0);
+                if (audioPlayer != null) {
+                    int duration = Math.max(0, audioPlayer.getDuration());
+                    int target = Math.max(0, positionMs);
+                    if (duration > 0) {
+                        target = Math.min(target, duration);
+                    }
+                    audioPlayer.seekTo(target);
+                }
+                result.success(true);
+                break;
+            }
+            case "setPlaybackRate": {
+                float rate = getFloatArg(args, "rate", 1.0f);
+                currentPlaybackRate = Math.max(0.5f, Math.min(2.0f, rate));
+                if (audioPlayer != null) {
+                    applyPlaybackRate(audioPlayer, currentPlaybackRate, audioPlayer.isPlaying());
+                }
+                result.success(true);
+                break;
+            }
+            case "getPositionMs": {
+                Map<String, Object> payload = new HashMap<>();
+                if (audioPlayer != null) {
+                    payload.put("positionMs", Math.max(0, audioPlayer.getCurrentPosition()));
+                    payload.put("durationMs", Math.max(0, audioPlayer.getDuration()));
+                    payload.put("isPlaying", audioPlayer.isPlaying());
+                } else if (audioRecorder != null) {
+                    payload.put("positionMs", (int) Math.max(0L, getActiveRecordingDurationMs()));
+                    payload.put("durationMs", 0);
+                    payload.put("isPlaying", false);
+                } else {
+                    payload.put("positionMs", 0);
+                    payload.put("durationMs", 0);
+                    payload.put("isPlaying", false);
+                }
+                result.success(payload);
+                break;
+            }
+            case "transcribeAudio": {
+                Map<String, Object> payload = new HashMap<>();
+                payload.put("unsupported", true);
+                payload.put("supported", false);
+                payload.put("reason", "android_fallback_to_byok");
+                result.success(payload);
+                break;
+            }
+            default:
+                result.notImplemented();
+                break;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void startMediaRecorder(@NonNull String path, @NonNull MethodChannel.Result result) {
+        try {
+            stopAndReleasePlayer();
+            stopAndReleaseRecorder();
+
+            MediaRecorder recorder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    ? new MediaRecorder(this)
+                    : new MediaRecorder();
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            recorder.setAudioSamplingRate(44100);
+            recorder.setAudioEncodingBitRate(96000);
+            recorder.setOutputFile(path);
+            recorder.prepare();
+            recorder.start();
+
+            audioRecorder = recorder;
+            currentRecordingPath = path;
+            recordingAccumulatedMs = 0L;
+            recordingStartElapsedMs = SystemClock.elapsedRealtime();
+            recordingPaused = false;
+            result.success(true);
+        } catch (Exception e) {
+            stopAndReleaseRecorder();
+            result.error("RECORD_ERROR", e.getMessage(), null);
+        }
+    }
+
+    private void playMediaFile(
+            @NonNull String path,
+            int positionMs,
+            float rate,
+            @NonNull MethodChannel.Result result
+    ) {
+        try {
+            stopAndReleasePlayer();
+            MediaPlayer player = new MediaPlayer();
+            player.setAudioAttributes(
+                    new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build()
+            );
+            player.setDataSource(path);
+            player.prepare();
+            int duration = Math.max(0, player.getDuration());
+            if (positionMs > 0) {
+                int target = duration > 0 ? Math.min(positionMs, duration) : positionMs;
+                player.seekTo(target);
+            }
+            currentPlaybackRate = Math.max(0.5f, Math.min(2.0f, rate));
+            applyPlaybackRate(player, currentPlaybackRate, true);
+            if (!player.isPlaying()) {
+                player.start();
+            }
+            audioPlayer = player;
+
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("durationMs", duration);
+            result.success(payload);
+        } catch (Exception e) {
+            stopAndReleasePlayer();
+            result.error("PLAYBACK_ERROR", e.getMessage(), null);
+        }
+    }
+
+    private void applyPlaybackRate(
+            @NonNull MediaPlayer player,
+            float rate,
+            boolean shouldPlayNow
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && shouldPlayNow) {
+            try {
+                PlaybackParams params = player.getPlaybackParams();
+                if (params == null) {
+                    params = new PlaybackParams();
+                }
+                params.setSpeed(rate);
+                player.setPlaybackParams(params);
+            } catch (Exception ignored) {
+                // Fall back to default speed if device rejects PlaybackParams.
+            }
+        }
+    }
+
+    private long getActiveRecordingDurationMs() {
+        if (audioRecorder == null) return 0L;
+        if (recordingPaused) return recordingAccumulatedMs;
+        return recordingAccumulatedMs
+                + Math.max(0L, SystemClock.elapsedRealtime() - recordingStartElapsedMs);
+    }
+
+    private void stopAndReleaseRecorder() {
+        if (audioRecorder != null) {
+            try {
+                audioRecorder.stop();
+            } catch (Exception ignored) {
+                // Ignore stop failure if recording was very short.
+            }
+            try {
+                audioRecorder.reset();
+                audioRecorder.release();
+            } catch (Exception ignored) {
+                // Ignore release failure.
+            }
+            audioRecorder = null;
+        }
+        currentRecordingPath = null;
+        recordingAccumulatedMs = 0L;
+        recordingStartElapsedMs = 0L;
+        recordingPaused = false;
+    }
+
+    private void stopAndReleasePlayer() {
+        if (audioPlayer != null) {
+            try {
+                if (audioPlayer.isPlaying()) {
+                    audioPlayer.stop();
+                }
+            } catch (Exception ignored) {
+                // Ignore stop failure.
+            }
+            try {
+                audioPlayer.reset();
+                audioPlayer.release();
+            } catch (Exception ignored) {
+                // Ignore release failure.
+            }
+            audioPlayer = null;
+        }
+    }
+
+    private void releaseAudioResources() {
+        stopAndReleaseRecorder();
+        stopAndReleasePlayer();
+    }
+
+    private static int getIntArg(@Nullable Map<?, ?> args, @NonNull String key, int fallback) {
+        if (args == null) return fallback;
+        Object raw = args.get(key);
+        if (raw instanceof Number) return ((Number) raw).intValue();
+        return fallback;
+    }
+
+    private static float getFloatArg(
+            @Nullable Map<?, ?> args,
+            @NonNull String key,
+            float fallback
+    ) {
+        if (args == null) return fallback;
+        Object raw = args.get(key);
+        if (raw instanceof Number) return ((Number) raw).floatValue();
+        return fallback;
     }
 
     @Override

@@ -24,6 +24,11 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
 
   PenHandler(super.data);
 
+  /// Returns the active lecture audio timestamp tag (`{'recId': ..., 'ms': ...}`)
+  /// when audio recording is active, or `null` otherwise.
+  static Map<String, dynamic>? currentStrokeAudioTag() =>
+      AudioSessionController.instance.currentStrokeAudioTag();
+
   // Create foregrounds for rendering the PenRendere
   @override
   List<Renderer> createForegrounds(
@@ -331,6 +336,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     } else {
       final points = [point];
       _elementPoints[pointer] = points;
+      final audioTag = currentStrokeAudioTag();
       elements[pointer] = PenElement(
         id: createUniqueId(),
         zoom: transform.size,
@@ -340,6 +346,9 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
           strokeWidth: data.property.strokeWidth / zoom,
         ),
         points: points,
+        extra: audioTag != null
+            ? <String, dynamic>{'audio': audioTag}
+            : const <String, dynamic>{},
       );
     }
     if (refresh) unawaited(bloc.delayedRefreshForegrounds());

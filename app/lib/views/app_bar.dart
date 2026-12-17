@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:butterfly/actions/full_screen.dart';
@@ -15,6 +16,7 @@ import 'package:butterfly/models/paper_settings.dart';
 import 'package:butterfly/services/batch_export.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/network.dart';
+import 'package:butterfly/services/wakelock_service.dart';
 import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/views/home/paper_settings_sheet.dart';
@@ -1311,6 +1313,49 @@ class MainPopupMenu extends StatelessWidget {
                             },
                           ),
                         ],
+                        if (saveState.embedding == null)
+                          ListenableBuilder(
+                            listenable: WakelockService.instance,
+                            builder: (context, _) {
+                              final awake =
+                                  WakelockService.instance.preferenceEnabled;
+                              final noteColors = NoteColors.of(context);
+                              final isRu =
+                                  Localizations.maybeLocaleOf(context)
+                                      ?.languageCode
+                                      .toLowerCase() ==
+                                  'ru';
+                              return MenuItemButton(
+                                key: const Key('overflow-keep-screen-awake'),
+                                leadingIcon: PhosphorIcon(
+                                  awake
+                                      ? PhosphorIconsFill.sun
+                                      : PhosphorIconsLight.sun,
+                                  color: awake ? noteColors.accent : null,
+                                ),
+                                trailingIcon: PhosphorIcon(
+                                  awake
+                                      ? PhosphorIconsFill.checkCircle
+                                      : PhosphorIconsLight.circle,
+                                  size: 16,
+                                  color: awake
+                                      ? noteColors.accent
+                                      : noteColors.textTertiary,
+                                ),
+                                onPressed: () {
+                                  unawaited(
+                                    WakelockService.instance
+                                        .setPreferenceEnabled(!awake),
+                                  );
+                                },
+                                child: Text(
+                                  isRu
+                                      ? 'Не гасить экран'
+                                      : 'Keep screen awake',
+                                ),
+                              );
+                            },
+                          ),
                       ],
                       style: MenuStyle(
                         shape: WidgetStateProperty.all(

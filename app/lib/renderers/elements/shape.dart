@@ -156,6 +156,114 @@ class ShapeRenderer extends Renderer<ShapeElement> {
     }
   }
 
+  bool _isTapeElement() {
+    if (element.property.shape is! RectangleShape) return false;
+    return element.extra['vulture_tape'] is Map;
+  }
+
+  bool _isTapeRevealed() {
+    final meta = element.extra['vulture_tape'];
+    return meta is Map && meta['revealed'] == true;
+  }
+
+  void _buildTape(Canvas canvas, Rect drawRect, ColorScheme? colorScheme) {
+    final rawColor = element.property.paint.previewColor;
+    final baseColor = rawColor.a > 0
+        ? rawColor.toColor()
+        : (colorScheme?.primary ?? Colors.blue);
+    final cornerRadius = Radius.circular(
+      min(8.0, max(2.0, drawRect.shortestSide * 0.22)),
+    );
+    final rrect = RRect.fromRectAndRadius(drawRect, cornerRadius);
+    final borderWidth = max(element.property.strokeWidth, 1.5);
+
+    if (_isTapeRevealed()) {
+      // Revealed: faint translucent tint + dashed border so ink/formulas
+      // underneath remain completely legible.
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..style = PaintingStyle.fill
+          ..color = baseColor.withValues(alpha: 0.12)
+          ..isAntiAlias = true,
+      );
+      final borderPath = Path()..addRRect(rrect);
+      final dashedPath = Path();
+      const dashLength = 6.0;
+      const gapLength = 4.0;
+      for (final metric in borderPath.computeMetrics()) {
+        double distance = 0;
+        var draw = true;
+        while (distance < metric.length) {
+          final len = draw ? dashLength : gapLength;
+          final end = (distance + len).clamp(0.0, metric.length);
+          if (draw) {
+            dashedPath.addPath(metric.extractPath(distance, end), Offset.zero);
+          }
+          distance = end;
+          draw = !draw;
+        }
+      }
+      canvas.drawPath(
+        dashedPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = baseColor.withValues(alpha: 0.72)
+          ..strokeWidth = borderWidth
+          ..strokeCap = StrokeCap.round
+          ..isAntiAlias = true,
+      );
+      return;
+    }
+
+    // Hidden: opaque accented cover strip with subtle diagonal stripe hatch
+    // and crisp rounded border so formulas underneath are cleanly obscured.
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..color = baseColor.withValues(alpha: 1.0)
+        ..isAntiAlias = true,
+    );
+
+    canvas.save();
+    canvas.clipRRect(rrect);
+    final hatchColor = (colorScheme?.onPrimary ?? Colors.white).withValues(
+      alpha: 0.16,
+    );
+    final hatchPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = hatchColor
+      ..strokeWidth = 3.0
+      ..isAntiAlias = true;
+    const step = 12.0;
+    final span = drawRect.height;
+    for (
+      double x = drawRect.left - span;
+      x <= drawRect.right + span;
+      x += step
+    ) {
+      canvas.drawLine(
+        Offset(x, drawRect.bottom),
+        Offset(x + span, drawRect.top),
+        hatchPaint,
+      );
+    }
+    canvas.restore();
+
+    final borderColor =
+        Color.lerp(baseColor, colorScheme?.onSurface ?? Colors.black, 0.22) ??
+        baseColor;
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = borderColor
+        ..strokeWidth = borderWidth
+        ..isAntiAlias = true,
+    );
+  }
+
   @override
   void build(
     Canvas canvas,
@@ -169,8 +277,12 @@ class ShapeRenderer extends Renderer<ShapeElement> {
   ]) {
     final shape = element.property.shape;
     final strokeWidth = element.property.strokeWidth;
-    final paint = _buildPaint();
     final drawRect = rect.inflate(-strokeWidth / 2);
+    if (_isTapeElement()) {
+      _buildTape(canvas, drawRect, colorScheme);
+      return;
+    }
+    final paint = _buildPaint();
     if (shape is RectangleShape) {
       // Percentage-based radius
       final topLeftCornerRadius = Radius.circular(

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:butterfly/models/paper_settings.dart';
+import 'package:butterfly/services/audio_service.dart';
 import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -16,7 +17,7 @@ const String kSourcesHubNoOcrNote =
     'Search matches names, page titles & text only (no OCR text yet).';
 
 /// Supported non-pen source material kinds indexed by [SourcesHubView].
-enum SourceKind { image, pdf, text }
+enum SourceKind { image, pdf, text, audio }
 
 /// Single indexed material item extracted from a notebook.
 @immutable
@@ -72,6 +73,12 @@ class SourceItem {
   /// Document-space bounding rectangle used for jump-and-select navigation.
   final Rect bounds;
 
+  /// Optional lecture audio recording ID when [kind] is [SourceKind.audio].
+  final String? audioRecordingId;
+
+  /// Optional lecture audio timestamp in milliseconds for jump-to-audio.
+  final int? audioPositionMs;
+
   const SourceItem({
     required this.id,
     required this.elementId,
@@ -90,6 +97,8 @@ class SourceItem {
     this.ocrText,
     this.textContent,
     this.isScan = false,
+    this.audioRecordingId,
+    this.audioPositionMs,
   });
 
   bool get hasOcr => ocrText != null && ocrText!.trim().isNotEmpty;
@@ -109,6 +118,7 @@ class SourceItem {
       ?ocrText,
       ?textContent,
       if (isScan) 'scan',
+      if (kind == SourceKind.audio) 'audio lecture аудио лекция',
       kind.name,
     ].join(' ').toLowerCase();
     return tokens.every(haystack.contains);
@@ -188,6 +198,76 @@ List<SourceItem> extractNotebookSources(
         }
         elementIndex++;
       }
+    }
+  }
+
+  final audioRecordings = NoteAudioStore.readRecordings(data);
+  if (audioRecordings.isNotEmpty) {
+    final firstRealName = resolvedPages.isNotEmpty
+        ? resolvedPages.first.realName
+        : (currentPageName ?? '0.');
+    final firstTitle =
+        resolvedPages.isNotEmpty &&
+            resolvedPages.first.displayName.trim().isNotEmpty
+        ? resolvedPages.first.displayName.trim()
+        : 'Page 1';
+
+    for (var i = 0; i < audioRecordings.length; i++) {
+      final rec = audioRecordings[i];
+      final byteSize = NoteAudioStore.readAudioBytes(
+        data,
+        rec.assetName,
+      )?.length;
+      final markerText = rec.markers
+          .map(
+            (m) =>
+                '[${NoteAudioStore.formatTimestamp(m.positionMs)}] ${m.label}',
+          )
+          .join(' ');
+      final transcriptText = rec.transcript
+          .map(
+            (s) => '[${NoteAudioStore.formatTimestamp(s.startMs)}] ${s.text}',
+          )
+          .join(' ');
+      final combinedText = [
+        if (markerText.isNotEmpty) markerText,
+        if (transcriptText.isNotEmpty) transcriptText,
+      ].join('\n').trim();
+      final snippetSource = rec.transcript.isNotEmpty
+          ? '[${NoteAudioStore.formatTimestamp(rec.transcript.first.startMs)}] '
+                '${rec.transcript.first.text}'
+          : (rec.markers.isNotEmpty
+                ? '${NoteAudioStore.formatTimestamp(rec.markers.first.positionMs)} '
+                      '· ${rec.markers.first.label}'
+                : null);
+      final sizeParts = <String>[
+        NoteAudioStore.formatTimestamp(rec.durationMs),
+        if (rec.markers.isNotEmpty) '${rec.markers.length} markers',
+        if (rec.transcript.isNotEmpty) 'Transcript',
+        if (byteSize != null) _formatBytes(byteSize),
+      ];
+      items.add(
+        SourceItem(
+          id: 'audio:${rec.id}',
+          elementId: 'audio:${rec.id}',
+          elementIndex: -(i + 1),
+          kind: SourceKind.audio,
+          pageNumber: 1,
+          pageRealName: firstRealName,
+          pageTitle: firstTitle,
+          label: rec.title,
+          snippet: snippetSource == null
+              ? null
+              : _collapseSnippet(snippetSource),
+          fileName: rec.assetName,
+          sizeLabel: sizeParts.join(' · '),
+          byteSize: byteSize,
+          textContent: combinedText.isNotEmpty ? combinedText : null,
+          bounds: Rect.zero,
+          audioRecordingId: rec.id,
+          audioPositionMs: 0,
+        ),
+      );
     }
   }
 
@@ -787,13 +867,14 @@ class _SourceRowTile extends StatelessWidget {
       SourceKind.image => PhosphorIconsLight.image,
       SourceKind.pdf => PhosphorIconsLight.filePdf,
       SourceKind.text => PhosphorIconsLight.textT,
+      SourceKind.audio => PhosphorIconsLight.microphone,
     };
   }
 
   @override
   Widget build(BuildContext context) {
     final subtitleParts = <String>[
-      'Page ${item.pageNumber}',
+      if (item.kind == SourceKind.audio) 'Audio' else 'Page ${item.pageNumber}',
       item.sizeLabel,
       if (item.isScan) 'Scan',
       if (item.hasOcr) 'OCR',

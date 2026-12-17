@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -14,6 +15,7 @@ import 'package:butterfly/main.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/services/document_state.dart';
 import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/wakelock_service.dart';
 import 'package:butterfly/settings/data.dart';
 import 'package:butterfly/settings/display_calibration.dart';
 import 'package:butterfly/settings/backup.dart';
@@ -129,41 +131,44 @@ class SettingsPage extends StatelessWidget {
               const PlainSettingsList(),
               Divider(height: 1, thickness: 1, color: noteColors.border),
             ],
+            const _KeepScreenAwakeSettingRow(),
+            Divider(height: 1, thickness: 1, color: noteColors.border),
             Expanded(
               child: BlocBuilder<SettingsCubit, ButterflySettings>(
-                builder: (context, state) => SettingsLeapView<ButterflySettings>(
-                  tree: settingsTree,
-                  state: state,
-                  title: (context) => AppLocalizations.of(context).settings,
-                  searchHint: (context) => AppLocalizations.of(context).search,
-                  isDialog: inView,
-                  compactWidth: inView ? 800 : LeapBreakpoints.compact,
-                  onOpenPage: inView
-                      ? null
-                      : (context, id, page, focusedId) {
-                          context.go(
-                            '/settings/${id.replaceAll('.', '/')}',
-                            extra: focusedId,
+                builder: (context, state) =>
+                    SettingsLeapView<ButterflySettings>(
+                      tree: settingsTree,
+                      state: state,
+                      title: (context) => AppLocalizations.of(context).settings,
+                      searchHint: (context) =>
+                          AppLocalizations.of(context).search,
+                      isDialog: inView,
+                      compactWidth: inView ? 800 : LeapBreakpoints.compact,
+                      onOpenPage: inView
+                          ? null
+                          : (context, id, page, focusedId) {
+                              context.go(
+                                '/settings/${id.replaceAll('.', '/')}',
+                                extra: focusedId,
+                              );
+                            },
+                      closeButton: IconButton.outlined(
+                        icon: const PhosphorIcon(PhosphorIconsLight.x),
+                        onPressed: () {
+                          final navigator = Navigator.of(
+                            context,
+                            rootNavigator: inView,
                           );
+                          if (inView) {
+                            navigator.pop();
+                          } else {
+                            navigator.maybePop();
+                          }
                         },
-                  closeButton: IconButton.outlined(
-                    icon: const PhosphorIcon(PhosphorIconsLight.x),
-                    onPressed: () {
-                      final navigator = Navigator.of(
-                        context,
-                        rootNavigator: inView,
-                      );
-                      if (inView) {
-                        navigator.pop();
-                      } else {
-                        navigator.maybePop();
-                      }
-                    },
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).closeButtonTooltip,
-                  ),
-                ),
+                        tooltip: MaterialLocalizations.of(context)
+                            .closeButtonTooltip,
+                      ),
+                    ),
               ),
             ),
           ],
@@ -240,21 +245,22 @@ class SettingsDetailsPage extends StatelessWidget {
         ),
       ),
       child: BlocBuilder<SettingsCubit, ButterflySettings>(
-        builder: (context, state) => SettingsLeapGeneratedPage<ButterflySettings>(
-          page: page,
-          pageId: id,
-          focusedId: focusedId,
-          state: state,
-          inView: inView,
-          cardMargin: EdgeInsets.zero,
-          cardPadding: const EdgeInsets.symmetric(horizontal: kSpace2),
-          sectionTitlePadding: const EdgeInsets.fromLTRB(
-            kSpace4,
-            kSpace3,
-            kSpace4,
-            kSpace1,
-          ),
-        ),
+        builder: (context, state) =>
+            SettingsLeapGeneratedPage<ButterflySettings>(
+              page: page,
+              pageId: id,
+              focusedId: focusedId,
+              state: state,
+              inView: inView,
+              cardMargin: EdgeInsets.zero,
+              cardPadding: const EdgeInsets.symmetric(horizontal: kSpace2),
+              sectionTitlePadding: const EdgeInsets.fromLTRB(
+                kSpace4,
+                kSpace3,
+                kSpace4,
+                kSpace1,
+              ),
+            ),
       ),
     );
   }
@@ -276,3 +282,87 @@ PreferredSizeWidget _butterflyAppBar(
         title: title,
         actions: actions ?? const [],
       );
+
+class _KeepScreenAwakeSettingRow extends StatefulWidget {
+  const _KeepScreenAwakeSettingRow();
+
+  @override
+  State<_KeepScreenAwakeSettingRow> createState() =>
+      _KeepScreenAwakeSettingRowState();
+}
+
+class _KeepScreenAwakeSettingRowState
+    extends State<_KeepScreenAwakeSettingRow> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(WakelockService.instance.isPreferenceEnabled());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final noteColors = NoteColors.of(context);
+    final isRu =
+        Localizations.maybeLocaleOf(context)?.languageCode.toLowerCase() ==
+        'ru';
+    final label = isRu
+        ? 'Не гасить экран в заметке'
+        : 'Keep screen awake in notes';
+    return ListenableBuilder(
+      listenable: WakelockService.instance,
+      builder: (context, _) {
+        final enabled = WakelockService.instance.preferenceEnabled;
+        return InkWell(
+          key: const Key('settings-row-keep-screen-awake'),
+          onTap: () => unawaited(
+            WakelockService.instance.setPreferenceEnabled(!enabled),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: kSpace4,
+              vertical: kSpace2,
+            ),
+            child: Row(
+              children: [
+                PhosphorIcon(
+                  enabled ? PhosphorIconsFill.sun : PhosphorIconsLight.sun,
+                  size: 18,
+                  color: enabled ? noteColors.accent : noteColors.textSecondary,
+                ),
+                const SizedBox(width: kSpace3),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: kReadingUiLineHeight,
+                      color: noteColors.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: kSpace3),
+                Switch(
+                  key: const Key('settings-switch-keep-screen-awake'),
+                  value: enabled,
+                  onChanged: (next) => unawaited(
+                    WakelockService.instance.setPreferenceEnabled(next),
+                  ),
+                  activeThumbColor: noteColors.surface,
+                  activeTrackColor: noteColors.accent,
+                  inactiveThumbColor: noteColors.surface,
+                  inactiveTrackColor: noteColors.border,
+                  trackOutlineColor: WidgetStatePropertyAll(
+                    enabled ? noteColors.accent : noteColors.border,
+                  ),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

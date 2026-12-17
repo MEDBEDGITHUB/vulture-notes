@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/helpers/rect.dart';
+import 'package:butterfly/models/page_bookmarks.dart';
 import 'package:butterfly/models/paper_settings.dart';
 import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
@@ -334,7 +335,7 @@ Future<void> showPagedManagerSheet(
   );
 }
 
-class PagedManagerSheet extends StatelessWidget {
+class PagedManagerSheet extends StatefulWidget {
   final DocumentBloc bloc;
   final ValueChanged<Area> onJumpToPage;
 
@@ -344,21 +345,36 @@ class PagedManagerSheet extends StatelessWidget {
     required this.onJumpToPage,
   });
 
+  @override
+  State<PagedManagerSheet> createState() => _PagedManagerSheetState();
+}
+
+class _PagedManagerSheetState extends State<PagedManagerSheet> {
+  bool _onlyBookmarked = false;
+
   bool _isRussian(BuildContext context) =>
       Localizations.maybeLocaleOf(context)?.languageCode == 'ru';
 
-  void _applyMutation(DocumentPage Function(DocumentPage page) mutate) {
-    final current = bloc.state;
+  void _applyMutation(
+    DocumentPage Function(DocumentPage page) mutate, {
+    void Function(NoteData data)? onBookmarksRemap,
+  }) {
+    final current = widget.bloc.state;
     if (current is! DocumentLoadSuccess) return;
     final oldPage = current.page;
     final nextPage = mutate(oldPage);
     if (identical(oldPage, nextPage) || oldPage == nextPage) return;
+    onBookmarksRemap?.call(current.data);
     applyPagedPageUpdateToDocumentBloc(
-      bloc,
+      widget.bloc,
       pageName: current.pageName,
       oldPage: oldPage,
       nextPage: nextPage,
     );
+  }
+
+  void _toggleBookmark(int pageIndex) {
+    NoteBookmarksStore.toggleOnBloc(widget.bloc, pageIndex);
   }
 
   @override
@@ -380,176 +396,406 @@ class PagedManagerSheet extends StatelessWidget {
             border: Border.all(color: noteColors.border),
             boxShadow: notewisePillShadow(noteColors),
           ),
-          child: BlocBuilder<DocumentBloc, DocumentState>(
-            bloc: bloc,
-            builder: (context, state) {
-              final page = state is DocumentLoadSuccess ? state.page : null;
-              final pagedAreas = page != null
-                  ? PaperSettings.pagedAreasOf(page)
-                  : const <Area>[];
-              final elementCounts = _countElementsPerArea(page, pagedAreas);
+          child: ValueListenableBuilder<int>(
+            valueListenable: NoteBookmarksStore.changes,
+            builder: (context, _, _) {
+              return BlocBuilder<DocumentBloc, DocumentState>(
+                bloc: widget.bloc,
+                builder: (context, state) {
+                  final loaded = state is DocumentLoadSuccess ? state : null;
+                  final page = loaded?.page;
+                  final pagedAreas = page != null
+                      ? PaperSettings.pagedAreasOf(page)
+                      : const <Area>[];
+                  final elementCounts = _countElementsPerArea(page, pagedAreas);
+                  final bookmarks = loaded != null
+                      ? NoteBookmarksStore.readBookmarks(loaded.data)
+                      : const <PageBookmark>[];
+                  final bookmarksByIndex = <int, PageBookmark>{
+                    for (final b in bookmarks)
+                      if (b.pageIndex >= 0 && b.pageIndex < pagedAreas.length)
+                        b.pageIndex: b,
+                  };
+                  final visibleIndices = <int>[
+                    for (var i = 0; i < pagedAreas.length; i++)
+                      if (!_onlyBookmarked || bookmarksByIndex.containsKey(i))
+                        i,
+                  ];
 
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      kSpace4,
-                      kSpace3,
-                      kSpace2,
-                      kSpace2,
-                    ),
-                    child: Row(
-                      children: [
-                        PhosphorIcon(
-                          PhosphorIconsLight.squaresFour,
-                          size: 18,
-                          color: noteColors.accent,
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          kSpace4,
+                          kSpace3,
+                          kSpace2,
+                          kSpace2,
                         ),
-                        const SizedBox(width: kSpace2),
-                        Expanded(
-                          child: Text(
-                            isRu ? 'Страницы (A4)' : 'Pages (A4)',
-                            style: TextTheme.of(context).titleMedium?.copyWith(
-                              color: noteColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          key: const Key('paged-manager-count-badge'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: kSpace2,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: noteColors.accentSoft,
-                            borderRadius: BorderRadius.circular(kRadiusChip),
-                          ),
-                          child: Text(
-                            '${pagedAreas.length}',
-                            style: TextTheme.of(context).labelSmall?.copyWith(
+                        child: Row(
+                          children: [
+                            PhosphorIcon(
+                              PhosphorIconsLight.squaresFour,
+                              size: 18,
                               color: noteColors.accent,
-                              fontWeight: FontWeight.w600,
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: kSpace2),
-                        FilledButton.icon(
-                          key: const Key('paged-manager-add-end'),
-                          onPressed: page == null
-                              ? null
-                              : () => _applyMutation(
-                                  (p) => insertPagedAreaAfterOnPage(
-                                    p,
-                                    pagedAreas.isEmpty
-                                        ? 0
-                                        : pagedAreas.length - 1,
+                            const SizedBox(width: kSpace2),
+                            Expanded(
+                              child: Text(
+                                isRu ? 'Страницы (A4)' : 'Pages (A4)',
+                                style: TextTheme.of(context).titleMedium
+                                    ?.copyWith(
+                                      color: noteColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ),
+                            Container(
+                              key: const Key('paged-manager-count-badge'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: kSpace2,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: noteColors.accentSoft,
+                                borderRadius: BorderRadius.circular(
+                                  kRadiusChip,
+                                ),
+                              ),
+                              child: Text(
+                                '${pagedAreas.length}',
+                                style: TextTheme.of(context).labelSmall
+                                    ?.copyWith(
+                                      color: noteColors.accent,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(width: kSpace2),
+                            FilledButton.icon(
+                              key: const Key('paged-manager-add-end'),
+                              onPressed: page == null
+                                  ? null
+                                  : () => _applyMutation(
+                                      (p) => insertPagedAreaAfterOnPage(
+                                        p,
+                                        pagedAreas.isEmpty
+                                            ? 0
+                                            : pagedAreas.length - 1,
+                                      ),
+                                    ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: noteColors.accent,
+                                foregroundColor: noteColors.surface,
+                                elevation: 0,
+                                minimumSize: const Size(0, 32),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: kSpace3,
+                                  vertical: 6,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    kRadiusCard,
                                   ),
                                 ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: noteColors.accent,
-                            foregroundColor: noteColors.surface,
-                            elevation: 0,
-                            minimumSize: const Size(0, 32),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: kSpace3,
-                              vertical: 6,
+                              ),
+                              icon: const PhosphorIcon(
+                                PhosphorIconsBold.plus,
+                                size: 14,
+                              ),
+                              label: Text(
+                                isRu ? 'Страница' : 'Add page',
+                                style: TextTheme.of(context).labelMedium
+                                    ?.copyWith(
+                                      color: noteColors.surface,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
                             ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(kRadiusCard),
+                            const SizedBox(width: kSpace1),
+                            IconButton(
+                              key: const Key('paged-manager-close'),
+                              tooltip: isRu ? 'Закрыть' : 'Close',
+                              icon: PhosphorIcon(
+                                PhosphorIconsLight.x,
+                                size: 18,
+                                color: noteColors.textSecondary,
+                              ),
+                              onPressed: () => Navigator.of(context).pop(),
                             ),
-                          ),
-                          icon: const PhosphorIcon(
-                            PhosphorIconsBold.plus,
-                            size: 14,
-                          ),
-                          label: Text(
-                            isRu ? 'Страница' : 'Add page',
-                            style: TextTheme.of(context).labelMedium?.copyWith(
-                              color: noteColors.surface,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: kSpace1),
-                        IconButton(
-                          key: const Key('paged-manager-close'),
-                          tooltip: isRu ? 'Закрыть' : 'Close',
-                          icon: PhosphorIcon(
-                            PhosphorIconsLight.x,
-                            size: 18,
-                            color: noteColors.textSecondary,
-                          ),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Divider(height: 1, color: noteColors.border),
-                  if (pagedAreas.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(kSpace6),
-                      child: Center(
-                        child: Text(
-                          isRu ? 'Нет страниц A4' : 'No A4 pages yet',
-                          style: TextTheme.of(context).bodyMedium
-                              ?.copyWith(color: noteColors.textSecondary),
+                          ],
                         ),
                       ),
-                    )
-                  else
-                    Flexible(
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        padding: const EdgeInsets.all(kSpace3),
-                        itemCount: pagedAreas.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: kSpace2),
-                        itemBuilder: (context, index) {
-                          final area = pagedAreas[index];
-                          final count = elementCounts[index];
-                          return _PagedAreaTile(
-                            index: index,
+                      if (pagedAreas.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            kSpace4,
+                            0,
+                            kSpace4,
+                            kSpace2,
+                          ),
+                          child: _PagedBookmarkFilterBar(
+                            onlyBookmarked: _onlyBookmarked,
                             totalCount: pagedAreas.length,
-                            area: area,
-                            elementCount: count,
+                            bookmarkedCount: bookmarksByIndex.length,
                             isRu: isRu,
-                            onJump: () {
-                              Navigator.of(context).pop();
-                              onJumpToPage(area);
+                            onChanged: (onlyBookmarked) {
+                              if (_onlyBookmarked == onlyBookmarked) return;
+                              setState(() => _onlyBookmarked = onlyBookmarked);
                             },
-                            onInsertAfter: () => _applyMutation(
-                              (p) => insertPagedAreaAfterOnPage(p, index),
+                          ),
+                        ),
+                      Divider(height: 1, color: noteColors.border),
+                      if (pagedAreas.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(kSpace6),
+                          child: Center(
+                            child: Text(
+                              isRu ? 'Нет страниц A4' : 'No A4 pages yet',
+                              style: TextTheme.of(context).bodyMedium
+                                  ?.copyWith(color: noteColors.textSecondary),
                             ),
-                            onDuplicate: () => _applyMutation(
-                              (p) => duplicatePagedAreaAt(p, index),
-                            ),
-                            onDelete: pagedAreas.length > 1
-                                ? () => _applyMutation(
-                                    (p) => deletePagedAreaAt(p, index),
-                                  )
-                                : null,
-                            onMoveUp: index > 0
-                                ? () => _applyMutation(
-                                    (p) =>
-                                        reorderPagedAreas(p, index, index - 1),
-                                  )
-                                : null,
-                            onMoveDown: index < pagedAreas.length - 1
-                                ? () => _applyMutation(
-                                    (p) =>
-                                        reorderPagedAreas(p, index, index + 1),
-                                  )
-                                : null,
-                          );
-                        },
-                      ),
-                    ),
-                ],
+                          ),
+                        )
+                      else if (visibleIndices.isEmpty)
+                        Padding(
+                          key: const Key('paged-manager-bookmarks-empty'),
+                          padding: const EdgeInsets.all(kSpace6),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              PhosphorIcon(
+                                PhosphorIconsLight.bookmarkSimple,
+                                size: 28,
+                                color: noteColors.textTertiary,
+                              ),
+                              const SizedBox(height: kSpace2),
+                              Text(
+                                isRu
+                                    ? 'Нет страниц в закладках'
+                                    : 'No bookmarked pages yet',
+                                textAlign: TextAlign.center,
+                                style: TextTheme.of(context).bodyMedium
+                                    ?.copyWith(
+                                      color: noteColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                              const SizedBox(height: kSpace1),
+                              Text(
+                                isRu
+                                    ? 'Нажмите на значок закладки у нужной страницы.'
+                                    : 'Tap the bookmark icon on any page to save it here.',
+                                textAlign: TextAlign.center,
+                                style: TextTheme.of(context).bodySmall
+                                    ?.copyWith(color: noteColors.textSecondary),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        Flexible(
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.all(kSpace3),
+                            itemCount: visibleIndices.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: kSpace2),
+                            itemBuilder: (context, listPos) {
+                              final pageIndex = visibleIndices[listPos];
+                              final area = pagedAreas[pageIndex];
+                              final count = elementCounts[pageIndex];
+                              final bookmark = bookmarksByIndex[pageIndex];
+                              return _PagedAreaTile(
+                                index: pageIndex,
+                                totalCount: pagedAreas.length,
+                                area: area,
+                                elementCount: count,
+                                isBookmarked: bookmark != null,
+                                bookmarkLabel: bookmark?.label ?? '',
+                                isRu: isRu,
+                                onToggleBookmark: () =>
+                                    _toggleBookmark(pageIndex),
+                                onJump: () {
+                                  Navigator.of(context).pop();
+                                  widget.onJumpToPage(area);
+                                },
+                                onInsertAfter: () => _applyMutation(
+                                  (p) =>
+                                      insertPagedAreaAfterOnPage(p, pageIndex),
+                                  onBookmarksRemap: (data) =>
+                                      NoteBookmarksStore.remapOnInsertAfter(
+                                        data,
+                                        pageIndex,
+                                      ),
+                                ),
+                                onDuplicate: () => _applyMutation(
+                                  (p) => duplicatePagedAreaAt(p, pageIndex),
+                                  onBookmarksRemap: (data) =>
+                                      NoteBookmarksStore.remapOnInsertAfter(
+                                        data,
+                                        pageIndex,
+                                      ),
+                                ),
+                                onDelete: pagedAreas.length > 1
+                                    ? () => _applyMutation(
+                                        (p) => deletePagedAreaAt(p, pageIndex),
+                                        onBookmarksRemap: (data) =>
+                                            NoteBookmarksStore.remapOnDelete(
+                                              data,
+                                              pageIndex,
+                                            ),
+                                      )
+                                    : null,
+                                onMoveUp: pageIndex > 0
+                                    ? () => _applyMutation(
+                                        (p) => reorderPagedAreas(
+                                          p,
+                                          pageIndex,
+                                          pageIndex - 1,
+                                        ),
+                                        onBookmarksRemap: (data) =>
+                                            NoteBookmarksStore.remapOnReorder(
+                                              data,
+                                              pageIndex,
+                                              pageIndex - 1,
+                                            ),
+                                      )
+                                    : null,
+                                onMoveDown: pageIndex < pagedAreas.length - 1
+                                    ? () => _applyMutation(
+                                        (p) => reorderPagedAreas(
+                                          p,
+                                          pageIndex,
+                                          pageIndex + 1,
+                                        ),
+                                        onBookmarksRemap: (data) =>
+                                            NoteBookmarksStore.remapOnReorder(
+                                              data,
+                                              pageIndex,
+                                              pageIndex + 1,
+                                            ),
+                                      )
+                                    : null,
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  );
+                },
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PagedBookmarkFilterBar extends StatelessWidget {
+  final bool onlyBookmarked;
+  final int totalCount;
+  final int bookmarkedCount;
+  final bool isRu;
+  final ValueChanged<bool> onChanged;
+
+  const _PagedBookmarkFilterBar({
+    required this.onlyBookmarked,
+    required this.totalCount,
+    required this.bookmarkedCount,
+    required this.isRu,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final noteColors = NoteColors.of(context);
+    return Container(
+      key: const Key('paged-manager-filter-bar'),
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: noteColors.surfaceSunken,
+        borderRadius: BorderRadius.circular(kRadiusCard),
+        border: Border.all(color: noteColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _FilterSegment(
+              key: const Key('paged-manager-filter-all'),
+              label: isRu ? 'Все ($totalCount)' : 'All ($totalCount)',
+              selected: !onlyBookmarked,
+              onTap: () => onChanged(false),
+            ),
+          ),
+          const SizedBox(width: 2),
+          Expanded(
+            child: _FilterSegment(
+              key: const Key('paged-manager-filter-bookmarks'),
+              icon: onlyBookmarked
+                  ? PhosphorIconsFill.bookmarkSimple
+                  : PhosphorIconsLight.bookmarkSimple,
+              label: isRu
+                  ? 'Закладки ($bookmarkedCount)'
+                  : 'Bookmarks ($bookmarkedCount)',
+              selected: onlyBookmarked,
+              onTap: () => onChanged(true),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterSegment extends StatelessWidget {
+  final PhosphorIconData? icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FilterSegment({
+    super.key,
+    this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final noteColors = NoteColors.of(context);
+    final foreground = selected ? noteColors.accent : noteColors.textSecondary;
+    return Material(
+      color: selected ? noteColors.surface : Colors.transparent,
+      borderRadius: BorderRadius.circular(6),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        highlightColor: noteColors.accentSoft,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: kSpace2, vertical: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                PhosphorIcon(icon!, size: 14, color: foreground),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextTheme.of(context).labelMedium?.copyWith(
+                    color: foreground,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -562,7 +808,10 @@ class _PagedAreaTile extends StatelessWidget {
   final int totalCount;
   final Area area;
   final int elementCount;
+  final bool isBookmarked;
+  final String bookmarkLabel;
   final bool isRu;
+  final VoidCallback onToggleBookmark;
   final VoidCallback onJump;
   final VoidCallback onInsertAfter;
   final VoidCallback onDuplicate;
@@ -575,7 +824,10 @@ class _PagedAreaTile extends StatelessWidget {
     required this.totalCount,
     required this.area,
     required this.elementCount,
+    required this.isBookmarked,
+    required this.bookmarkLabel,
     required this.isRu,
+    required this.onToggleBookmark,
     required this.onJump,
     required this.onInsertAfter,
     required this.onDuplicate,
@@ -590,18 +842,25 @@ class _PagedAreaTile extends StatelessWidget {
     final displayTitle = area.name.isNotEmpty
         ? area.name
         : (isRu ? 'Страница ${index + 1}' : 'Page ${index + 1}');
-    final subtitle = elementCount > 0
+    final baseSubtitle = elementCount > 0
         ? (isRu
               ? '${index + 1} / $totalCount · A4 · $elementCount эл.'
               : '${index + 1} / $totalCount · A4 · $elementCount items')
         : '${index + 1} / $totalCount · A4';
+    final subtitle = bookmarkLabel.isNotEmpty
+        ? '$baseSubtitle · $bookmarkLabel'
+        : baseSubtitle;
 
     return Container(
       key: Key('paged-manager-card-$index'),
       decoration: BoxDecoration(
         color: noteColors.surfaceSunken,
         borderRadius: BorderRadius.circular(kRadiusCard),
-        border: Border.all(color: noteColors.border),
+        border: Border.all(
+          color: isBookmarked
+              ? noteColors.accent.withValues(alpha: 0.45)
+              : noteColors.border,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -630,9 +889,15 @@ class _PagedAreaTile extends StatelessWidget {
                       height: 46,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: noteColors.surface,
+                        color: isBookmarked
+                            ? noteColors.accentSoft
+                            : noteColors.surface,
                         borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: noteColors.border),
+                        border: Border.all(
+                          color: isBookmarked
+                              ? noteColors.accent
+                              : noteColors.border,
+                        ),
                         boxShadow: notePageShadow(noteColors),
                       ),
                       child: Text(
@@ -667,6 +932,31 @@ class _PagedAreaTile extends StatelessWidget {
                           ),
                         ],
                       ),
+                    ),
+                    IconButton(
+                      key: Key('paged-manager-bookmark-$index'),
+                      tooltip: isRu
+                          ? (isBookmarked
+                                ? 'Убрать закладку'
+                                : 'Добавить в закладки')
+                          : (isBookmarked
+                                ? 'Remove bookmark'
+                                : 'Bookmark page'),
+                      constraints: const BoxConstraints.tightFor(
+                        width: 32,
+                        height: 32,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: PhosphorIcon(
+                        isBookmarked
+                            ? PhosphorIconsFill.bookmarkSimple
+                            : PhosphorIconsLight.bookmarkSimple,
+                        size: 16,
+                        color: isBookmarked
+                            ? noteColors.accent
+                            : noteColors.textSecondary,
+                      ),
+                      onPressed: onToggleBookmark,
                     ),
                     IconButton(
                       key: Key('paged-manager-move-up-$index'),

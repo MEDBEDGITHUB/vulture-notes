@@ -16,8 +16,11 @@ import 'package:butterfly/embed/embedding.dart';
 import 'package:butterfly/embed/view_state.dart';
 import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/models/page_bookmarks.dart';
+import 'package:butterfly/models/tape_model.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/services/audio_service.dart';
 import 'package:butterfly/services/document_state.dart';
 import 'package:butterfly/services/display_calibration.dart';
 import 'package:butterfly/services/export.dart';
@@ -25,13 +28,17 @@ import 'package:butterfly/services/font.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/llm_backend.dart';
 import 'package:butterfly/services/network.dart';
+import 'package:butterfly/services/wakelock_service.dart';
 import 'package:butterfly/views/agent_panel/agent_panel.dart';
 import 'package:butterfly/views/agent_panel/agent_panel_source.dart';
 import 'package:butterfly/views/agent_panel/notebook_agent_source.dart';
 import 'package:butterfly/views/app_bar.dart';
+import 'package:butterfly/views/audio/audio_bar.dart';
 import 'package:butterfly/views/home/paged_manager_sheet.dart';
 import 'package:butterfly/views/sources/sources_hub.dart';
 import 'package:butterfly/views/toolbar/quick_labels_bar.dart';
+import 'package:butterfly/views/toolbar/tape_overlay.dart';
+import 'package:butterfly/views/toolbar/zoombox_panel.dart';
 import 'package:butterfly/views/view/reading_mode.dart';
 import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly/views/toolbar/components.dart';
@@ -167,6 +174,9 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   bool _agentPanelOpen = false;
   bool _readingMode = false;
   bool _floatingStampsOpen = false;
+  bool _tapeModeActive = false;
+  bool _audioBarOpen = false;
+  late final ZoomboxController _zoomboxController;
   bool _isPopping = false;
   int _loadGeneration = 0;
   int _calibrationGeneration = 0;
@@ -174,6 +184,8 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _zoomboxController = ZoomboxController();
+    unawaited(WakelockService.instance.applyForActiveNote());
     _ownsAgentPanelSource = widget.agentPanelSource == null;
     _agentPanelSource =
         widget.agentPanelSource ??
@@ -275,6 +287,23 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   void _handleSelectSourceItem(SourceItem item) {
     final runtime = _runtime;
     if (runtime == null || runtime.bloc.isClosed) return;
+    if (item.kind == SourceKind.audio) {
+      setState(() => _audioBarOpen = true);
+      final recId = item.audioRecordingId;
+      if (recId != null && recId.isNotEmpty) {
+        unawaited(
+          AudioSessionController.instance.jumpToAudioTag(
+            {'recId': recId, 'ms': item.audioPositionMs ?? 0},
+            loadAsset: (assetName) async {
+              final s = runtime.bloc.state;
+              if (s is! DocumentLoadSuccess) return null;
+              return NoteAudioStore.readAudioBytes(s.data, assetName);
+            },
+          ),
+        );
+      }
+      return;
+    }
     unawaited(
       selectSourceItemOnCanvas(
         context: context,
@@ -283,6 +312,47 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
         item: item,
       ),
     );
+  }
+
+  void _toggleTapeMode() {
+    setState(() => _tapeModeActive = !_tapeModeActive);
+  }
+
+  void _exitTapeMode() {
+    if (_tapeModeActive) {
+      setState(() => _tapeModeActive = false);
+    }
+  }
+
+  void _toggleZoombox() {
+    final runtime = _runtime;
+    final viewportSize =
+        runtime
+            ?.editorController
+            .rendererCubit
+            .state
+            .cameraViewport
+            .viewportSize ??
+        MediaQuery.maybeSizeOf(context) ??
+        const Size(800, 600);
+    _zoomboxController.toggle(
+      transform: runtime?.transformCubit.state,
+      viewportSize: viewportSize,
+    );
+    setState(() {});
+  }
+
+  void _closeZoombox() {
+    _zoomboxController.close();
+    setState(() {});
+  }
+
+  void _toggleAudioBar() {
+    setState(() => _audioBarOpen = !_audioBarOpen);
+  }
+
+  void _closeAudioBar() {
+    setState(() => _audioBarOpen = false);
   }
 
   void _handleInsertAgentSuggestion(AgentAnswer answer) {
@@ -363,6 +433,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refreshDisplayCalibration();
+      unawaited(WakelockService.instance.applyForActiveNote());
       return;
     }
     final runtime = _runtime;
@@ -770,14 +841,30 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
         allowContentHash: loadedDocumentBytes != null,
       );
       final fallbackPageName = document.getPages(true).firstOrNull;
+      final jumpCandidates = <String>[
+        if (location.path.isNotEmpty) location.path,
+        if (widget.location?.path.isNotEmpty == true) widget.location!.path,
+      ];
+      int? pendingPageIndex;
+      for (final candidate in jumpCandidates) {
+        pendingPageIndex = PendingPageJump.consumeFor(candidate);
+        if (pendingPageIndex != null) break;
+      }
+      final allDocPages = document.getPages(true);
       final restoredPageName = restoredSession?.pageName;
-      final pageName =
-          restoredPageName != null &&
-              document.getPages(true).contains(restoredPageName)
+      var pageName =
+          restoredPageName != null && allDocPages.contains(restoredPageName)
           ? restoredPageName
           : fallbackPageName;
-      final page =
+      var page =
           document.getPage(pageName ?? '') ?? DocumentDefaults.createPage();
+      if (pendingPageIndex != null &&
+          !PaperSettings.isPagedMode(page) &&
+          allDocPages.length > 1) {
+        final targetDocIdx = pendingPageIndex.clamp(0, allDocPages.length - 1);
+        pageName = allDocPages[targetDocIdx];
+        page = document.getPage(pageName) ?? page;
+      }
       final initialSession = EditorSessionCubit.buildInitial(
         restored: restoredSession,
         document: document,
@@ -840,7 +927,21 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
         await disposePendingRuntime();
         return;
       }
-      if (restoredSession == null) {
+      Area? pendingPagedArea;
+      if (pendingPageIndex != null && PaperSettings.isPagedMode(page)) {
+        final pagedAreas = PaperSettings.pagedAreasOf(page);
+        if (pagedAreas.isNotEmpty) {
+          final targetIdx = pendingPageIndex.clamp(0, pagedAreas.length - 1);
+          pendingPagedArea = pagedAreas[targetIdx];
+          final viewportSize = MediaQuery.maybeSizeOf(context) ?? Size.zero;
+          final targetPos = computePagedTargetCameraPosition(
+            targetArea: pendingPagedArea,
+            transform: transformCubit.state,
+            viewportSize: viewportSize,
+          );
+          transformCubit.teleport(targetPos);
+        }
+      } else if (restoredSession == null) {
         final pagedAreas = PaperSettings.isPagedMode(page)
             ? PaperSettings.pagedAreasOf(page)
             : const <Area>[];
@@ -911,6 +1012,32 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
       pendingTransformCubit = null;
       pendingRenderers.clear();
       pendingBackgrounds.clear();
+      if (pendingPagedArea != null) {
+        final jumpArea = pendingPagedArea;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!isCurrentLoad()) return;
+          final activeRuntime = _runtime;
+          if (activeRuntime == null || activeRuntime.transformCubit.isClosed) {
+            return;
+          }
+          final viewportSize =
+              activeRuntime
+                  .editorController
+                  .rendererCubit
+                  .state
+                  .cameraViewport
+                  .viewportSize ??
+              MediaQuery.maybeSizeOf(context) ??
+              Size.zero;
+          if (viewportSize.isEmpty) return;
+          final targetPos = computePagedTargetCameraPosition(
+            targetArea: jumpArea,
+            transform: activeRuntime.transformCubit.state,
+            viewportSize: viewportSize,
+          );
+          activeRuntime.transformCubit.teleport(targetPos);
+        });
+      }
     } catch (e, stackTrace) {
       if (kDebugMode) {
         print(e);
@@ -968,6 +1095,11 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    unawaited(WakelockService.instance.setScreenAwake(false));
+    if (AudioSessionController.instance.isActive) {
+      unawaited(AudioSessionController.instance.stopAll());
+    }
+    _zoomboxController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     final exitKey = _exitKey;
     if (ProjectPage._exitChecks[exitKey] == _confirmExit) {
@@ -1097,6 +1229,15 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                       onCloseFloatingStamps: () => setState(
                                         () => _floatingStampsOpen = false,
                                       ),
+                                      tapeModeActive: _tapeModeActive,
+                                      onToggleTapeMode: _toggleTapeMode,
+                                      onExitTapeMode: _exitTapeMode,
+                                      zoomboxController: _zoomboxController,
+                                      onToggleZoombox: _toggleZoombox,
+                                      onCloseZoombox: _closeZoombox,
+                                      audioBarOpen: _audioBarOpen,
+                                      onToggleAudioBar: _toggleAudioBar,
+                                      onCloseAudioBar: _closeAudioBar,
                                     );
 
                                     return ListenableBuilder(
@@ -1166,10 +1307,16 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                                           ),
                                                       readingMode: _readingMode,
                                                       onToggleReadingMode: () =>
-                                                          setState(
-                                                            () => _readingMode =
-                                                                !_readingMode,
-                                                          ),
+                                                          setState(() {
+                                                            _readingMode =
+                                                                !_readingMode;
+                                                            if (_readingMode) {
+                                                              _tapeModeActive =
+                                                                  false;
+                                                              _zoomboxController
+                                                                  .close();
+                                                            }
+                                                          }),
                                                     ),
                                               body: floatingEditor
                                                   ? MenuTheme(
@@ -1360,6 +1507,15 @@ class _MainBody extends StatelessWidget {
     required this.floatingStampsOpen,
     required this.onPinStamps,
     required this.onCloseFloatingStamps,
+    required this.tapeModeActive,
+    required this.onToggleTapeMode,
+    required this.onExitTapeMode,
+    required this.zoomboxController,
+    required this.onToggleZoombox,
+    required this.onCloseZoombox,
+    required this.audioBarOpen,
+    required this.onToggleAudioBar,
+    required this.onCloseAudioBar,
   });
 
   final GlobalKey<MainViewViewportState> viewportKey;
@@ -1375,6 +1531,15 @@ class _MainBody extends StatelessWidget {
   final bool floatingStampsOpen;
   final VoidCallback onPinStamps;
   final VoidCallback onCloseFloatingStamps;
+  final bool tapeModeActive;
+  final VoidCallback onToggleTapeMode;
+  final VoidCallback onExitTapeMode;
+  final ZoomboxController zoomboxController;
+  final VoidCallback onToggleZoombox;
+  final VoidCallback onCloseZoombox;
+  final bool audioBarOpen;
+  final VoidCallback onToggleAudioBar;
+  final VoidCallback onCloseAudioBar;
 
   @override
   Widget build(BuildContext context) {
@@ -1470,12 +1635,26 @@ class _MainBody extends StatelessWidget {
     final floatingEditor =
         settings.hasFlag('floatingEditor') &&
         MediaQuery.sizeOf(context).width >= LeapBreakpoints.expanded;
-    final toolbar = EditToolbar(
-      isMobile: isMobile,
-      centered: true,
-      direction: Axis.horizontal,
-      edgeAttached: floatingEditor,
-      onPinStamps: onPinStamps,
+    final toolbar = ListenableBuilder(
+      listenable: Listenable.merge([
+        zoomboxController,
+        AudioSessionController.instance,
+      ]),
+      builder: (context, _) => EditToolbar(
+        isMobile: isMobile,
+        centered: true,
+        direction: Axis.horizontal,
+        edgeAttached: floatingEditor,
+        onPinStamps: onPinStamps,
+        isTapeModeActive: tapeModeActive,
+        onToggleTapeMode: onToggleTapeMode,
+        onExitTapeMode: onExitTapeMode,
+        isZoomboxOpen: zoomboxController.isOpen,
+        onToggleZoombox: onToggleZoombox,
+        isAudioBarOpen:
+            audioBarOpen || AudioSessionController.instance.isRecording,
+        onToggleAudioBar: onToggleAudioBar,
+      ),
     );
     final spacedToolbar = Padding(
       padding: const EdgeInsets.only(
@@ -1551,23 +1730,67 @@ class _MainBody extends StatelessWidget {
             key: viewportKey,
             reserveBottomSystemGestures: windowState.fullScreen,
           ),
+          if (!tapeModeActive &&
+              state is DocumentLoadSuccess &&
+              inputState.hideUi == .visible)
+            Positioned.fill(
+              child: _AudioStrokeSeekListener(audioBarOpen: audioBarOpen),
+            ),
+          if (tapeModeActive &&
+              state is DocumentLoadSuccess &&
+              inputState.hideUi == .visible)
+            const Positioned.fill(child: TapeInteractionOverlay()),
+          if (state is DocumentLoadSuccess && inputState.hideUi == .visible)
+            ListenableBuilder(
+              listenable: zoomboxController,
+              builder: (context, _) {
+                if (!zoomboxController.isOpen) {
+                  return const SizedBox.shrink();
+                }
+                return Positioned.fill(
+                  child: ZoomboxFocusFrameOverlay(
+                    controller: zoomboxController,
+                  ),
+                );
+              },
+            ),
           _buildSelectionListener(context, toolState),
           SafeArea(
-            child: Row(
-              textDirection: .ltr,
+            child: Column(
               children: [
-                if (showNavigator && settings.navigatorPosition == .left)
-                  NavigatorView(floating: floatingEditor),
-                _buildCenterColumn(
-                  context,
-                  settings,
-                  fullScreen,
-                  inputState,
-                  isMobile,
-                  spacedToolbar,
+                Expanded(
+                  child: Row(
+                    textDirection: .ltr,
+                    children: [
+                      if (showNavigator && settings.navigatorPosition == .left)
+                        NavigatorView(floating: floatingEditor),
+                      _buildCenterColumn(
+                        context,
+                        settings,
+                        fullScreen,
+                        inputState,
+                        isMobile,
+                        spacedToolbar,
+                      ),
+                      if (showNavigator && settings.navigatorPosition == .right)
+                        NavigatorView(floating: floatingEditor),
+                    ],
+                  ),
                 ),
-                if (showNavigator && settings.navigatorPosition == .right)
-                  NavigatorView(floating: floatingEditor),
+                if (state is DocumentLoadSuccess &&
+                    inputState.hideUi == .visible)
+                  ListenableBuilder(
+                    listenable: zoomboxController,
+                    builder: (context, _) {
+                      if (!zoomboxController.isOpen) {
+                        return const SizedBox.shrink();
+                      }
+                      return ZoomboxDockedPanel(
+                        controller: zoomboxController,
+                        onClose: onCloseZoombox,
+                      );
+                    },
+                  ),
               ],
             ),
           ),
@@ -1686,6 +1909,79 @@ class _MainBody extends StatelessWidget {
                     edgeAttached: edgeAttached,
                   ),
                 ),
+                if (tapeModeActive && inputState.hideUi == .visible)
+                  const Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: kSpace2),
+                      child: TapeAllTogglePill(),
+                    ),
+                  ),
+                if (inputState.hideUi == .visible)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: kSpace3,
+                        right: kSpace3,
+                        bottom: kSpace4,
+                      ),
+                      child: ListenableBuilder(
+                        listenable: AudioSessionController.instance,
+                        builder: (context, _) {
+                          final shouldShowAudio =
+                              audioBarOpen ||
+                              AudioSessionController.instance.isRecording;
+                          if (!shouldShowAudio) {
+                            return const SizedBox.shrink();
+                          }
+                          return BlocBuilder<DocumentBloc, DocumentState>(
+                            builder: (context, docState) {
+                              if (docState is! DocumentLoadSuccess) {
+                                return const SizedBox.shrink();
+                              }
+                              final bloc = context.read<DocumentBloc>();
+                              final locale =
+                                  Localizations.maybeLocaleOf(context)
+                                          ?.languageCode
+                                          .toLowerCase() ==
+                                      'en'
+                                  ? 'en-US'
+                                  : 'ru-RU';
+                              return AudioBar(
+                                recordings: NoteAudioStore.readRecordings(
+                                  docState.data,
+                                ),
+                                loadAudioBytes: (assetName) async {
+                                  final latest = bloc.state;
+                                  if (latest is! DocumentLoadSuccess) {
+                                    return null;
+                                  }
+                                  return NoteAudioStore.readAudioBytes(
+                                    latest.data,
+                                    assetName,
+                                  );
+                                },
+                                onSaveRecording: (meta, audioBytes) =>
+                                    NoteAudioStore.persistRecordingToBloc(
+                                      bloc,
+                                      meta,
+                                      audioBytes: audioBytes,
+                                    ),
+                                onDeleteRecording: (recordingId) =>
+                                    NoteAudioStore.deleteRecordingFromBloc(
+                                      bloc,
+                                      recordingId,
+                                    ),
+                                onClose: onCloseAudioBar,
+                                locale: locale,
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 if (inputState.hideUi == .visible)
                   const Align(
                     alignment: Alignment.bottomRight,
@@ -1778,7 +2074,91 @@ bool _matchesSourceKind(PadElement element, SourceKind kind) {
     SourceKind.image => element is ImageElement,
     SourceKind.pdf => element is PdfElement || element is ImageElement,
     SourceKind.text => element is TextElement || element is MarkdownElement,
+    SourceKind.audio => false,
   };
+}
+
+/// Non-blocking translucent listener that detects short taps on audio-linked
+/// strokes ([findAudioTagAt]) during audio playback or when [AudioBar] is open
+/// and not recording, seeking [AudioSessionController] to the stroke's exact
+/// millisecond.
+class _AudioStrokeSeekListener extends StatefulWidget {
+  final bool audioBarOpen;
+
+  const _AudioStrokeSeekListener({required this.audioBarOpen});
+
+  @override
+  State<_AudioStrokeSeekListener> createState() =>
+      _AudioStrokeSeekListenerState();
+}
+
+class _AudioStrokeSeekListenerState extends State<_AudioStrokeSeekListener> {
+  Offset? _downPos;
+  Duration? _downTime;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AudioSessionController.instance,
+      builder: (context, _) {
+        final audio = AudioSessionController.instance;
+        final active =
+            (audio.isPlaying || widget.audioBarOpen) && !audio.isRecording;
+        if (!active) {
+          return const SizedBox.shrink();
+        }
+        return Listener(
+          key: const Key('audio-stroke-seek-listener'),
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (event) {
+            _downPos = event.localPosition;
+            _downTime = event.timeStamp;
+          },
+          onPointerCancel: (_) {
+            _downPos = null;
+            _downTime = null;
+          },
+          onPointerUp: (event) {
+            final startPos = _downPos;
+            final startTime = _downTime;
+            _downPos = null;
+            _downTime = null;
+            if (startPos == null || startTime == null) return;
+            if ((event.localPosition - startPos).distance > 12.0) return;
+            if ((event.timeStamp - startTime) >
+                const Duration(milliseconds: 350)) {
+              return;
+            }
+            final controller = context.read<EditorController>();
+            final handler = controller.toolCubit.getHandler();
+            final canSeek =
+                audio.isPlaying ||
+                audio.isPlaybackPaused ||
+                handler is SelectHandler ||
+                handler is HandHandler;
+            if (!canSeek) return;
+            final bloc = context.read<DocumentBloc>();
+            final docState = bloc.state;
+            if (docState is! DocumentLoadSuccess) return;
+            final transform = context.read<TransformCubit>().state;
+            final worldPos = transform.localToGlobal(event.localPosition);
+            final tag = findAudioTagAt(docState, worldPos);
+            if (tag == null) return;
+            unawaited(
+              audio.jumpToAudioTag(
+                tag,
+                loadAsset: (assetName) async {
+                  final latest = bloc.state;
+                  if (latest is! DocumentLoadSuccess) return null;
+                  return NoteAudioStore.readAudioBytes(latest.data, assetName);
+                },
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 }
 
 /// Locates the live [Renderer] corresponding to a [SourceItem] in [renderers],
@@ -2092,80 +2472,120 @@ class _PagedModePageCounterPillState extends State<PagedModePageCounterPill>
               transform: transform,
               viewportSize: viewportSize,
             );
-            return DecoratedBox(
-              key: const Key('paged-page-counter-pill'),
-              decoration: notewisePillDecoration(noteColors),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: kSpace3,
-                  vertical: kSpace1,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Tooltip(
-                      message: 'Менеджер страниц',
-                      child: InkWell(
-                        key: const Key('paged-page-counter-open-manager'),
-                        borderRadius: BorderRadius.circular(kRadiusChip),
-                        onTap: () {
-                          final bloc = context.read<DocumentBloc>();
-                          unawaited(
-                            showPagedManagerSheet(
-                              context,
-                              bloc: bloc,
-                              onJumpToPage: (area) => _panToArea(context, area),
-                            ),
-                          );
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: kSpace1,
-                            vertical: 2,
-                          ),
-                          child: Text(
-                            '$currentPage / ${pagedAreas.length}',
-                            key: const Key('paged-page-counter-label'),
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(
-                                  color: noteColors.textPrimary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ),
-                      ),
+            return ValueListenableBuilder<int>(
+              valueListenable: NoteBookmarksStore.changes,
+              builder: (context, _, _) {
+                final pageIndex = currentPage - 1;
+                final isBookmarked = NoteBookmarksStore.isPageBookmarked(
+                  docState.data,
+                  pageIndex,
+                );
+                return DecoratedBox(
+                  key: const Key('paged-page-counter-pill'),
+                  decoration: notewisePillDecoration(noteColors),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: kSpace3,
+                      vertical: kSpace1,
                     ),
-                    if (editable) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: kSpace2,
-                        ),
-                        child: SizedBox(
-                          width: 1,
-                          height: 18,
-                          child: ColoredBox(color: noteColors.border),
-                        ),
-                      ),
-                      Tooltip(
-                        message: 'Добавить страницу',
-                        child: InkWell(
-                          key: const Key('paged-add-page-button'),
-                          borderRadius: BorderRadius.circular(kRadiusChip),
-                          onTap: () => _addPageAndPan(context),
-                          child: Padding(
-                            padding: const EdgeInsets.all(kSpace1),
-                            child: Icon(
-                              PhosphorIconsLight.plus,
-                              size: 16,
-                              color: noteColors.accent,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Tooltip(
+                          message: 'Менеджер страниц',
+                          child: InkWell(
+                            key: const Key('paged-page-counter-open-manager'),
+                            borderRadius: BorderRadius.circular(kRadiusChip),
+                            onTap: () {
+                              final bloc = context.read<DocumentBloc>();
+                              unawaited(
+                                showPagedManagerSheet(
+                                  context,
+                                  bloc: bloc,
+                                  onJumpToPage: (area) =>
+                                      _panToArea(context, area),
+                                ),
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: kSpace1,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                '$currentPage / ${pagedAreas.length}',
+                                key: const Key('paged-page-counter-label'),
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      color: noteColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+                        if (editable) ...[
+                          const SizedBox(width: kSpace1),
+                          IconButton(
+                            key: const Key('paged-bookmark-toggle'),
+                            tooltip: isBookmarked
+                                ? 'Убрать закладку'
+                                : 'Добавить в закладки',
+                            constraints: const BoxConstraints.tightFor(
+                              width: 28,
+                              height: 28,
+                            ),
+                            padding: EdgeInsets.zero,
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              minimumSize: const Size(28, 28),
+                            ),
+                            icon: PhosphorIcon(
+                              isBookmarked
+                                  ? PhosphorIconsFill.bookmarkSimple
+                                  : PhosphorIconsLight.bookmarkSimple,
+                              size: 16,
+                              color: isBookmarked
+                                  ? noteColors.accent
+                                  : noteColors.textSecondary,
+                            ),
+                            onPressed: () {
+                              final bloc = context.read<DocumentBloc>();
+                              NoteBookmarksStore.toggleOnBloc(bloc, pageIndex);
+                            },
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kSpace2,
+                            ),
+                            child: SizedBox(
+                              width: 1,
+                              height: 18,
+                              child: ColoredBox(color: noteColors.border),
+                            ),
+                          ),
+                          Tooltip(
+                            message: 'Добавить страницу',
+                            child: InkWell(
+                              key: const Key('paged-add-page-button'),
+                              borderRadius: BorderRadius.circular(kRadiusChip),
+                              onTap: () => _addPageAndPan(context),
+                              child: Padding(
+                                padding: const EdgeInsets.all(kSpace1),
+                                child: Icon(
+                                  PhosphorIconsLight.plus,
+                                  size: 16,
+                                  color: noteColors.accent,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              },
             );
           },
         );

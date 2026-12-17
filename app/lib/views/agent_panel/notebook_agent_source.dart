@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' show Rect;
 
 import 'package:butterfly/models/paper_settings.dart';
+import 'package:butterfly/services/audio_service.dart';
 import 'package:butterfly/views/agent_panel/agent_panel_source.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart';
@@ -67,6 +68,11 @@ NotebookIndex indexNotebookDocument(
       basePageOffset: 0,
       out: passages,
     );
+    _indexAudioRecordings(
+      document: document,
+      firstPageName: activePageName ?? '',
+      out: passages,
+    );
     return NotebookIndex(
       totalPages: math.max(1, totalPages),
       passages: List<NotebookPassage>.unmodifiable(passages),
@@ -89,10 +95,73 @@ NotebookIndex indexNotebookDocument(
     );
   }
 
+  _indexAudioRecordings(
+    document: document,
+    firstPageName: pageNames.isNotEmpty
+        ? pageNames.first
+        : (activePageName ?? ''),
+    out: passages,
+  );
+
   return NotebookIndex(
     totalPages: math.max(1, totalPages),
     passages: List<NotebookPassage>.unmodifiable(passages),
   );
+}
+
+void _indexAudioRecordings({
+  required NoteData document,
+  required String firstPageName,
+  required List<NotebookPassage> out,
+}) {
+  final recordings = NoteAudioStore.readRecordings(document);
+  if (recordings.isEmpty) return;
+
+  for (final rec in recordings) {
+    var addedAny = false;
+    for (final segment in rec.transcript) {
+      final cleanText = _normalizeWhitespace(segment.text);
+      if (cleanText.isEmpty) continue;
+      final ts = NoteAudioStore.formatTimestamp(segment.startMs);
+      out.add(
+        NotebookPassage(
+          pageNumber: 1,
+          pageName: firstPageName,
+          elementId: 'audio:${rec.id}@${segment.startMs}',
+          text: '[$ts] ${rec.title}: $cleanText',
+          sourceLabel: 'Audio $ts',
+        ),
+      );
+      addedAny = true;
+    }
+    for (final marker in rec.markers) {
+      final cleanLabel = _normalizeWhitespace(marker.label);
+      if (cleanLabel.isEmpty) continue;
+      final ts = NoteAudioStore.formatTimestamp(marker.positionMs);
+      out.add(
+        NotebookPassage(
+          pageNumber: 1,
+          pageName: firstPageName,
+          elementId: 'audio:${rec.id}@${marker.positionMs}',
+          text: '[$ts] ${rec.title} — $cleanLabel',
+          sourceLabel: 'Audio marker $ts',
+        ),
+      );
+      addedAny = true;
+    }
+    if (!addedAny) {
+      final dur = NoteAudioStore.formatTimestamp(rec.durationMs);
+      out.add(
+        NotebookPassage(
+          pageNumber: 1,
+          pageName: firstPageName,
+          elementId: 'audio:${rec.id}@0',
+          text: '${rec.title} ($dur)',
+          sourceLabel: 'Audio',
+        ),
+      );
+    }
+  }
 }
 
 int _indexPage({

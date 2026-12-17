@@ -8,6 +8,7 @@ import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/theme_design.dart';
 import 'package:butterfly/theme_tokens.dart';
 import 'package:butterfly/views/files/recent.dart';
+import 'package:butterfly/views/home/bookmarks_view.dart';
 import 'package:butterfly/views/home/new_note_dialog.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,7 +23,7 @@ import '../files/view.dart';
 part 'start.dart';
 part 'header.dart';
 
-enum LibrarySection { allNotes, recent, folders, settings }
+enum LibrarySection { allNotes, recent, bookmarks, folders, settings }
 
 class HomePage extends StatefulWidget {
   final AssetLocation? selectedAsset;
@@ -403,6 +404,7 @@ class _HomePageState extends State<HomePage> {
     return switch (section) {
       LibrarySection.allNotes => isRu ? 'Все заметки' : 'All Notes',
       LibrarySection.recent => isRu ? 'Недавние' : 'Recent',
+      LibrarySection.bookmarks => isRu ? 'Закладки' : 'Bookmarks',
       LibrarySection.folders => isRu ? 'Папки' : 'Folders',
       LibrarySection.settings => AppLocalizations.of(context).settings,
     };
@@ -432,6 +434,11 @@ class _HomePageState extends State<HomePage> {
       LibrarySection.recent => _RecentLibraryView(
         isMobile: isMobile,
         onNewNote: _openNewNoteDialog,
+      ),
+      LibrarySection.bookmarks => BookmarksView(
+        isMobile: isMobile,
+        remote: _remote,
+        searchQuery: _searchQuery,
       ),
       LibrarySection.folders => SingleChildScrollView(
         padding: EdgeInsets.symmetric(
@@ -536,6 +543,14 @@ class _HomePageState extends State<HomePage> {
               color: noteColors.accent,
             ),
             label: isRu ? 'Недавние' : 'Recent',
+          ),
+          NavigationDestination(
+            icon: const PhosphorIcon(PhosphorIconsLight.bookmarkSimple),
+            selectedIcon: PhosphorIcon(
+              PhosphorIconsFill.bookmarkSimple,
+              color: noteColors.accent,
+            ),
+            label: isRu ? 'Закладки' : 'Bookmarks',
           ),
           NavigationDestination(
             icon: const PhosphorIcon(

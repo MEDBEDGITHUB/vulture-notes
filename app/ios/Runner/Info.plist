@@ -49,6 +49,8 @@
 		<string>Importing images from camera</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>Importing images from camera</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>Распознавание речи для транскрибации аудиозаписей лекций / Speech recognition for transcribing lecture audio recordings</string>
 		<key>UTExportedTypeDeclarations</key>
 		<array>
 			<dict>
